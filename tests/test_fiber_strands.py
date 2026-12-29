@@ -615,6 +615,7 @@ def test_the_js_and_python_rules_agree(e2e_server, pw_browser):
     context = pw_browser.new_context()
     page = context.new_page()
     page.goto(e2e_server + '/api/processors')
+    page.add_script_tag(url=e2e_server + '/static/js/i18n.js')      # (every page of the app has it)
     got = page.evaluate("""async (cases) => {
         const m = await import('/static/js/fiber-strands.js');
         return cases.map(c => {

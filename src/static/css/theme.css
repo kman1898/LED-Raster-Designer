@@ -831,6 +831,8 @@ select, .info-select {
              0 2px 3px rgba(0,0,0,0.55),
              0 1px 0 rgba(255,255,255,0.08);
 }
+/* longer words in another language: the pill takes a second line, whole */
+html:not([lang="en"]) .hw-dock-redpill { white-space:normal; overflow-wrap:anywhere; line-height:1.35; }
 .hw-dock-redpill:hover {
   color:#fff; border-color:#e0bc5e;
   background:#34281a linear-gradient(rgba(255,255,255,0.12), rgba(0,0,0,0.10));
@@ -1117,6 +1119,12 @@ select, .info-select {
 #hw-gear-popover .hw-pop-seg.hw-pop-seg-fit > button.hw-pop-seg-btn {
   flex:1 1 auto; padding:3px 6px !important;
 }
+/* longer words in another language: a segment that does not fit goes to a
+   second line, whole */
+html:not([lang="en"]) :is(#hw-gear-popover, .hw-pop-port-plug) .hw-pop-seg { flex-wrap:wrap; row-gap:3px; }
+html:not([lang="en"]) :is(#hw-gear-popover, .hw-pop-port-plug) .hw-pop-seg > button.hw-pop-seg-btn {
+  flex:1 1 auto; max-width:100%; white-space:normal;
+}
 #hw-gear-popover .hw-pop-seg > button.hw-pop-seg-btn.hw-pop-seg-on,
 .hw-pop-port-plug .hw-pop-seg > button.hw-pop-seg-btn.hw-pop-seg-on {
   z-index:1;
@@ -1368,6 +1376,9 @@ input[type="checkbox"].rigging-curve-toggle:disabled { opacity:0.45; cursor:defa
 .rigging-curve-card { margin-top:8px; background:#1d1d1d; border:1px solid #3f3f3f; border-radius:3px; padding:7px; }
 .rigging-curve-head { font-weight:600; font-size:12.5px; color:#fff; line-height:1.35; margin-bottom:4px; white-space:pre-line; }
 .rigging-curve-pop { background:#1a1a1a; border:1px solid #4fc3f7; border-radius:3px; padding:6px; margin:4px 0 6px; }
+/* its words may be longer in another language: no button is narrower than its longest word */
+.rigging-curve-pop .rigging-curve-seg { flex-wrap:wrap; }
+.rigging-curve-pop .rigging-curve-seg .btn.rigging-curve-btn { min-width:min-content; }
 .rigging-curve-hand { display:flex; align-items:center; gap:6px; margin:2px 0 6px; font-size:11px; color:#4fc3f7; }
 .rigging-curve-hand span { flex:1; min-width:0; }
 .rigging-curve-hand .btn { flex:none; padding:2px 8px !important; font-size:11px !important; }

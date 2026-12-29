@@ -14,20 +14,24 @@ const RECENT_COPY_BUDGET = 1500000;
 // layer), so a long log is never all loaded at once. Raw shows the file's
 // own lines, as the viewer always did.
 const LOG_LEVELS = [
-    { id: 'error', label: 'Errors', color: '#ff6b6b' },
-    { id: 'warn', label: 'Warnings', color: '#f0ad4e' },
-    { id: 'info', label: 'Info', color: '#dddddd' },
-    { id: 'debug', label: 'Debug', color: '#8a8a8a' },
+    { id: 'error', label: _tk('Errors'), color: '#ff6b6b' },
+    { id: 'warn', label: _tk('Warnings'), color: '#f0ad4e' },
+    { id: 'info', label: _tk('Info'), color: '#dddddd' },
+    { id: 'debug', label: _tk('Debug'), color: '#8a8a8a' },
 ];
 const LOG_AREAS = ['pixelmap', 'cabinet', 'data', 'power', 'rigging', '3d', 'idm', 'phone', 'pad',
     'output', 'binder', 'export', 'processor', 'fiber', 'distro', 'history', 'sync',
     'file', 'prefs', 'guide', 'render', 'app'];
-const LOG_AREA_NAMES = { pixelmap: 'Pixel Map', cabinet: 'Cabinet ID', data: 'Data', power: 'Power',
-    rigging: 'Header/Footer', '3d': '3D', idm: 'IDM', phone: 'Phone', pad: 'Controller',
-    output: 'Output', binder: 'Binder', export: 'Export', processor: 'Processors', fiber: 'Fiber',
-    distro: 'Distros', history: 'Undo', sync: 'Sync', file: 'File', prefs: 'Preferences',
-    guide: 'Guides', render: 'Drawing', app: 'App' };
+const LOG_AREA_NAMES = { pixelmap: _tk('Pixel Map'), cabinet: _tk('Cabinet ID'), data: _tk('Data'), power: _tk('Power'),
+    rigging: _tk('Header/Footer'), '3d': _tk('3D'), idm: 'IDM', phone: _tk('Phone'), pad: _tk('Controller'),
+    output: _tk('Output'), binder: _tk('Binder'), export: _tk('Export'), processor: _tk('Processors'), fiber: _tk('Fiber'),
+    distro: _tk('Distros'), history: _tk('Undo'), sync: _tk('Sync'), file: _tk('File'), prefs: _tk('Preferences'),
+    guide: _tk('Guides'), render: _tk('Drawing'), app: _tk('App') };
 const LOG_VIEW_KEY = 'lrd_logs_viewer';
+
+// A date as the page's language writes it: English keeps the computer's own
+// way of writing one.
+const dateLocale = () => lrdI18n.dateLocale();
 
 class _LogsRecent {
     // ── Logs Viewer (Help → Show Logs…) ──
@@ -288,19 +292,32 @@ class _LogsRecent {
             input.type = 'text';
             input.style.width = '160px';
             input.placeholder = 'YYYY-MM-DD HH:MM';
+            // (the words parseLogFilterTime reads, in English everywhere)
+            const typed = { today: 'today', yesterday: 'yesterday', now: 'now' };
             input.title = from
-                ? 'Start of range, included. YYYY-MM-DD, YYYY-MM-DD HH:MM[:SS], today, yesterday, or now. A date with no time starts at 00:00:00. Blank = no start bound.'
-                : 'End of range, included. YYYY-MM-DD covers that whole day; HH:MM covers that whole minute. Also today / yesterday / now. Blank = now.';
+                ? _t('Start of range, included. YYYY-MM-DD, YYYY-MM-DD HH:MM[:SS], {today}, {yesterday}, or {now}. A date with no time starts at 00:00:00. Blank = no start bound.', typed)
+                : _t('End of range, included. YYYY-MM-DD covers that whole day; HH:MM covers that whole minute. Also {today} / {yesterday} / {now}. Blank = now.', typed);
         } else {
-            const word = { s: 'seconds', min: 'minutes', h: 'hours', d: 'days' }[this._logFilterUnit(inputId)] || 'minutes';
+            const unit = this._logFilterUnit(inputId);
+            const start = {
+                s: () => _t('Start of range, included: this many seconds ago. Pick a unit next to it, or Date… to type an absolute date. Blank = no start bound.'),
+                min: () => _t('Start of range, included: this many minutes ago. Pick a unit next to it, or Date… to type an absolute date. Blank = no start bound.'),
+                h: () => _t('Start of range, included: this many hours ago. Pick a unit next to it, or Date… to type an absolute date. Blank = no start bound.'),
+                d: () => _t('Start of range, included: this many days ago. Pick a unit next to it, or Date… to type an absolute date. Blank = no start bound.'),
+            };
+            const finish = {
+                s: () => _t('End of range, included: this many seconds ago. Same units as From. Blank = now.'),
+                min: () => _t('End of range, included: this many minutes ago. Same units as From. Blank = now.'),
+                h: () => _t('End of range, included: this many hours ago. Same units as From. Blank = now.'),
+                d: () => _t('End of range, included: this many days ago. Same units as From. Blank = now.'),
+            };
+            const words = from ? start : finish;
             input.type = 'number';
             input.step = 'any';
             input.min = '0';
             input.style.width = '70px';
             input.placeholder = from ? '10' : '5';
-            input.title = from
-                ? `Start of range, included: this many ${word} ago. Pick a unit next to it, or Date… to type an absolute date. Blank = no start bound.`
-                : `End of range, included: this many ${word} ago. Same units as From. Blank = now.`;
+            input.title = (words[unit] || words.min)();
         }
     }
 
@@ -334,7 +351,9 @@ class _LogsRecent {
             // plainly that no filtering happened.
             if (statusEl) {
                 statusEl.style.color = '#f0ad4e';
-                statusEl.textContent = `${bad.join(' and ')} unrecognized, so the filter is not applied`;
+                statusEl.textContent = bad.length > 1 ? _t('From and To unrecognized, so the filter is not applied')
+                    : bad[0] === 'From' ? _t('From unrecognized, so the filter is not applied')
+                        : _t('To unrecognized, so the filter is not applied');
             }
             return { lines, sinceMs, untilMs, valid: false };
         }
@@ -357,8 +376,8 @@ class _LogsRecent {
                 ? meta.matched_count
                 : filtered.length;
             statusEl.textContent = total > filtered.length
-                ? `showing most recent ${filtered.length} of ${total} matching entries`
-                : `${filtered.length} matching ${filtered.length === 1 ? 'entry' : 'entries'}`;
+                ? _t('showing most recent {n} of {total} matching entries', { n: filtered.length, total })
+                : _tn('{n} matching entry', '{n} matching entries', filtered.length);
         }
         return { lines: filtered, sinceMs, untilMs, valid: true };
     }
@@ -418,7 +437,7 @@ class _LogsRecent {
                 b.type = 'button';
                 b.className = 'logs-chip';
                 b.dataset.lvl = lvl.id;
-                b.textContent = lvl.label;
+                b.textContent = _t(lvl.label);
                 b.addEventListener('click', () => {
                     const on = v.levels.includes(lvl.id);
                     v.levels = on ? v.levels.filter(x => x !== lvl.id) : v.levels.concat(lvl.id);
@@ -470,8 +489,8 @@ class _LogsRecent {
                     b.type = 'button';
                     b.className = 'logs-chip';
                     b.dataset.area = a;
-                    b.textContent = LOG_AREA_NAMES[a] || a;
-                    b.title = 'Show only these areas (none picked: every area)';
+                    b.textContent = _t(LOG_AREA_NAMES[a] || a);
+                    b.title = _t('Show only these areas (none picked: every area)');
                     b.addEventListener('click', () => {
                         const on = v.areas.includes(a);
                         v.areas = on ? v.areas.filter(x => x !== a) : v.areas.concat(a);
@@ -572,7 +591,7 @@ class _LogsRecent {
             const head = document.createElement('div');
             head.className = 'logs-row-head';
             head.textContent = this._logEntryText(e);
-            head.title = `${e.timestamp} ${e.action || ''} (click for details)`;
+            head.title = _t('{when} {action} (click for details)', { when: e.timestamp, action: e.action || '' });
             row.appendChild(head);
             row._entry = e;
             if (v.expanded.has(key)) this._toggleLogRow(row, true);
@@ -582,7 +601,7 @@ class _LogsRecent {
         if (!entries.length) {
             const none = document.createElement('div');
             none.className = 'logs-empty';
-            none.textContent = 'No lines match these filters.';
+            none.textContent = _t('No lines match these filters.');
             el.appendChild(none);
         }
         this._syncLogViewControls();
@@ -622,7 +641,7 @@ class _LogsRecent {
             .then(data => {
                 if (data === null) {
                     const pre = document.getElementById('logs-content');
-                    if (pre) pre.textContent = 'The log can be viewed only on the computer running the app.';
+                    if (pre) pre.textContent = _t('The log can be viewed only on the computer running the app.');
                     return;
                 }
                 this._renderLogs(data, force);
@@ -650,8 +669,8 @@ class _LogsRecent {
                 ? `${(sizeKB / 1024).toFixed(1)} MB`
                 : `${sizeKB.toFixed(1)} KB`;
             const archives = data.archive_count || 0;
-            const archiveStr = archives > 0 ? ` · ${archives} archived` : '';
-            meta.textContent = `${rawLines.length} lines loaded · ${sizeStr}${archiveStr}`;
+            meta.textContent = [_t('{n} lines loaded', { n: rawLines.length }), sizeStr]
+                .concat(archives > 0 ? _t('{n} archived', { n: archives }) : []).join(' · ');
         }
         // Auto-scroll to bottom unless the user scrolled up
         if (force || !this._logsUserScrolledUp) {
@@ -664,7 +683,7 @@ class _LogsRecent {
 
     _renderLogsError(err) {
         const pre = document.getElementById('logs-content');
-        if (pre) pre.textContent = `Failed to load logs: ${err && err.message || err}`;
+        if (pre) pre.textContent = _t('Failed to load logs: {why}', { why: err && err.message || err });
     }
 
     // What Copy takes: the lines as shown, the readable ones with their
@@ -691,7 +710,7 @@ class _LogsRecent {
                     : this._parseLogEntries(lines).map(e => this._logEntryText(e, true)).join('\n');
                 this._copyLogText(text, 'logs-copy-report');
             })
-            .catch(err => this._toast('The log was not copied: ' + (err && err.message || 'unknown error'), true, 6000));
+            .catch(err => this._toast(_t('The log was not copied: {why}', { why: err && err.message || _t('unknown error') }), true, 6000));
     }
 
     copyLogs() {
@@ -724,7 +743,7 @@ class _LogsRecent {
         const btn = document.getElementById(buttonId);
         if (!btn) return;
         const orig = btn.textContent;
-        btn.textContent = 'Copied ✓';
+        btn.textContent = _t('Copied ✓');
         setTimeout(() => { btn.textContent = orig; }, 1200);
     }
 
@@ -733,12 +752,12 @@ class _LogsRecent {
             .then(r => {
                 if (!r.ok) return r.json().then(e => Promise.reject(e));
             })
-            .catch(err => this._toast('The logs folder did not open: ' + (err && err.error || 'unknown error'), true, 6000));
+            .catch(err => this._toast(_t('The logs folder did not open: {why}', { why: _tError(err, _t('unknown error')) }), true, 6000));
     }
 
     async clearLogs() {
-        const yes = await this.appConfirm('Clear the current log file? Archived (rotated) logs are kept.',
-            { id: 'logs-clear-modal', title: 'Clear Log', okLabel: 'Clear' });
+        const yes = await this.appConfirm(_t('Clear the current log file? Archived (rotated) logs are kept.'),
+            { id: 'logs-clear-modal', title: _t('Clear Log'), okLabel: _t('Clear') });
         if (!yes) return;
         fetch('/api/logs', { method: 'DELETE' })
             .then(r => {
@@ -746,7 +765,7 @@ class _LogsRecent {
                 return r.json();
             })
             .then(() => this.refreshLogs(true))
-            .catch(err => this._toast('The log was not cleared: ' + (err && err.error || 'unknown error'), true, 6000));
+            .catch(err => this._toast(_t('The log was not cleared: {why}', { why: _tError(err, _t('unknown error')) }), true, 6000));
     }
 
     // ── Recent Files ──────────────────────────────────────────────
@@ -810,8 +829,8 @@ class _LogsRecent {
                     });
                     if (typeof this._toast === 'function') {
                         this._toast(quota
-                            ? 'Recent Files could not be updated: the storage this app keeps in the browser is full.'
-                            : 'Recent Files could not be updated.', true, 8000);
+                            ? _t('Recent Files could not be updated: the storage this app keeps in the browser is full.')
+                            : _t('Recent Files could not be updated.'), true, 8000);
                     }
                     return false;
                 }
@@ -944,7 +963,7 @@ class _LogsRecent {
             const base = String(entry.path).split(/[\\/]/).pop() || entry.path;
             return base.replace(/\.json$/i, '');
         }
-        return (entry && entry.name) || 'Untitled';
+        return (entry && entry.name) || _t('Untitled');
     }
 
     // The labels of a whole list: two files of one name (two folders)
@@ -964,12 +983,12 @@ class _LogsRecent {
     recentFileDetail(entry) {
         const date = new Date(entry.timestamp);
         const dateStr = isNaN(date.getTime()) ? ''
-            : date.toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
+            : date.toLocaleDateString(dateLocale(), { month: 'short', day: 'numeric' });
         let n = entry.screenCount;
         if (typeof n !== 'number') {
             n = entry.data ? this._recentScreenCount(entry.data) : (entry.layerCount || 0);
         }
-        const screens = `${n} ${n === 1 ? 'screen' : 'screens'}`;
+        const screens = _tn('{n} screen', '{n} screens', n);
         return dateStr ? `${dateStr} · ${screens}` : screens;
     }
 
@@ -984,7 +1003,7 @@ class _LogsRecent {
         if (recent.length === 0) {
             const empty = document.createElement('div');
             empty.className = 'recent-files-empty';
-            empty.textContent = 'No recent files';
+            empty.textContent = _t('No recent files');
             list.appendChild(empty);
             if (divider) divider.style.display = 'none';
             return;
@@ -1033,17 +1052,19 @@ class _LogsRecent {
             return this.openProjectFromPath(file.path, { source: 'recent' });
         }
         if (!file || !file.data) {
-            this._toast('This Recent Files entry has no copy of the show to open.', true, 6000);
+            this._toast(_t('This Recent Files entry has no copy of the show to open.'), true, 6000);
             return false;
         }
         const when = new Date(file.savedAt || file.timestamp);
-        const whenStr = isNaN(when.getTime()) ? 'an earlier session'
-            : when.toLocaleString(undefined, { month: 'short', day: 'numeric', year: 'numeric', hour: 'numeric', minute: '2-digit' });
+        const whenStr = isNaN(when.getTime()) ? ''
+            : when.toLocaleString(dateLocale(), { month: 'short', day: 'numeric', year: 'numeric', hour: 'numeric', minute: '2-digit' });
         sendClientLog('recent_file_open_copy', { name: file.name, savedAt: file.savedAt || file.timestamp || null });
         const opened = await this._openProjectData(JSON.parse(JSON.stringify(file.data)),
             { source: 'recent', recentKey: this.recentFileKey(file) });
         if (opened && typeof this._toast === 'function') {
-            this._toast(`This is the copy of ${file.name} kept in Recent Files from ${whenStr}, not the file itself. Use File > Open to open the file.`, false, 9000);
+            this._toast(whenStr
+                ? _t('This is the copy of {name} kept in Recent Files from {when}, not the file itself. Use File > Open to open the file.', { name: file.name, when: whenStr })
+                : _t('This is the copy of {name} kept in Recent Files from an earlier session, not the file itself. Use File > Open to open the file.', { name: file.name }), false, 9000);
         }
         return opened;
     }
@@ -1060,14 +1081,14 @@ class _LogsRecent {
         modal.className = 'modal';
         modal.style.display = 'block';
         modal.innerHTML = `<div class="modal-content recent-missing-content">
-            <h2>File not found</h2>
+            <h2>${_h('File not found')}</h2>
             <p class="recent-missing-text"></p>
             <div class="recent-missing-path"></div>
             <div class="recent-missing-buttons"></div>
         </div>`;
         modal.querySelector('.recent-missing-text').textContent =
-            `${name} is no longer where it was saved. It may have been moved, renamed or deleted.`
-            + (listed ? ' Remove it from Recent Files?' : '');
+            _t('{name} is no longer where it was saved. It may have been moved, renamed or deleted.', { name })
+            + (listed ? ` ${_t('Remove it from Recent Files?')}` : '');
         modal.querySelector('.recent-missing-path').textContent = path;
         const buttons = modal.querySelector('.recent-missing-buttons');
         return new Promise(resolve => {
@@ -1092,10 +1113,10 @@ class _LogsRecent {
                 return b;
             };
             if (listed) {
-                button('Keep in list', false, false);
-                button('Remove', true, true).id = 'recent-missing-remove';
+                button(_t('Keep in list'), false, false);
+                button(_t('Remove'), true, true).id = 'recent-missing-remove';
             } else {
-                button('OK', true, false);
+                button(_t('OK'), true, false);
             }
             document.addEventListener('keydown', onKey, true);
             document.body.appendChild(modal);

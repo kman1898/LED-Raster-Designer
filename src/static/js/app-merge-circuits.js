@@ -118,9 +118,8 @@ class _MergeCircuits {
         const s = nums.slice().sort((a, b) => a - b);
         const names = labels || s.map(n => this.getPowerCircuitLabel(owner, n));
         const consecutive = s.every((n, i) => i === 0 || n === s[i - 1] + 1);
-        if (consecutive && s.length > 2) return `${names[0]} to ${names[names.length - 1]}`;
-        if (names.length < 2) return names[0] || '';
-        return `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}`;
+        if (consecutive && s.length > 2) return _t('{first} to {last}', { first: names[0], last: names[names.length - 1] });
+        return _tList(names);
     }
 
     // The right-click entry: armed in the Power view on a run of the wall
@@ -141,10 +140,9 @@ class _MergeCircuits {
         const first = this.getPowerCircuitLabel(owner, nums[0]);
         return {
             kind: 'power',
-            label: `Redraw circuits ${list} as one`,
-            title: `Free the cabinets of these circuits and draw them as one circuit, `
-                + `${first}; the circuits after it close up. Click the cabinets in order. `
-                + 'Enter keeps it, Esc puts the circuits back.',
+            label: _t('Redraw circuits {circuits} as one', { circuits: list }),
+            title: _t('Free the cabinets of these circuits and draw them as one circuit, {circuit}; the circuits after it close up. '
+                + 'Click the cabinets in order. Enter keeps it, Esc puts the circuits back.', { circuit: first }),
             run: () => this.beginCircuitMergeRedraw(owner, nums),
         };
     }
@@ -176,15 +174,15 @@ class _MergeCircuits {
         const load = this.customRunLoad(owner, 'power', hits);
         if (load <= cap.limit + 1e-6) return null;
         const sized = this._customRunSizing(owner, 'power', hits.map(h => h.layer), cap);
-        const circuits = `Circuits ${list}`;
+        
         const n = hits.length;
         const w = v => Math.round(v).toLocaleString('en-US');
         if (!sized.mixed && n > sized.count) {
-            return `${circuits} hold ${n} panels together, and one circuit takes ${sized.describe}. `
-                + 'Pick fewer circuits to redraw as one.';
+            return _t('Circuits {circuits} hold {n} panels together, and one circuit takes {capacity}. '
+                + 'Pick fewer circuits to redraw as one.', { circuits: list, n, capacity: sized.describe });
         }
-        return `${circuits} draw ${w(load)} W together, and one circuit takes ${w(cap.limit)} W `
-            + `at ${cap.at}. Pick fewer circuits to redraw as one.`;
+        return _t('Circuits {circuits} draw {load} W together, and one circuit takes {limit} W at {rating}. '
+            + 'Pick fewer circuits to redraw as one.', { circuits: list, load: w(load), limit: w(cap.limit), rating: cap.at });
     }
 
     // Open the session: free the picked circuits' cabinets, close the
@@ -285,8 +283,8 @@ class _MergeCircuits {
             kind: 'power', layerId: owner.id, picks, custom, freed: freed.length,
         });
         if (typeof this._toast === 'function') {
-            this._toast(`Draw circuit ${this.getPowerCircuitLabel(owner, first)}: click the cabinets `
-                + `in order. Enter keeps it, Esc puts circuits ${list} back.`, false, 6000);
+            this._toast(_t('Draw circuit {circuit}: click the cabinets in order. Enter keeps it, Esc puts circuits {circuits} back.',
+                { circuit: this.getPowerCircuitLabel(owner, first), circuits: list }), false, 6000);
         }
         if (window.canvasRenderer) window.canvasRenderer.render();
         return true;
@@ -397,8 +395,9 @@ class _MergeCircuits {
     _leftoverCircuitsNote(owner, keys) {
         const n = (keys || []).length;
         if (!owner || !n) return '';
-        const cabs = `${n} cabinet${n === 1 ? '' : 's'} left over`;
-        if (this.isCustomPower(owner)) return `${cabs} ${n === 1 ? 'is' : 'are'} unwired now.`;
+        if (this.isCustomPower(owner)) {
+            return _tn('{n} cabinet left over is unwired now.', '{n} cabinets left over are unwired now.', n);
+        }
         const want = new Set(keys);
         const nums = new Set();
         this._circuitTailCache = null;
@@ -406,9 +405,16 @@ class _MergeCircuits {
             const at = (c.layers && c.layers[i]) || owner;
             if (want.has(this.getScopedPanelKey(at.id, p))) nums.add(c.num);
         }));
-        if (!nums.size) return `${cabs} went back to the automatic circuits.`;
+        if (!nums.size) {
+            return _tn('{n} cabinet left over went back to the automatic circuits.',
+                       '{n} cabinets left over went back to the automatic circuits.', n);
+        }
         const labels = [...nums].sort((a, b) => a - b).map(x => this.getPowerCircuitLabel(owner, x));
-        return `${cabs} went to ${labels.length === 1 ? 'circuit' : 'circuits'} ${labels.join(', ')}.`;
+        return labels.length === 1
+            ? _tn('{n} cabinet left over went to circuit {circuit}.', '{n} cabinets left over went to circuit {circuit}.', n,
+                  { circuit: labels[0] })
+            : _tn('{n} cabinet left over went to circuits {circuits}.', '{n} cabinets left over went to circuits {circuits}.', n,
+                  { circuits: labels.join(', ') });
     }
 
     // Keep the drawing (finishMergeRedraw for a power session): the
@@ -421,7 +427,7 @@ class _MergeCircuits {
         const path = ((owner && owner.powerCustomPaths) || {})[s.num] || [];
         const list = this._circuitNumbersText(owner, s.picks, s.labels);
         if (!owner || path.length === 0) {
-            this.cancelMergeRedraw(`Nothing was drawn, so circuits ${list} stay as they were.`);
+            this.cancelMergeRedraw(_t('Nothing was drawn, so circuits {circuits} stay as they were.', { circuits: list }));
             return false;
         }
         const drawnKeys = new Set(path.filter(Boolean)
@@ -461,8 +467,9 @@ class _MergeCircuits {
         });
         if (typeof this._toast === 'function') {
             const leftover = left.length ? ` ${this._leftoverCircuitsNote(owner, left)}` : '';
-            this._toast(`Circuits ${list} are now circuit `
-                + `${this.getPowerCircuitLabel(owner, s.num)}.${leftover}`, false, left.length ? 8000 : 4000);
+            const now = _t('Circuits {circuits} are now circuit {circuit}.',
+                { circuits: list, circuit: this.getPowerCircuitLabel(owner, s.num) });
+            this._toast(`${now}${leftover}`, false, left.length ? 8000 : 4000);
         }
         if (carry) this._cableCarrySay(carry);
         if (window.canvasRenderer) window.canvasRenderer.render();
@@ -475,9 +482,10 @@ class _MergeCircuits {
         if (!s) return '';
         if (s.kind === 'power') {
             const owner = (this.project.layers || []).find(l => l.id === s.layerId);
-            return `Circuits ${this._circuitNumbersText(owner, s.picks, s.labels)} are back as they were.`;
+            return _t('Circuits {circuits} are back as they were.',
+                { circuits: this._circuitNumbersText(owner, s.picks, s.labels) });
         }
-        return `Ports ${this._portNumbersText(s.picks)} are back as they were.`;
+        return _t('Ports {ports} are back as they were.', { ports: this._portNumbersText(s.picks) });
     }
 }
 

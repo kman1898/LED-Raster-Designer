@@ -59,7 +59,7 @@ export function fiberStrandPositions(cable) {
 }
 
 // What the far end reads where no map is documented.
-export const MTP_SEE_MAP = 'see cable map';
+export const MTP_SEE_MAP = _tk('see cable map');
 
 // A cable's polarity: its own, or Type A where it has none (an older show).
 export function mtpPolarity(cable) {
@@ -69,7 +69,7 @@ export function mtpPolarity(cable) {
 
 // "Type A"
 export function mtpPolarityWord(polarity) {
-    return `Type ${MTP_POLARITIES.includes(polarity) ? polarity : 'A'}`;
+    return _t('Type {letter}', { letter: MTP_POLARITIES.includes(polarity) ? polarity : 'A' });
 }
 
 // The two fibers of a duplex pair trade places: 1 <-> 2, 3 <-> 4.

@@ -17,6 +17,7 @@ import threading
 
 from flask import Blueprint, request, jsonify
 
+import i18n
 from app import PRESETS_DIR_PATH, log_event
 
 layouts_bp = Blueprint('layouts', __name__)
@@ -118,14 +119,14 @@ def save_layout():
     name = _clean_name(data.get('name'))
     layout = data.get('layout')
     if not name:
-        return jsonify({'error': f'a layout needs a name of 1 to {MAX_NAME} characters'}), 400
+        return jsonify({'error': i18n.say('a layout needs a name of 1 to {n} characters', n=MAX_NAME)}), 400
     if not _valid_layout(layout):
         log_event('layout_save_rejected', {'name': name})
         return jsonify({'error': 'that is not a layout this app can open'}), 400
     with _lock:
         items = [i for i in _read() if i['name'].lower() != name.lower()]
         if len(items) >= MAX_LAYOUTS:
-            return jsonify({'error': f'{MAX_LAYOUTS} layouts are saved already. Delete one first.'}), 400
+            return jsonify({'error': i18n.say('{n} layouts are saved already. Delete one first.', n=MAX_LAYOUTS)}), 400
         items.append({'name': name, 'layout': layout})
         _write(items)
     log_event('layout_saved', {'name': name})

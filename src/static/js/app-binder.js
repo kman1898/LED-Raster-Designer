@@ -278,8 +278,8 @@ const BUBBLE_BARE = 76;
 // so a map still goes as its split pair.)
 const VIEW_BAND = { h: 84, gap: 36, size: 50, pad: 24 };
 const VIEW_BANDS = {
-    front: { fill: '#123f8c', words: 'FRONT VIEW · AUDIENCE SIDE' },
-    rear: { fill: '#b3121b', words: 'REAR VIEW · BEHIND THE WALL' },
+    front: { fill: '#123f8c', words: _tk('FRONT VIEW · AUDIENCE SIDE') },
+    rear: { fill: '#b3121b', words: _tk('REAR VIEW · BEHIND THE WALL') },
 };
 // The printer palette has no color: the rear band black, the front a dark
 // gray, the white words reading the same on both.
@@ -363,19 +363,11 @@ const PULL_COL_MAX = 1100;
 // that wraps them, down to this share of that print's size.
 const PULL_WHOLE_KEEP = 0.85;
 
-// Cable types print in the GEAR LIST's own vocabulary - the same words the
-// workbook export writes - so the binder's Cables table and the pull sheet
-// agree row for row. The word the user retired was "Multi" as the name of
-// the THING the circuits come out of (that is named by its type); the
-// multi CABLE keeps its shop name, and "TRUE1 Breakout" stays the pull
-// list's CABLE item.
-const BINDER_TYPE_WORDS = {};
-
 // The redundancy bar's own words (app-processors.js), so the page reads
 // what the tray reads: "Per card", "Backed up → MX20 B", "Off".
 const REDUNDANCY_WORDS = {
-    off: 'Off', port: 'Per port', card: 'Per card', unit: 'Backed up',
-    fixed: 'On', backup: 'Backed up', mixed: 'Mixed',
+    off: _tk('Off'), port: _tk('Per port'), card: _tk('Per card'), unit: _tk('Backed up'),
+    fixed: _tk('On'), backup: _tk('Backed up'), mixed: _tk('Mixed'),
 };
 
 // The title block's fields, as project.binder stores them - and the
@@ -496,6 +488,7 @@ class _Binder {
                 if (typeof this.updateExportPreview === 'function') this.updateExportPreview();
             });
         }
+        this._initPaperLanguage();
         const sheet = document.getElementById('export-binder-sheet');
         if (sheet) {
             sheet.innerHTML = '';
@@ -636,6 +629,7 @@ class _Binder {
             if (el) el.style.display = v ? '' : 'none';
         };
         show('export-binder-section', on);
+        show('export-language-section', (on || (!!fmt && fmt.value === 'pull-sheet')) && lrdI18n.offered().length > 1);
         if (!on) return;
         show('export-canvases-section', false);
         show('export-views-section', false);
@@ -655,7 +649,7 @@ class _Binder {
         // says what it prints: "Fiber", "Cat snake" or "Fiber, Cat snake".
         const fiberTick = document.getElementById('export-binder-fiber-label');
         if (fiberTick) {
-            const words = [this.binderUsesFiber() ? 'Fiber' : '', this.binderUsesCatSnake() ? 'Cat snake' : '']
+            const words = [this.binderUsesFiber() ? _t('Fiber') : '', this.binderUsesCatSnake() ? _t('Cat snake') : '']
                 .filter(Boolean);
             fiberTick.style.display = words.length ? 'flex' : 'none';
             const text = [...fiberTick.childNodes].reverse().find(n => n.nodeType === 3);
@@ -676,8 +670,8 @@ class _Binder {
                 o.value = value; o.textContent = text;
                 scope.appendChild(o);
             };
-            opt('show', 'Whole show');
-            for (const l of this._pullScreens()) opt(`screen:${l.id}`, `Screen: ${l.name || l.id}`);
+            opt('show', _t('Whole show'));
+            for (const l of this._pullScreens()) opt(`screen:${l.id}`, _t('Screen: {name}', { name: l.name || l.id }));
             scope.value = [...scope.options].some(o => o.value === want) ? want : 'show';
             if (want !== 'show' && scope.value === want) {
                 for (const k of SHOW_TICKS) {
@@ -708,7 +702,7 @@ class _Binder {
             if (radio) radio.checked = info.view === v;
         }
         const drafter = document.getElementById('export-binder-drafter');
-        if (drafter) drafter.placeholder = this.getEngineerName() || 'Name';
+        if (drafter) drafter.placeholder = this.getEngineerName() || _t('Name');
         // the Revision note is this export's and stays as typed
         this._renderBinderRevisionRows();
         this._renderBinderGroupRows();
@@ -730,17 +724,16 @@ class _Binder {
         const joined = all.filter(p => p.kind === 'combined' && p.combined && !p.removed);
         const sheets = joined.reduce((s, p) => s + p.combined.members.length, 0);
         const parts = [];
-        if (removed) parts.push(`${removed} page${removed === 1 ? '' : 's'} removed`);
-        if (joined.length) parts.push(`${sheets} pages combined into ${joined.length}`);
-        const list = parts.join(' and ');
-        const what = moved && list ? `This binder uses your page order, with ${list}.`
-            : moved ? 'This binder uses your page order.'
-                : list ? `This binder has ${list}.` : '';
+        if (removed) parts.push(_tn('{n} page removed', '{n} pages removed', removed));
+        if (joined.length) parts.push(_tn('{n} pages combined into {sheets}', '{n} pages combined into {sheets}', sheets, { sheets: joined.length }));
+        const changes = _tList(parts);
+        const what = moved && changes ? _t('This binder uses your page order, with {changes}.', { changes })
+            : moved ? _t('This binder uses your page order.')
+                : changes ? _t('This binder has {changes}.', { changes }) : '';
         const apart = this.binderCombinedApart(dry);
-        const loose = !apart ? '' : apart === 1 ? 'One combined page no longer fits on one page, so its pages print apart.'
-            : `${apart} combined pages no longer fit on one page, so their pages print apart.`;
-        const words = [what, loose].filter(Boolean).join(' ');
-        return words ? `${words} Change it in View > Show Paperwork.` : '';
+        const loose = !apart ? '' : _tn('One combined page no longer fits on one page, so its pages print apart.',
+                                        '{n} combined pages no longer fit on one page, so their pages print apart.', apart);
+        return what || loose ? [what, loose, _t('Change it in View > Show Paperwork.')].filter(Boolean).join(' ') : '';
     }
 
     _syncBinderPageOrderNote() {
@@ -765,6 +758,7 @@ class _Binder {
         for (const k of BINDER_TICKS) tick(`export-binder-${k}`, c[k]);
         this._syncBinderModeControls();
         this._seedFiberCodeControls(c);
+        this._seedPaperLanguage(c.lang || '');
         this._binderSeededFrom = JSON.stringify(c);
         return c;
     }
@@ -862,7 +856,40 @@ class _Binder {
         if (typeof from.fiberCodeIp === 'string' && !this.fiberCodeIpProblem(from.fiberCodeIp)) {
             out.fiberCodeIp = from.fiberCodeIp.trim();
         }
+        // the paper's language, where it is not the app's own
+        if (typeof from.lang === 'string' && /^[A-Za-z][\w-]{1,11}$/.test(from.lang)) out.lang = from.lang;
         return out;
+    }
+
+    // The language list of the Export dialog (index.html #export-language):
+    // "Same as the app", then every language the app is ready to show.
+    _initPaperLanguage() {
+        const el = document.getElementById('export-language');
+        if (!el) return;
+        const offered = lrdI18n.offered();
+        const own = offered.find(l => l.code === lrdI18n.page());
+        const add = (value, text) => {
+            const o = document.createElement('option');
+            o.value = value; o.textContent = text;
+            el.appendChild(o);
+        };
+        el.innerHTML = '';
+        add('', own ? _t('Same as the app ({language})', { language: own.name }) : _t('Same as the app'));
+        for (const l of offered) add(l.code, l.new ? _t('{language} (new)', { language: l.name }) : l.name);
+        el.addEventListener('change', () => { lrdI18n.ready(el.value); });
+    }
+
+    _seedPaperLanguage(code) {
+        const el = document.getElementById('export-language');
+        if (!el) return;
+        el.value = [...el.options].some(o => o.value === code) ? code : '';
+        lrdI18n.ready(el.value);
+    }
+
+    // The language picked for the paper, '' for the app's own.
+    paperLanguage() {
+        const el = document.getElementById('export-language');
+        return (el && el.value) || '';
     }
 
     // What a Simple set prints of each screen's Power and Data sides: {
@@ -932,7 +959,7 @@ class _Binder {
         if (!rows.length) {
             const empty = document.createElement('div');
             empty.className = 'binder-rev-empty';
-            empty.textContent = 'Nothing logged yet. A new Rev adds a row.';
+            empty.textContent = _t('Nothing logged yet. A new Rev adds a row.');
             box.appendChild(empty);
             return;
         }
@@ -954,15 +981,15 @@ class _Binder {
                 el.setAttribute('data-tooltip', tip);
                 row.appendChild(el);
             };
-            input('date', r.date, 'M/D/YY', 'The date this revision went out.');
-            input('by', r.by, 'By', 'Who issued it - initials.');
-            input('description', r.description, 'Description',
-                  r.rev ? `What changed in rev ${r.rev}.` : 'What changed.');
+            input('date', r.date, _t('M/D/YY'), _t('The date this revision went out.'));
+            input('by', r.by, _tc('By', 'who'), _t('Who issued it - initials.'));
+            input('description', r.description, _t('Description'),
+                  r.rev ? _t('What changed in rev {rev}.', { rev: r.rev }) : _t('What changed.'));
             const x = document.createElement('button');
             x.type = 'button';
             x.className = 'binder-rev-remove';
             x.textContent = '×';
-            x.setAttribute('data-tooltip', 'Remove this revision; the rows after it renumber.');
+            x.setAttribute('data-tooltip', _t('Remove this revision; the rows after it renumber.'));
             row.appendChild(x);
             box.appendChild(row);
         });
@@ -1025,6 +1052,8 @@ class _Binder {
             // a Both group's Group / Screens per side - the dialog's Groups
             // row saves each answer on the project as it is picked
             groupSheets: this.getBinderInfo().groupSheets,
+            // the language it prints in, where that is not the app's own
+            ...(this.paperLanguage() ? { lang: this.paperLanguage() } : {}),
         };
     }
 
@@ -1054,7 +1083,14 @@ class _Binder {
             line.sides.push('rigging');
             line.mode.rigging = rp.mode;
         }
-        const WORD = { power: 'Power', data: 'Data', rigging: 'Header/Footer' };
+        const WORD = { power: _t('Power:'), data: _t('Data:'), rigging: _t('Header/Footer:') };
+        const tip = (side, mode, name) => (mode === 'group'
+            ? (side === 'power' ? _t('One Power sheet for {name}, every screen in it on one map.', { name })
+                : side === 'data' ? _t('One Data sheet for {name}, every screen in it on one map.', { name })
+                    : _t('One Header/Footer sheet for {name}, every screen in it on one map.', { name }))
+            : (side === 'power' ? _t('A Power sheet for each screen in {name}.', { name })
+                : side === 'data' ? _t('A Data sheet for each screen in {name}.', { name })
+                    : _t('A Header/Footer sheet for each screen in {name}.', { name })));
         for (const gp of lines) {
             const sides = gp.sides;
             if (!sides.length) continue;
@@ -1072,7 +1108,7 @@ class _Binder {
                 const part = document.createElement('span');
                 part.style.cssText = 'display: flex; gap: 4px; align-items: center; flex: none;';
                 const word = document.createElement('span');
-                word.textContent = `${WORD[side]}:`;
+                word.textContent = WORD[side];
                 part.appendChild(word);
                 for (const mode of ['group', 'screens']) {
                     const btn = document.createElement('button');
@@ -1080,12 +1116,10 @@ class _Binder {
                     btn.className = 'btn btn-secondary binder-group-btn';
                     btn.dataset.side = side;
                     btn.dataset.mode = mode;
-                    btn.textContent = mode === 'group' ? 'Group' : 'Screens';
+                    btn.textContent = mode === 'group' ? _tc('Group', 'noun') : _t('Screens');
                     btn.style.cssText = 'padding: 3px 8px; font-size: 11px;';
                     btn.classList.toggle('active', gp.mode[side] === mode);
-                    btn.setAttribute('data-tooltip', mode === 'group'
-                        ? `One ${WORD[side]} sheet for ${gp.name}, every screen in it on one map.`
-                        : `A ${WORD[side]} sheet for each screen in ${gp.name}.`);
+                    btn.setAttribute('data-tooltip', tip(side, mode, gp.name));
                     part.appendChild(btn);
                 }
                 line.appendChild(part);
@@ -1467,10 +1501,10 @@ class _Binder {
         const type = String(file && file.type || '').toLowerCase();
         const name = String(file && file.name || '');
         if (type === 'image/svg+xml' || /\.svg$/i.test(name)) {
-            return { error: 'SVG is not accepted: the PDF draws bitmaps. Save the logo as a PNG or JPEG.' };
+            return { error: _t('SVG is not accepted: the PDF draws bitmaps. Save the logo as a PNG or JPEG.') };
         }
         if (type !== 'image/png' && type !== 'image/jpeg') {
-            return { error: 'Pick a PNG or JPEG.' };
+            return { error: _t('Pick a PNG or JPEG.') };
         }
         let img;
         try {
@@ -1482,7 +1516,7 @@ class _Binder {
             });
             img = await this._binderLoadImage(dataUrl);
         } catch (_) {
-            return { error: 'That file could not be read as an image.' };
+            return { error: _t('That file could not be read as an image.') };
         }
         return { dataUrl: this._binderScaleLogo(img, type), type,
                  width: img.naturalWidth, height: img.naturalHeight };
@@ -1565,6 +1599,16 @@ class _Binder {
     // CHOICES); any other caller prints and writes nothing. `run.opts` (Show
     // Paperwork's Export Binder): these options, not the dialog's.
     async exportBinder(projectName, run = {}) {
+        // (Help > Language waits for it: app-language.js)
+        this._binderExporting = true;
+        try {
+            return await this._exportBinderNow(projectName, run);
+        } finally {
+            this._binderExporting = false;
+        }
+    }
+
+    async _exportBinderNow(projectName, run) {
         const binderT0 = performance.now();
         const name = projectName || (this.project && this.project.name) || 'Project';
         const opts = (run && run.opts) || this.readBinderOptions();
@@ -1572,6 +1616,7 @@ class _Binder {
             try { await this.refreshPortAssignment(); } catch (_) {}
         }
         await this._ensureBinderLogo();
+        await this._paperLanguageReady(opts);
         // the Fiber Plan's gear drawings, for its run sheets (a bitmap each)
         if (opts.fiber === true && typeof this._fpPreloadSprites === 'function') {
             try { await this._fpPreloadSprites(); } catch (_) { /* drawn as boxes then */ }
@@ -1604,8 +1649,8 @@ class _Binder {
         const combined = (pageEdits.combined || []).length;
         if (!pages.length) {
             throw new Error(pageEdits.removed.length
-                ? 'Nothing to bind: every page is removed. Put pages back in View > Show Paperwork.'
-                : 'Nothing to bind: no screen has circuits or ports');
+                ? _t('Nothing to bind: every page is removed. Put pages back in View > Show Paperwork.')
+                : _t('Nothing to bind: no screen has circuits or ports'));
         }
         // a screen that cannot fit a circuit prints its power sheet with a
         // note; the export says which and why (owner, 2026-10-22)
@@ -1635,6 +1680,7 @@ class _Binder {
         sendClientLog('export_binder_start', {
             pages: pages.length, palette: opts.palette, scope: opts.scope.kind, sheet: opts.sheet,
             view: this.getBinderInfo().view, mode: opts.mode === 'simple' ? 'simple' : 'full',
+            ...(opts.lang ? { lang: opts.lang } : {}),
             ...(this.fiberCodePrints(opts) ? { fiberCode: (this._bfCodeLines(opts) || []).join('') } : {}),
             ...(opts.mode === 'simple' ? { draws: this._bSimpleDraws(opts) } : {}), kinds, bitmaps,
             // the show's own page order, where it has one
@@ -1647,6 +1693,8 @@ class _Binder {
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({
                 project_name: name,
+                // (whose characters a Japanese or Chinese text is set in)
+                ...((opts.lang || lrdI18n.page()) !== 'en' ? { lang: opts.lang || lrdI18n.page() } : {}),
                 // Each sheet: its size in page units and in points, its
                 // ops in page units, its bitmaps by id.
                 pages: pages.map(p => ({
@@ -1656,15 +1704,15 @@ class _Binder {
             }),
         });
         if (!response.ok) {
-            let msg = 'Failed to build the binder';
-            try { msg = (await response.json()).error || msg; } catch (_) {}
+            let msg = _t('Failed to build the binder');
+            try { msg = _tError(await response.json(), msg); } catch (_) {}
             sendClientLog('export_binder_failed', { pages: pages.length, status: response.status, error: msg },
                 { area: 'binder', msg: `Binder export failed: ${msg}` });
             throw new Error(msg);
         }
         const blob = await response.blob();
         const saved = await this.saveBlobWithPicker(blob, this.binderFileName(name), 'application/pdf');
-        this._binderLogDone(pages, blob, saved, { t0: binderT0, cannotFit, over, misfit, bitmaps });
+        this._binderLogDone(pages, blob, saved, { t0: binderT0, cannotFit, over, misfit, bitmaps, lang: opts.lang || lrdI18n.page() });
         return { pages: pages.length, cannotFit, over, saved: saved || null };
     }
 
@@ -1683,10 +1731,13 @@ class _Binder {
                 else { had.kb += m.kb; had.n += 1; }
             });
             const cut = (t) => { const s = String(t || ''); return s.length > 40 ? s.slice(0, 37) + '...' : s; };
+            // (the log is in English: another language's sheet goes by its unit)
+            const titleOf = (p) => (info.lang === 'en' ? p.sheetTitle || p.title : p.unit || p.kind);
+            const plain = (t) => (t ? lrdI18n.toEnglish(t) : null);
             const sheets = plan.slice(0, 40).map((p, i) => {
                 const m = maps.get(i + 1);
                 return {
-                    n: p.number != null ? p.number : i + 1, kind: p.kind, title: cut(p.sheetTitle || p.title),
+                    n: p.number != null ? p.number : i + 1, kind: p.kind, title: cut(titleOf(p)),
                     layout: p.layout || undefined, scale: p.scale !== 1 ? p.scale : undefined,
                     ...(m ? { map: m.n > 1 ? m : { w: m.w, h: m.h, enc: m.enc, kb: m.kb } } : {}),
                 };
@@ -1697,7 +1748,7 @@ class _Binder {
             sendClientLog('export_binder_done', {
                 pages: pages.length, bytes: blob ? blob.size : null, ms, path: where,
                 saved: !!(saved && saved.saved), cancelled: !!(saved && saved.cancelled),
-                cannotFit: info.cannotFit || null, over: info.over || null, fitWarning: info.misfit || null,
+                cannotFit: plain(info.cannotFit), over: plain(info.over), fitWarning: plain(info.misfit),
                 bitmaps: info.bitmaps, sheets, moreSheets: Math.max(0, plan.length - sheets.length),
             }, { area: 'binder', level: warn.length ? 'warn' : 'info',
                 msg: `Binder ${saved && saved.cancelled ? 'built, not saved' : 'saved'}: ${pages.length} page${pages.length === 1 ? '' : 's'},`
@@ -1784,8 +1835,12 @@ class _Binder {
     // the Cat snake page and the Network page are one each. The "(cont.)"
     // pages that run on from a sheet are of its unit (_bKeyPage), so they
     // move and come out with it.
+    // The key is stored on the show, so it never follows the binder's
+    // language: a sheet known here by its title alone gives that title in
+    // English beside the one it prints, `unitTitle`.
     _bUnitOf(spec) {
         if (spec.unit != null) return String(spec.unit);
+        const titled = () => plain(spec.unitTitle || spec.sheetTitle || spec.title);
         const plain = (t) => String(t || '').replace(/\s*\(cont\.\)/gi, '').trim();
         const who = () => (spec.groupId != null && Array.isArray(spec.layerIds) && spec.layerIds.length > 1
             ? `g${spec.groupId}` : `s${spec.layerId}`);
@@ -1802,10 +1857,10 @@ class _Binder {
                 if (f.page === 'pull') return 'fiber-pull';
                 if (f.page === 'run-sheet') return 'fiber-run-sheet';
                 if ((f.page === 'drawing' || f.page === 'strands') && c) return `fiber-${f.page}:${c.id != null ? c.id : c.name}`;
-                return `fiber:${plain(spec.sheetTitle || spec.title)}`;
+                return `fiber:${titled()}`;
             }
             default:
-                return `${spec.kind}:${plain(spec.sheetTitle || spec.title)}`;
+                return `${spec.kind}:${titled()}`;
         }
     }
 
@@ -1936,7 +1991,8 @@ class _Binder {
 
     // A unit as the log names it: its title, and how many pages it is.
     _binderPageWords(u) {
-        return u.pages > 1 ? `${u.title} (${u.pages} pages)` : u.title;
+        const title = lrdI18n.lang() === 'en' ? u.title : u.key;
+        return u.pages > 1 ? `${title} (${u.pages} pages)` : title;
     }
 
     // One change to the show's page order: one undo entry (`action`), one
@@ -1984,7 +2040,7 @@ class _Binder {
         return this._setBinderPageEdits({ ...saved, moves }, 'Move Binder Page', 'binder_page_moved',
             { page: key, [after ? 'after' : 'before']: anchor, from: before.indexOf(key) + 1, to: now.indexOf(key) + 1,
               pages: u.pages, moves: moves.length },
-            `Binder page moved: ${this._binderPageWords(u)} ${after ? 'after' : 'before'} ${a.title}`);
+            `Binder page moved: ${this._binderPageWords(u)} ${after ? 'after' : 'before'} ${lrdI18n.lang() === 'en' ? a.title : a.key}`);
     }
 
     // REMOVE A PAGE: unit `key` left out of the binder while it exists;
@@ -2040,6 +2096,26 @@ class _Binder {
     // the pass is made again with the plan in hand until the list stands
     // still. A set whose contents fit is planned once, as it always was.
     _binderDryBook(opts) {
+        return this._inPaperLanguage(opts, () => this._binderDryBookNow(opts));
+    }
+
+    // THE BINDER'S LANGUAGE (opts.lang; none: the app's own). Every pass over
+    // the set, dry or painted, goes through here: BUILD runs from end to end
+    // with that language in force and the page's own is back before anything
+    // else on it runs (i18n.js lrdI18n.within, which refuses a build that
+    // waits for something). exportBinder and Show Paperwork fetch the
+    // language's texts before they build (_paperLanguageReady).
+    _inPaperLanguage(opts, build) {
+        return lrdI18n.within((opts && opts.lang) || '', build);
+    }
+
+    async _paperLanguageReady(opts) {
+        if (!(await lrdI18n.ready((opts && opts.lang) || ''))) {
+            throw new Error(_t("The binder's language could not be loaded. Check that the app is still running, then try again."));
+        }
+    }
+
+    _binderDryBookNow(opts) {
         // (what a Simple set chose for each drawing, kept from one pass over
         // the set to the next, the painted one included: _bSimpleChoose
         // - and how far each map's lettering reaches past its wall, a
@@ -2190,6 +2266,10 @@ class _Binder {
     // ---- the book -----------------------------------------------------------
 
     _binderBook(opts, run) {
+        return this._inPaperLanguage(opts, () => this._binderBookNow(opts, run));
+    }
+
+    _binderBookNow(opts, run) {
         // The edited list: the pull sheets and the totals sheet print what
         // the user's pull-sheet edits say, and so do the per-screen CABLES
         // THIS SCREEN tables and the hardware pull lists - a hidden row and
@@ -2200,7 +2280,7 @@ class _Binder {
         const engineer = this.getEngineerName();
         const info = this.getBinderInfo();
         const meta = {
-            show: (this.project && this.project.name) || 'Untitled Project',
+            show: (this.project && this.project.name) || _t('Untitled Project'),
             date: this._pullSheetDate().date,
             rev: settings.rev,
             engineer,
@@ -2445,8 +2525,9 @@ class _Binder {
         return why ? why.note : null;
     }
 
-    // { note, panel } behind _bCannotFit: `panel` true where ONE panel
-    // alone draws more than a circuit carries, so no pattern helps.
+    // { note, why, panel } behind _bCannotFit: `why` the note's figures
+    // alone, `panel` true where ONE panel alone draws more than a circuit
+    // carries, so no pattern helps.
     _bCannotFitWhy(layer) {
         if (!layer || (layer.type || 'screen') !== 'screen' || layer.visible === false) return null;
         if (typeof this.calculatePowerAssignments !== 'function' || typeof this.circuitCapacity !== 'function') return null;
@@ -2458,10 +2539,14 @@ class _Binder {
         const fmt = (w) => `${Math.round(Number(w) || 0).toLocaleString('en-US')} W`;
         // One panel over a circuit is the only power error: Organized cuts
         // a row or column too big for one circuit into several (1.6.0).
-        const what = `${fmt(typeof this.panelDrawWatts === 'function' ? this.panelDrawWatts(layer) : parseFloat(layer.panelWatts))} panels`;
-        const usable = `${+cap.amps.toFixed(2)} A usable${cap.pct < 1 ? ` at ${Math.round(cap.pct * 100)}%` : ''}`;
-        return { note: `Cannot fit a circuit: ${what}, ${cap.voltage} V / ${+cap.breakerA.toFixed(2)} A breaker, ${usable}`,
-                 panel: true };
+        const figures = {
+            watts: fmt(typeof this.panelDrawWatts === 'function' ? this.panelDrawWatts(layer) : parseFloat(layer.panelWatts)),
+            volts: cap.voltage, breaker: +cap.breakerA.toFixed(2), usable: +cap.amps.toFixed(2), pct: Math.round(cap.pct * 100),
+        };
+        const why = cap.pct < 1
+            ? _t('{watts} panels, {volts} V / {breaker} A breaker, {usable} A usable at {pct}%', figures)
+            : _t('{watts} panels, {volts} V / {breaker} A breaker, {usable} A usable', figures);
+        return { note: _t('Cannot fit a circuit: {why}', { why }), why, panel: true };
     }
 
     // A SHEET SUBJECT'S cannot-fit note (_bSubject): a screen's own; on a
@@ -2513,7 +2598,7 @@ class _Binder {
                 const gp = groupPlans.get(String(group.id));
                 if (gp && gp.mode && gp.mode.power === 'screens') sheets = members.length;
             }
-            out.push({ layer: l, note: why.note, panel: why.panel, name, group: !!group, sheets });
+            out.push({ layer: l, note: why.note, why: why.why, panel: why.panel, name, group: !!group, sheets });
         }
         return out;
     }
@@ -2554,7 +2639,7 @@ class _Binder {
     _bAmpsCell(layer, amps, ampsAvg = null, circuit = null) {
         const fig = this._bAmpsFigure(amps, ampsAvg, circuit);
         const state = this._bCircuitState(layer, amps, ampsAvg, circuit);
-        return state === 'over' ? `${fig} · OVER` : fig;
+        return state === 'over' ? `${fig} · ${_t('OVER')}` : fig;
     }
 
     // The screens a binder with these options prints whose circuits are
@@ -2597,15 +2682,29 @@ class _Binder {
     binderOverWarning(opts) {
         const list = this.binderOverCircuits(opts);
         if (!list.length) return '';
-        const names = (xs) => (xs.length <= 4 ? xs.join(', ') : `${xs.slice(0, 4).join(', ')} and ${xs.length - 4} more`);
+        const some = (xs) => (xs.length <= 4 ? xs.join(', ')
+            : _t('{names} and {n} more', { names: xs.slice(0, 4).join(', '), n: xs.length - 4 }));
         // the limit said once where every screen shares it
         const limits = [...new Set(list.map(x => x.limit))];
         const one = limits.length === 1 && limits[0];
-        return 'Circuits over their limit print marked OVER: '
-            + list.map(x => `${x.name}, ${this._bPlural(x.circuits.length, 'circuit')} up to `
-                + `${this._bNum(x.top, 1)} A${x.atAvg ? ' at average power' : ''}`
-                + `${!one && x.limit ? ` on ${x.limit}` : ''} (${names(x.circuits)})`).join('; ')
-            + (one ? `. Each is ${one}.` : '.');
+        const screens = list.map(x => {
+            const n = x.circuits.length;
+            const v = { screen: x.name, amps: this._bNum(x.top, 1), limit: x.limit, circuits: some(x.circuits) };
+            if (!one && x.limit) {
+                return x.atAvg
+                    ? _tn('{screen}, {n} circuit up to {amps} A at average power on {limit} ({circuits})',
+                          '{screen}, {n} circuits up to {amps} A at average power on {limit} ({circuits})', n, v)
+                    : _tn('{screen}, {n} circuit up to {amps} A on {limit} ({circuits})',
+                          '{screen}, {n} circuits up to {amps} A on {limit} ({circuits})', n, v);
+            }
+            return x.atAvg
+                ? _tn('{screen}, {n} circuit up to {amps} A at average power ({circuits})',
+                      '{screen}, {n} circuits up to {amps} A at average power ({circuits})', n, v)
+                : _tn('{screen}, {n} circuit up to {amps} A ({circuits})',
+                      '{screen}, {n} circuits up to {amps} A ({circuits})', n, v);
+        }).join('; ');
+        return one ? _t('Circuits over their limit print marked OVER: {screens}. Each is {limit}.', { screens, limit: one })
+            : _t('Circuits over their limit print marked OVER: {screens}.', { screens });
     }
 
     // The export's warning: each such screen and why, one sentence each.
@@ -2639,7 +2738,7 @@ class _Binder {
                 const members = plan && Array.isArray(plan.members) ? plan.members.filter(m => shown.has(m)) : [l];
                 if (!members.some(m => String(m.id) === scoped)) continue;
             }
-            const name = l.name || 'a screen';
+            const name = l.name || _t('a screen');
             if (o.sides && o.sides.power && typeof this.hasPanelPower === 'function' && !this.hasPanelPower(l)) {
                 out.power.push(name);
             }
@@ -2651,18 +2750,17 @@ class _Binder {
     // Settings."; '' with none.
     _bMissingFiguresWarning(opts) {
         const m = this.binderMissingFigures(opts);
-        const say = (names, what, typed, where) => {
-            if (!names.length) return '';
-            const one = names.length === 1;
-            return `${one ? 'This screen has' : 'These screens have'} no ${what} figure: ${names.join(', ')}. `
-                + `Type ${one ? 'its' : 'their'} ${typed} in ${where}.`;
-        };
+        const screens = { names: m.power.join(', ') };
+        const screenText = !m.power.length ? ''
+            : m.power.length === 1 ? _t('This screen has no power figure: {names}. Type its watts in Power Settings.', screens)
+                : _t('These screens have no power figure: {names}. Type their watts in Power Settings.', screens);
         const boxes = typeof this.boxPowerUnfigured === 'function' && m.power !== undefined
             ? this.boxPowerUnfigured() : [];
-        const boxText = boxes.length
-            ? `${boxes.length === 1 ? 'This breakout box has' : 'These breakout boxes have'} no power figure: `
-                + `${boxes.join(', ')}. ${boxes.length === 1 ? 'It adds' : 'They add'} nothing to the circuit.` : '';
-        return [say(m.power, 'power', 'watts', 'Power Settings'), boxText].filter(Boolean).join(' ');
+        const boxNames = { names: boxes.join(', ') };
+        const boxText = !boxes.length ? ''
+            : boxes.length === 1 ? _t('This breakout box has no power figure: {names}. It adds nothing to the circuit.', boxNames)
+                : _t('These breakout boxes have no power figure: {names}. They add nothing to the circuit.', boxNames);
+        return [screenText, boxText].filter(Boolean).join(' ');
     }
 
     // The cannot-fit part of the warning: each such screen and why.
@@ -2671,20 +2769,26 @@ class _Binder {
         if (!list.length) return '';
         const one = list.length === 1;
         const panels = list.filter(x => x.panel);
-        const fix = 'Fix in Power Settings: higher voltage or amperage'
-            + (panels.length < list.length ? ', or another pattern.' : '.');
+        const fix = panels.length < list.length
+            ? _t('Fix in Power Settings: higher voltage or amperage, or another pattern.')
+            : _t('Fix in Power Settings: higher voltage or amperage.');
         const none = !panels.length ? ''
-            : panels.length === list.length
-                ? ` No pattern helps: one panel alone draws more than ${one ? 'a circuit carries' : 'their circuits carry'}.`
-                : ` No pattern helps ${panels.map(x => x.name).join(', ')}: one panel alone draws more than a circuit carries.`;
+            : panels.length < list.length
+                ? _t('No pattern helps {screens}: one panel alone draws more than a circuit carries.',
+                     { screens: panels.map(x => x.name).join(', ') })
+                : one ? _t('No pattern helps: one panel alone draws more than a circuit carries.')
+                    : _t('No pattern helps: one panel alone draws more than their circuits carry.');
         // a group entry is a WALL, never "this screen"; its sheets are one
         // or one per member
-        const who = !one ? 'These screens' : list[0].group ? 'This wall' : 'This screen';
-        const sheets = one && list[0].sheets === 1 ? 'power sheet says' : 'power sheets say';
-        return `${who} can't fit ${one ? 'its' : 'their'} circuits, `
-            + `so ${one ? 'its' : 'their'} ${sheets} so: `
-            + list.map(x => `${x.name}: ${x.note.replace(/^Cannot fit a circuit: /, '')}`).join('; ')
-            + `. ${fix}${none}`;
+        const said = { list: list.map(x => `${x.name}: ${x.why}`).join('; ') };
+        const single = one && list[0].sheets === 1;
+        const what = !one ? _t("These screens can't fit their circuits, so their power sheets say so: {list}.", said)
+            : list[0].group
+                ? (single ? _t("This wall can't fit its circuits, so its power sheet says so: {list}.", said)
+                    : _t("This wall can't fit its circuits, so its power sheets say so: {list}.", said))
+                : (single ? _t("This screen can't fit its circuits, so its power sheet says so: {list}.", said)
+                    : _t("This screen can't fit its circuits, so its power sheets say so: {list}.", said));
+        return [what, fix, none].filter(Boolean).join(' ');
     }
 
     // ---- grouped screens ----------------------------------------------------
@@ -2900,7 +3004,7 @@ class _Binder {
         const names = s.members
             .filter(m => !this._bSameLayer(m, s.member) && ls.some(l => this._bSameLayer(l, m)))
             .map(m => m.name);
-        return names.length ? `also on ${names.join(', ')}` : '';
+        return names.length ? _t('also on {names}', { names: names.join(', ') }) : '';
     }
 
     // The ports a sheet lists: [{ carrier, run, also }] - every run of its
@@ -2990,15 +3094,15 @@ class _Binder {
         const rows = this._bSubjectRows(book, s, side);
         const crossing = rows.some(r => r.also);
         return this._bTableLines(book, {
-            title: 'Cables this screen',
-            cols: [{ title: 'cable', w: 1.7, ...(crossing ? { list: 2 } : { lend: true }) },
-                   { title: 'length', w: 0.7, borrow: 'len' },
-                   { title: 'qty', w: 0.6, align: 'right', lend: true }],
+            title: _t('Cables this screen'),
+            cols: [{ title: _t('cable'), w: 1.7, ...(crossing ? { list: 2 } : { lend: true }) },
+                   { title: _t('length'), w: 0.7, borrow: 'len' },
+                   { title: _t('qty'), w: 0.6, align: 'right', lend: true }],
             rows: rows.length
                 ? rows.map(r => ({ cells: [r.also ? `${this._bType(r.type)} · ${r.also}` : this._bType(r.type),
-                                           r.length || (/(^|; |· )no length\b/.test(r.notes || '') ? 'no length' : ''),
+                                           r.length || (this.pullSaysNoLength(r.notes) ? _t('no length') : ''),
                                            this._bQty(r.qty)] }))
-                : [{ cells: [emptyText || 'no cables typed', '', ''] }],
+                : [{ cells: [emptyText || _t('no cables typed'), '', ''] }],
         });
     }
 
@@ -3027,7 +3131,7 @@ class _Binder {
             amps3: this.threePhaseAmpsFor(watts, members.length ? members[0] : voltage),
             pixels: sum('pixels'),
             width: Number.isFinite(x1) ? x2 - x1 : 0, height: Number.isFinite(y1) ? y2 - y1 : 0,
-            screenText: `${members.map(m => `${m.columns} × ${m.rows}`).join(' + ')} · ${this._bPlural(active, 'panel')}`
+            screenText: `${members.map(m => `${m.columns} × ${m.rows}`).join(' + ')} · ${_tn('{n} panel', '{n} panels', active)}`
                 + ` · ${sizes.join(' / ')} px`,
         };
     }
@@ -3437,7 +3541,7 @@ class _Binder {
         this._bTitleBlock(book, page);
         // The revision in the sheet's corner (the title block's REVISIONS
         // are the history; this is the number the file wears).
-        this._bText(book, `rev ${book.meta.rev}`, da.x, border.y + border.h - 9,
+        this._bText(book, _t('rev {rev}', { rev: book.meta.rev }), da.x, border.y + border.h - 9,
                     { size: SZ.foot, color: MUTED });
         if (book.geo.viewBand) this._bViewBand(book, book.geo.viewBand);
     }
@@ -3448,7 +3552,7 @@ class _Binder {
     _bViewBand(book, band) {
         const ctx = book.ctx;
         const side = VIEW_BANDS[band.side] ? band.side : 'front';
-        const look = { ...VIEW_BANDS[side],
+        const look = { ...VIEW_BANDS[side], words: _t(VIEW_BANDS[side].words),
                        ...(book.meta.palette === 'printer' ? { fill: VIEW_BANDS_PRINTER[side] } : {}) };
         ctx.fillStyle = look.fill;
         ctx.fillRect(band.x, band.y, band.w, band.h);
@@ -3481,8 +3585,8 @@ class _Binder {
     _bStageLine(book, side, wall, room, top) {
         if (!book.page || !book.page.painting || !wall || !(wall.w > 0) || !room) return;
         const rear = side === 'rear';
-        const left = `< ${rear ? 'STAGE LEFT' : 'STAGE RIGHT'}`;
-        const right = `${rear ? 'STAGE RIGHT' : 'STAGE LEFT'} >`;
+        const left = `< ${rear ? _t('STAGE LEFT') : _t('STAGE RIGHT')}`;
+        const right = `${rear ? _t('STAGE RIGHT') : _t('STAGE LEFT')} >`;
         const mc = book.measureCtx;
         const widths = (size) => {
             mc.font = this._bFont(size, 800);
@@ -3605,11 +3709,11 @@ class _Binder {
         // under its last line - Designer, a manager with phone and email,
         // and Drafter come to the 330 the section always was.
         const people = [
-            ['Designer:', [b.designer]],
-            ['Project Manager:', [b.projectManager.name,
-                                  ...[b.projectManager.phone, b.projectManager.email].filter(Boolean)]],
-            ['Drafter:', [b.drafter]],
-            ...(m.engineer ? [['Engineer:', [m.engineer]]] : []),
+            [_t('Designer:'), [b.designer]],
+            [_t('Project Manager:'), [b.projectManager.name,
+                                      ...[b.projectManager.phone, b.projectManager.email].filter(Boolean)]],
+            [_t('Drafter:'), [b.drafter]],
+            ...(m.engineer ? [[_t('Engineer:'), [m.engineer]]] : []),
         ];
         const peopleAt = [];
         let py = 34;
@@ -3637,10 +3741,10 @@ class _Binder {
         }
 
         // 2. REVISIONS: No · Date · By · Description, the log in order
-        this._bText(book, 'Revisions:', x + pad, y + 32, { size: SZ.tbLabel, weight: 700 });
+        this._bText(book, _t('Revisions:'), x + pad, y + 32, { size: SZ.tbLabel, weight: 700, maxWidth: inner });
         // Every column stands on its middle, its heading and its rows
         // (owner, 2026-10-18: "center every column in every binder table").
-        const cols = [[0, 'No.'], [0.13, 'Date'], [0.38, 'By'], [0.56, 'Description']];
+        const cols = [[0, _t('No.')], [0.13, _t('Date')], [0.38, _tc('By', 'who')], [0.56, _t('Description')]];
         const cx = (f) => x + pad + f * inner;
         const ends = [...cols.slice(1).map(([f]) => f), 1];
         const mid = (j) => (cx(cols[j][0]) + cx(ends[j])) / 2;
@@ -3705,7 +3809,7 @@ class _Binder {
 
         // 4. the people
         for (const who of peopleAt) {
-            this._bText(book, who.label, x + pad, y + who.y, { size: SZ.tbLabel, weight: 700 });
+            this._bText(book, who.label, x + pad, y + who.y, { size: SZ.tbLabel, weight: 700, maxWidth: inner });
             for (const v of who.values) {
                 this._bText(book, v.text, x + pad + 40, y + v.y, { size: SZ.tbCell, maxWidth: inner - 40 });
             }
@@ -3727,7 +3831,8 @@ class _Binder {
         ctx.moveTo(x, y + hNumber);
         ctx.lineTo(x + w, y);
         ctx.stroke();
-        this._bText(book, 'Sheet Number', x + pad, y + 34, { size: SZ.tbCell });
+        // (each beside the diagonal: a longer word shrinks to its side)
+        this._bText(book, _t('Sheet Number'), x + pad, y + 34, { size: SZ.tbCell, maxWidth: w * (1 - 38 / hNumber) - pad - 8, shrink: true });
         // The number stands high enough in its triangle that two digits
         // after the point clear the diagonal: at y + 108 "2.10" ran its 0
         // into the line, and with a wiring sheet behind every map three
@@ -3739,7 +3844,7 @@ class _Binder {
         this._bText(book, page.number, x + pad, numberY,
                     { size: SZ.tbNumber, weight: 800, maxWidth: numberRoom, shrink: true });
         this._bText(book, m.date, x + w - pad, y + hNumber - 40, { size: SZ.tbSmall, weight: 700, align: 'right' });
-        this._bText(book, 'Drawing Date', x + w - pad, y + hNumber - 14, { size: SZ.tbSmall, align: 'right' });
+        this._bText(book, _t('Drawing Date'), x + w - pad, y + hNumber - 14, { size: SZ.tbSmall, align: 'right', maxWidth: w * 0.6, shrink: true });
         sections.number = { y, h: hNumber };
         if (book.log && page.painting) book.log.titleBlock = { ...tb, sections };
     }
@@ -4232,18 +4337,18 @@ class _Binder {
     _bWrap(book, text, size, weight, maxWidth, maxLines) {
         const ctxM = book.measureCtx;
         ctxM.font = this._bFont(size, weight);
-        const words = String(text == null ? '' : text).split(/\s+/).filter(Boolean);
+        const words = lrdI18n.breaks(String(text == null ? '' : text).split(/\s+/).filter(Boolean));
         const lines = [];
         let cur = '';
         for (const w of words) {
-            const t = cur ? `${cur} ${w}` : w;
-            if (cur && ctxM.measureText(t).width > maxWidth) { lines.push(cur); cur = w; }
+            const t = lrdI18n.join(cur, w);
+            if (cur && ctxM.measureText(t).width > maxWidth) { lines.push(cur); cur = lrdI18n.join('', w); }
             else cur = t;
         }
         if (cur) lines.push(cur);
         if (lines.length > maxLines) {
             const keep = lines.slice(0, maxLines);
-            keep[maxLines - 1] = this._bFit(ctxM, lines.slice(maxLines - 1).join(' '), maxWidth);
+            keep[maxLines - 1] = this._bFit(ctxM, lrdI18n.joinLines(lines.slice(maxLines - 1)), maxWidth);
             return keep;
         }
         return lines.length ? lines : [''];
@@ -4257,8 +4362,7 @@ class _Binder {
     }
 
     _bType(type) {
-        const t = String(type || '');
-        return BINDER_TYPE_WORDS[t] || t;
+        return this.pullTypeText(type);
     }
 
     // en-US with thousands separators at any number of decimals
@@ -4278,8 +4382,21 @@ class _Binder {
         return q !== null && q !== '' && Number.isFinite(v) ? this._bNum(v, 0) : String(q);
     }
 
-    _bPlural(n, word) {
-        return `${n} ${word}${n === 1 ? '' : (/x$/.test(word) ? 'es' : 's')}`;
+    // A group's or a sheet's name where it runs on from the sheet before.
+    _bCont(name) {
+        return _t('{name} (cont.)', { name });
+    }
+
+    // The names on one sheet, each marked where it runs on.
+    _bContNames(groups) {
+        return groups.map(g => (g.cont ? this._bCont(g.name) : g.name)).join(', ');
+    }
+
+    // The unit a port sits on as a sheet heads it (unitWordFor): "card",
+    // "processor", or the catalog's own word for one ("QD").
+    _bUnitWord(proc, card = undefined) {
+        const word = lrdI18n.english(() => this.unitWordFor(proc, card));
+        return word === 'card' ? _t('card') : word === 'processor' ? _t('processor') : word;
     }
 
     // ---- tables: lines, the packer, the layout ------------------------------
@@ -4295,8 +4412,9 @@ class _Binder {
         // 'on': "X1 on XD S1 A" breaks only after its " on " - a box's
         // name is never split, and the column asks for the name whole
         if (words === 'on') {
-            const m = /^(.*? on )(.+)$/.exec(s);
-            return m ? [m[1], m[2]] : [s];
+            const on = /\{input\}(.+)\{box\}/.exec(_t('{input} on {box}'));
+            const at = on ? s.indexOf(on[1]) : -1, cut = at < 0 ? 0 : at + on[1].length;
+            return cut && cut < s.length ? [s.slice(0, cut), s.slice(cut)] : [s];
         }
         // never break before a " · " - its dot stays with the word it
         // follows - nor between a number and its unit ("30 m", "400 A"),
@@ -4312,7 +4430,7 @@ class _Binder {
                 if (last >= 0 && /^\d+$/.test(w.trim()) && /[A-Za-z] $/.test(out[last])) out[last] += w;
                 else out.push(w);
             }
-            return out;
+            return out.flatMap(lrdI18n.pieces);
         }
         const out = [];
         let cur = '';
@@ -4358,7 +4476,7 @@ class _Binder {
     // then how many more.
     _bListCap(text) {
         const pieces = this._bCellPieces(String(text == null ? '' : text).trim(), false);
-        const folded = /^\+\d+ more$/.test(String(pieces[pieces.length - 1] || '').trim());
+        const folded = this.pullMoreCount(pieces[pieces.length - 1]) !== null;
         return !folded && pieces.length <= LIST_WHOLE ? Math.max(LIST_LINES, pieces.length) : LIST_LINES;
     }
 
@@ -4426,8 +4544,8 @@ class _Binder {
         // where it fits there, else on a line of its own. A list that
         // already ends in its own "+N more" (a long pull label,
         // _pullCompressNames) counts those N among the members left out.
-        const owed = /^\+(\d+) more$/.exec(String(pieces[pieces.length - 1] || '').trim());
-        const more = owed ? parseInt(owed[1], 10) - 1 : 0;
+        const owed = this.pullMoreCount(pieces[pieces.length - 1]);
+        const more = owed !== null ? owed - 1 : 0;
         for (let k = pieces.length - 1; k >= 1; k--) {
             const end = lines.findIndex(l => l.m[0] >= k);
             const kept = (end < 0 ? lines : lines.slice(0, end)).map(l => {
@@ -4435,7 +4553,7 @@ class _Binder {
                 return at < 0 ? l.text : l.text.slice(0, at);
             }).filter(t => t.length).map(join);
             if (kept.length > cap) continue;
-            const tag = `+${pieces.length - k + more} more`;
+            const tag = this.pullMoreText(pieces.length - k + more);
             const lastLine = kept[kept.length - 1];
             if (fits(`${lastLine} ${tag}`)) {
                 return [...kept.slice(0, -1), `${lastLine} ${tag}`];
@@ -5627,7 +5745,7 @@ class _Binder {
             .replace(/(\d) (?=(?:m|ft|A|V|W|kW|kVA)(?![\w]))/g, `$1${GLUE}`)
             .replace(/(\S) ·(?= |$)/g, `$1${GLUE}·`)
             .replace(/(^|· )(X|Y|Z|L[123]) (?=\d)/g, `$1$2${GLUE}`);
-        return text.split(' ').map(w => w.split(GLUE).join(' '));
+        return lrdI18n.breaks(text.split(' ').map(w => w.split(GLUE).join(' ')));
     }
 
     // A LINE OF TEXT over a table (the Data sheet's "Processor: USC A ·
@@ -5640,8 +5758,8 @@ class _Binder {
         const out = [];
         let cur = '';
         for (const word of this._bKvWords(text)) {
-            const test = cur ? `${cur} ${word}` : word;
-            if (cur && ctxM.measureText(test).width > width) { out.push(cur); cur = word; } else cur = test;
+            const test = lrdI18n.join(cur, word);
+            if (cur && ctxM.measureText(test).width > width) { out.push(cur); cur = lrdI18n.join('', word); } else cur = test;
         }
         if (cur) out.push(cur);
         const h = ROW_H + (out.length - 1) * LIST_H + 8;
@@ -5649,8 +5767,8 @@ class _Binder {
             out.forEach((t, k) => this._bText(book, t, x, y + 27 + k * LIST_H,
                 { size: SZ.cell, weight: 700, maxWidth: w, shrink: true, log: false }));
             if (book.log && book.page && book.page.painting) {
-                book.log.texts.push(out.join(' '));
-                if (book.log.textInfo) book.log.textInfo.push({ text: out.join(' '), size: SZ.cell, weight: 700 });
+                book.log.texts.push(lrdI18n.joinLines(out));
+                if (book.log.textInfo) book.log.textInfo.push({ text: lrdI18n.joinLines(out), size: SZ.cell, weight: 700 });
             }
         } }];
     }
@@ -5672,7 +5790,8 @@ class _Binder {
         const ctxK = book.measureCtx;
         ctxK.font = this._bFont(SZ.cell, 700);
         const widest = pairs.reduce((m, [k]) => Math.max(m, ctxK.measureText(String(k)).width), 0);
-        const keyW = widest > 150 - 4 ? Math.ceil(widest) + 16 : 150;
+        // (outside English a key keeps 14 of air: more of them come close)
+        const keyW = widest > 150 - (lrdI18n.lang() === 'en' ? 4 : 14) ? Math.ceil(widest) + 16 : 150;
         // the width at which every value stands on one line (`naturalW`,
         // _bMapLayout): none where one wraps in COL_W
         ctxK.font = this._bFont(SZ.h4, 700);
@@ -5693,8 +5812,8 @@ class _Binder {
                 const out = [];
                 let cur = '';
                 for (const word of words) {
-                    const test = cur ? cur + ' ' + word : word;
-                    if (cur && ctxM.measureText(test).width > maxW) { out.push(cur); cur = word; }
+                    const test = lrdI18n.join(cur, word);
+                    if (cur && ctxM.measureText(test).width > maxW) { out.push(cur); cur = lrdI18n.join('', word); }
                     else cur = test;
                 }
                 if (cur) out.push(cur);
@@ -5711,11 +5830,11 @@ class _Binder {
             let least = COL_W;
             while (least - 4 > keyW + 8 && rowsOf(least - 4 - 6).length <= n) least -= 4;
             ctxK.font = this._bFont(SZ.cell, 400);
-            natural = Math.max(natural, n > 1 ? least : keyW + 8 + ctxK.measureText(words.join(' ')).width);
+            natural = Math.max(natural, n > 1 ? least : keyW + 8 + ctxK.measureText(words.reduce(lrdI18n.join, '')).width);
             lines.push({ h: ROW_H * n, draw: (ctx, x, y, w) => {
                 this._bText(book, k, x, y + 27, { size: SZ.cell, weight: 700 });
                 let drawn = rowsOf(w);
-                if (drawn.length > n) drawn = [...drawn.slice(0, n - 1), drawn.slice(n - 1).join(' ')];
+                if (drawn.length > n) drawn = [...drawn.slice(0, n - 1), lrdI18n.joinLines(drawn.slice(n - 1))];
                 drawn.forEach((t, i) => {
                     this._bText(book, t, x + keyW, y + 27 + i * ROW_H,
                                 { size: SZ.cell, maxWidth: w - keyW, shrink: i === n - 1 });
@@ -6317,7 +6436,7 @@ class _Binder {
             const extent = { w: used * colW + (used - 1) * COL_GAP, h: GROUP_H + tallest };
             // (`spec.fill` false: a list read down its rows, never blown up)
             const scale = continues || spec.fill === false ? 1 : this._bFillScale(book, extent);
-            const heads = placed.map(p => p.group.name + (p.group.cont ? ' (cont.)' : ''));
+            const heads = placed.map(p => (p.group.cont ? this._bCont(p.group.name) : p.group.name));
             const colX = (i) => da.x + i * (colW + COL_GAP);
             this._bPage(book, { ...spec.page(placed.map(p => p.group)), layout: 'tables', cols: used, scale, extent,
                                 names: heads }, (page, scaled) => scaled(() => {
@@ -6403,7 +6522,8 @@ class _Binder {
         let rest = L.pack.rest;
         while (rest.length) {
             const C = this._bLayout(book, rest);
-            this._bPage(book, { ...spec0, title: `${spec0.title} (cont.)`, sheetTitle: `${spec0.sheetTitle} (CONT.)`,
+            this._bPage(book, { ...spec0, title: this._bCont(spec0.title),
+                                sheetTitle: _t('{name} (cont.)').split('{name}').map(t => t.toUpperCase()).join(spec0.sheetTitle),
                                 layout: C.kind, cols: C.cols },
                         () => this._bDrawLayout(book, C));
             rest = C.pack.rest;
@@ -8011,7 +8131,7 @@ class _Binder {
     // down `key.cols` columns. `key` is _bBracketKeySize's, placed.
     _bBracketKey(book, key, x, y) {
         const s = key.size;
-        this._bText(book, 'KEY', x, y + Math.round(s * 1.1), { size: s + 2, weight: 700 });
+        this._bText(book, _tc('KEY', 'legend'), x, y + Math.round(s * 1.1), { size: s + 2, weight: 700 });
         const head = Math.round((s + 2) * KEY_LINE);
         key.entries.forEach((e, i) => {
             const col = Math.floor(i / key.rows), row = i % key.rows;
@@ -8450,7 +8570,8 @@ class _Binder {
             if (j - i >= 2) {
                 const a = entries[i], b = entries[j];
                 const last = String(b.name).split(' ').pop();
-                out.push({ tag: `${a.tag} to ${b.tag}`, text: `${a.name} to ${last} · ${a.len}`,
+                out.push({ tag: _t('{from} to {to}', { from: a.tag, to: b.tag }),
+                           text: `${_t('{from} to {to}', { from: a.name, to: last })} · ${a.len}`,
                            tags: entries.slice(i, j + 1).map(e => e.tag) });
                 i = j + 1;
             } else {
@@ -8465,7 +8586,7 @@ class _Binder {
     // the multi has none, the way its band says it.
     _bBracketFull(box) {
         const name = String(box.name == null ? '' : box.name);
-        const len = box.homeRun ? this.pullLengthText(box.homeRun, this.pullHomeRunKind(box)) : 'no length';
+        const len = box.homeRun ? this.pullLengthText(box.homeRun, this.pullHomeRunKind(box)) : _t('no length');
         return { name, len, full: `${name} · ${len}` };
     }
 
@@ -8603,15 +8724,15 @@ class _Binder {
         };
         // the name on up to three lines at its words, each sized to the room
         const wrap = (name, room) => {
-            const words = name.split(' ');
+            const words = lrdI18n.breaks(name.split(' '));
             if (words.length < 2) return null;
             const out = [];
             let cur = '';
             for (const w of words) {
-                const next = cur ? `${cur} ${w}` : w;
+                const next = lrdI18n.join(cur, w);
                 if (!cur || w28(next) * BR_FLOOR / SZ.bracket <= room) { cur = next; continue; }
                 out.push(cur);
-                cur = w;
+                cur = lrdI18n.join('', w);
             }
             out.push(cur);
             if (out.length > 3) return null;
@@ -8773,7 +8894,7 @@ class _Binder {
     // The side the set's maps are drawn from, as a sheet names it: "Front
     // View" or "Rear View" (book.meta.view).
     _bViewName(book) {
-        return book.meta.view === 'rear' ? 'Rear View' : 'Front View';
+        return book.meta.view === 'rear' ? _t('Rear View') : _t('Front View');
     }
 
     // Every screen sheet names the side its map is drawn from - the set's
@@ -8789,9 +8910,9 @@ class _Binder {
         const s = this._bSubject(target);
         const layer = s.layers[0];
         const scr = book.list.byScreen[layer.id];
-        const word = view === 'power' ? 'POWER' : 'DATA';
-        const title = `${s.name} - ${view === 'power' ? 'Power' : 'Data'} - ${this._bViewName(book)}`;
-        const sheetTitle = `${s.name} · ${word} · ${this._bViewName(book).toUpperCase()}`;
+        const word = view === 'power' ? _t('Power') : _t('Data');
+        const title = `${s.name} - ${word} - ${this._bViewName(book)}`;
+        const sheetTitle = `${s.name} · ${word.toUpperCase()} · ${this._bViewName(book).toUpperCase()}`;
         const blocks = view === 'power'
             ? this._bPowerBlocks(book, s, scr)
             : this._bDataBlocks(book, s, scr);
@@ -8851,12 +8972,12 @@ class _Binder {
             }
         }
         if (!byWord.size) return null;
-        if (byWord.size === 1) return `Port cables: ${[...byWord.keys()][0]}`;
+        if (byWord.size === 1) return _t('Port cables: {cables}', { cables: [...byWord.keys()][0] });
         const parts = [...byWord.entries()]
             .map(([word, nums]) => ({ word, nums: [...nums].sort((a, b) => a - b) }))
             .sort((a, b) => a.nums[0] - b.nums[0] || a.word.localeCompare(b.word))
             .map(g => `${g.word} ${this._fmtTails(g.nums)}`);
-        return `Port cables: ${parts.join(' · ')}`;
+        return _t('Port cables: {cables}', { cables: parts.join(' · ') });
     }
 
     // ---- the header/footer sheets -------------------------------------------
@@ -8886,7 +9007,7 @@ class _Binder {
             if (!wall || !wall.row.layers.includes(l) || out.has(wall.row.key)) continue;
             const layer = layers.length === 1 ? l : null;
             // (never broken between "panel" and its number)
-            const line = this.riggingCrewLine(wall, layer).replace(/(panels?) (?=\d)/g, '$1\u00a0');
+            const line = this.riggingCrewLine(wall, layer).replace(lrdI18n.lang() === 'en' ? /(panels?) (?=\d)/g : /(\S) (?=\d)/g, '$1\u00a0');
             if (line) out.set(wall.row.key, { wall, layer, line });
         }
         const list = [...out.values()];
@@ -8941,7 +9062,7 @@ class _Binder {
         const plan = this._bWallPlan(book, bent);
         const lines = [];
         lines.push({ h: H4_H, head: true, draw: (ctx, x, y, w) => {
-            this._bText(book, 'Bends, from above', x, y + 30, { size: SZ.h4, weight: 700, upper: true, maxWidth: w, shrink: true });
+            this._bText(book, _t('Bends, from above'), x, y + 30, { size: SZ.h4, weight: 700, upper: true, maxWidth: w, shrink: true });
             ctx.fillStyle = RULE;
             ctx.fillRect(x, y + H4_H - 6, w, 2);
         } });
@@ -9032,7 +9153,7 @@ class _Binder {
                 end(mine[0], mine[1], 1, from === 0);
                 end(mine[mine.length - 1], mine[mine.length - 2], to - from, to === row.width);
             }
-            this._bText(book, 'Audience', x + w / 2, back ? y + 18 : y + h - 4, { size: 20, align: 'center' });
+            this._bText(book, _t('Audience'), x + w / 2, back ? y + 18 : y + h - 4, { size: 20, align: 'center' });
         } };
     }
 
@@ -9078,8 +9199,8 @@ class _Binder {
     _bRiggingPage(book, target, pos) {
         const s = this._bSubject(target);
         const view = this._bViewName(book);
-        const title = `${s.name} - Header/Footer - ${view}`;
-        const sheetTitle = `${s.name} · HEADER/FOOTER · ${view.toUpperCase()}`;
+        const title = `${s.name} - ${_t('Header/Footer')} - ${view}`;
+        const sheetTitle = `${s.name} · ${_t('Header/Footer').toUpperCase()} · ${view.toUpperCase()}`;
         const gutter = this._bRiggingGutter(s);
         const layer = s.kind === 'layer' ? s.layers[0] : s;
         this._bMapSheets(book, {
@@ -9109,7 +9230,7 @@ class _Binder {
             .filter(([word, lists]) => lists.some(bars => bars.length) || Object.keys(corner[word]).length);
         const notes = this._bRiggingNotes(target).map(n => ({ lines: this._bTableLines(book, {
             title: n.title,
-            cols: [{ title: 'note', w: 1, list: 6, words: true }],
+            cols: [{ title: _t('note'), w: 1, list: 6, words: true }],
             rows: n.rows.map(text => ({ cells: [text] })),
         }) }));
         const blocks = rows.map(([word, lists]) => {
@@ -9123,11 +9244,11 @@ class _Binder {
                 corners += corner[word][size];
                 lines.push({ cells: [RiggingMath.cornerName(size, kind), String(size), this._bQty(corner[word][size])] });
             });
-            lines.push({ cells: ['Total', '', this._bQty(total + corners)], bold: true });
+            lines.push({ cells: [_t('Total'), '', this._bQty(total + corners)], bold: true });
             return { lines: this._bTableLines(book, {
-                title: `${word} bars`,
-                cols: [{ title: `${word.toLowerCase()} bar`, w: 1.7 }, { title: 'panels', w: 0.8, align: 'right' },
-                       { title: 'qty', w: 0.6, align: 'right' }],
+                title: kind === 'footer' ? _t('Footer bars') : _t('Header bars'),
+                cols: [{ title: kind === 'footer' ? _t('footer bar') : _t('header bar'), w: 1.7 }, { title: _t('panels'), w: 0.8, align: 'right' },
+                       { title: _t('qty'), w: 0.6, align: 'right' }],
                 rows: lines,
             }) };
         });
@@ -9145,7 +9266,7 @@ class _Binder {
         const misfits = layers.flatMap(l => this.riggingMisfits(l))
             .filter(m => !seen.has(m.key) && seen.add(m.key));
         if (misfits.length) {
-            notes.push({ title: 'Bars no longer fit', rows: misfits.map(m => this.riggingMisfitLine(m, layers.length > 1)) });
+            notes.push({ title: _t('Bars no longer fit'), rows: misfits.map(m => this.riggingMisfitLine(m, layers.length > 1)) });
         }
         // A sheet of one grouped screen: the bars that cross a seam onto a
         // neighbor, and the sheet that counts each (the screen it starts on).
@@ -9153,7 +9274,15 @@ class _Binder {
             ? this.riggingSharedBarsOf(layers[0]) : [];
         if (shared.length) {
             const name = (l) => l.name || `Screen ${l.id}`;
-            notes.push({ title: 'Bars across screens', rows: shared.map(s => `${RiggingMath.sizeArticle(s.size)} ${RiggingMath.sizeWord(s.size).toLowerCase()} ${s.kind} bar runs from ${name(s.from)} onto ${name(s.to)}. It is counted on ${name(s.owner)}.`) });
+            notes.push({ title: _t('Bars across screens'), rows: shared.map(s => {
+                const v = { size: RiggingMath.sizeLow(s.size), from: name(s.from), to: name(s.to), owner: name(s.owner) };
+                const an = RiggingMath.sizeArticle(s.size) === 'An';
+                return s.kind === 'footer'
+                    ? (an ? _t('An {size} footer bar runs from {from} onto {to}. It is counted on {owner}.', v)
+                        : _t('A {size} footer bar runs from {from} onto {to}. It is counted on {owner}.', v))
+                    : (an ? _t('An {size} header bar runs from {from} onto {to}. It is counted on {owner}.', v)
+                        : _t('A {size} header bar runs from {from} onto {to}. It is counted on {owner}.', v));
+            }) });
         }
         return notes;
     }
@@ -9168,14 +9297,14 @@ class _Binder {
     _bBoxBand(book, layer, box, sheetIds = null) {
         const n = (box.circuits || []).length;
         const parts = [box.name, this._bBoxTypeText(box),
-                       box.homeRun ? this.pullLengthText(box.homeRun, this.pullHomeRunKind(box)) : 'no length',
-                       this._bPlural(n, 'circuit')];
+                       box.homeRun ? this.pullLengthText(box.homeRun, this.pullHomeRunKind(box)) : _t('no length'),
+                       _tn('{n} circuit', '{n} circuits', n)];
         // A leg of a Soca two-fer says the splitter it leaves and the
         // splitter's own home run (owner, 2026-11-12).
         if (box.twofer) {
-            parts.push(`leg ${box.twofer.leg} of Soca two-fer ${box.twofer.name}`,
-                       box.twofer.homeRun ? `${this.pullLengthText(box.twofer.homeRun, 'multi')} home run`
-                           : 'no home run length');
+            parts.push(_t('leg {leg} of Soca two-fer {name}', { leg: box.twofer.leg, name: box.twofer.name }),
+                       box.twofer.homeRun ? _t('{length} home run', { length: this.pullLengthText(box.twofer.homeRun, 'multi') })
+                           : _t('no home run length'));
         }
         for (const [id, other] of Object.entries(book.list.byScreen)) {
             if (sheetIds ? sheetIds.has(String(id)) : String(id) === String(layer.id)) continue;
@@ -9183,14 +9312,14 @@ class _Binder {
                 if (ob.key !== box.key || !box.distroId) continue;
                 const legs = (ob.circuits || []).map(c => c.tail);
                 if (!legs.length) continue;
-                parts.push(`circuits ${this._fmtTails(legs)} · ${other.name}`);
+                parts.push(`${_t('circuits {numbers}', { numbers: this._fmtTails(legs) })} · ${other.name}`);
             }
         }
         // ...and the breakout boxes on its open circuits (app-box-power.js)
         if (box.distroId && typeof this.boxPowerOnOutput === 'function') {
             const d = this.getDistros().find(x => String(x.id) === String(box.distroId));
             for (const { tail: no, p } of this.boxPowerOnOutput(d, box.number)) {
-                parts.push(`circuit ${no} · breakout box ${this.boxPowerChainShort(p.chain)}`);
+                parts.push(_t('circuit {number}', { number: no }), _t('breakout box {name}', { name: this.boxPowerChainShort(p.chain) }));
             }
         }
         return parts.join(' · ');
@@ -9201,10 +9330,10 @@ class _Binder {
     // DIRECT output by its one cable, "Edison → TRUE1"; a multi on no
     // distro has no type, "no distro".
     _bBoxTypeText(box) {
-        if (!box) return 'no distro';
-        if (box.kind === 'direct') return box.cable || box.type || 'no distro';
-        if (!box.type) return 'no distro';
-        return box.connector ? `${box.type} ${box.connector} breakout` : `${box.type} breakout`;
+        if (!box) return _t('no distro');
+        if (box.kind === 'direct') return box.cable || box.type || _t('no distro');
+        if (!box.type) return _t('no distro');
+        return _t('{type} breakout', { type: box.connector ? `${box.type} ${box.connector}` : box.type });
     }
 
     _bScreenFacts(layer) {
@@ -9228,7 +9357,7 @@ class _Binder {
             amps3: this.threePhaseAmpsFor(watts, layer),
             pixels: active.reduce((s, p) => s + this.getPanelPixelArea(p), 0),
             width: bounds.width, height: bounds.height,
-            screenText: `${layer.columns} × ${layer.rows} · ${this._bPlural(active.length, 'panel')}`
+            screenText: `${layer.columns} × ${layer.rows} · ${_tn('{n} panel', '{n} panels', active.length)}`
                 + ` · ${layer.cabinet_width}×${layer.cabinet_height} px`,
         };
     }
@@ -9296,7 +9425,7 @@ class _Binder {
                 // a circuit past its limit says OVER beside its amps, as
                 // the map's tag does (_bAmpsCell)
                 const amps = twOverKeys.has(`${carrier.id}:${c.num}`) && !this._bCircuitOver(carrier, c.amps, c.ampsAvg, c)
-                    ? `${this._bAmpsFigure(c.amps, c.ampsAvg, c)} · OVER` : this._bAmpsCell(carrier, c.amps, c.ampsAvg, c);
+                    ? `${this._bAmpsFigure(c.amps, c.ampsAvg, c)} · ${_t('OVER')}` : this._bAmpsCell(carrier, c.amps, c.ampsAvg, c);
                 // a breakout box riding it (app-box-power.js) is named in
                 // full beside it
                 const bx = this._bBoxPowerOnText(carrier, c.num);
@@ -9312,24 +9441,24 @@ class _Binder {
         const cannot = !rows.length ? this._bSubjectCannotFit(s) : null;
         if (cannot) {
             blocks.push({ lines: this._bTableLines(book, {
-                title: 'Circuits',
-                cols: [{ title: 'note', w: 1, list: 6, words: true }],
+                title: _t('Circuits'),
+                cols: [{ title: _t('note'), w: 1, list: 6, words: true }],
                 rows: [{ cells: [cannot] }],
             }) });
         } else {
             // a crossing circuit's "· also on …" wraps under its name
-            const cols = [{ title: 'circuit', w: 1.5, ...(crossing ? { list: 2 } : {}) }, { title: 'no.', w: 0.6, align: 'right' },
-                          { title: 'panels', w: 0.8, align: 'right' }, { title: 'amps', w: 0.8, align: 'right' },
-                          { title: 'cable', w: 1.4 }];
-            blocks.push({ lines: this._bTableLines(book, { title: 'Circuits', bandsLead: true, cols, rows }) });
+            const cols = [{ title: _t('circuit'), w: 1.5, ...(crossing ? { list: 2 } : {}) }, { title: _tc('no.', 'number'), w: 0.6, align: 'right' },
+                          { title: _t('panels'), w: 0.8, align: 'right' }, { title: _t('amps'), w: 0.8, align: 'right' },
+                          { title: _t('cable'), w: 1.4 }];
+            blocks.push({ lines: this._bTableLines(book, { title: _t('Circuits'), bandsLead: true, cols, rows }) });
         }
         // Below 100% brightness (owner, 2026-12-25, #133): the amps above
         // are an estimate, not verified, and one line says so.
         const bright = this._bBrightnessNote(s);
         if (bright) {
             blocks.push({ lines: this._bTableLines(book, {
-                title: 'Brightness',
-                cols: [{ title: 'note', w: 1, list: 6, words: true }],
+                title: _t('Brightness'),
+                cols: [{ title: _t('note'), w: 1, list: 6, words: true }],
                 rows: [{ cells: [bright] }],
             }) });
         }
@@ -9339,15 +9468,15 @@ class _Binder {
         const bpRows = this._bBoxPowerRows([...new Set(units.map(u => u.carrier))]);
         if (bpRows.length) {
             blocks.push({ lines: this._bTableLines(book, {
-                title: 'Breakout box power',
-                cols: [{ title: 'breakout box', w: 1.2, words: true }, { title: 'powered from', w: 1.6, list: 2, words: true },
-                       { title: 'watts', w: 0.6, align: 'right' }, { title: 'cable', w: 1.2 }],
+                title: _t('Breakout box power'),
+                cols: [{ title: _t('breakout box'), w: 1.2, words: true }, { title: _t('powered from'), w: 1.6, list: 2, words: true },
+                       { title: _t('watts'), w: 0.6, align: 'right' }, { title: _t('cable'), w: 1.2 }],
                 rows: bpRows,
             }) });
         }
         // Cables this screen (power side): nothing to list where it cannot
         // fit, and it says why rather than "no cables typed".
-        blocks.push({ lines: this._bCableTable(book, s, 'power', cannot ? 'no circuits, cannot fit' : null) });
+        blocks.push({ lines: this._bCableTable(book, s, 'power', cannot ? _t('no circuits, cannot fit') : null) });
         // (no FACTS here: the screen's figures and its warnings are a
         // row of the set's one FACTS sheet, _bFactsPage - owner, 2026-11-18:
         // "i dont think we need facts on all screens. maybe just an
@@ -9378,7 +9507,7 @@ class _Binder {
                     const boxes = typeof this.boxPowerExtraTwofers === 'function'
                         ? this.boxPowerExtraTwofers(carrier, c.num) : [];
                     for (const p of boxes) {
-                        shared.push({ cells: [`${label} · breakout box ${this.boxPowerTitle(p.head.box)}`, '2fer',
+                        shared.push({ cells: [`${label} · ${_t('breakout box {name}', { name: this.boxPowerTitle(p.head.box) })}`, '2fer',
                                               this._bAmpsCell(carrier, mine.get(c.num), mineAvg.get(c.num), mineCircuit.get(c.num))] });
                     }
                 }
@@ -9386,8 +9515,8 @@ class _Binder {
         }
         if (shared.length) {
             blocks.push({ lines: this._bTableLines(book, {
-                title: 'Shared circuits',
-                cols: [{ title: 'circuit', w: 1.3 }, { title: 'splitter', w: 0.8 }, { title: 'amps', w: 0.8, align: 'right' }],
+                title: _t('Shared circuits'),
+                cols: [{ title: _t('circuit'), w: 1.3 }, { title: _t('splitter'), w: 0.8 }, { title: _t('amps'), w: 0.8, align: 'right' }],
                 rows: shared,
             }) });
         }
@@ -9406,11 +9535,11 @@ class _Binder {
         const words = list.map(p => {
             const names = p.chain.map(e => this.boxPowerTitle(e.box)).join(' + ');
             const wiring = this.boxPowerStartWiring(p);
-            return `${names} at ${this.boxPowerSpotWords(p.head)}`
-                + (wiring ? `, ${wiring.words}` : '');
+            const at = { names, place: this.boxPowerSpotWords(p.head) };
+            return wiring ? _t('{names} at {place}, {wiring}', { ...at, wiring: wiring.words }) : _t('{names} at {place}', at);
         });
         const n = list.reduce((t, p) => t + p.chain.length, 0);
-        return `${n === 1 ? 'breakout box' : 'breakout boxes'} ${words.join('; ')}`;
+        return _tn('breakout box {names}', 'breakout boxes {names}', n, { names: words.join('; ') });
     }
 
     // The Breakout box power table's rows for the boxes riding any circuit
@@ -9425,7 +9554,7 @@ class _Binder {
                 const w = this.boxPowerWattsAt(this.boxPowerSpec(e.box), p.volts);
                 const cable = this.boxPowerCable(e.box.id);
                 rows.push({ cells: [this.boxPowerTitle(e.box), this.boxPowerWhereText(e),
-                                    w == null ? 'no figure' : this._bNum(w, 0),
+                                    w == null ? _t('no figure') : this._bNum(w, 0),
                                     this.boxPowerCableText(cable)] });
             }
         }
@@ -9479,8 +9608,8 @@ class _Binder {
     // sheet's PRIMARY or BACKUP half: the box on the first, its fiber on
     // the second.
     _bBoxBandParts(box) {
-        return [[this._bBoxTitle(box), box.trunkTitle || '',
-                 this._bPlural(box.portCount || (box.ports || []).length, 'port')]
+        return [[this._bBoxTitle(box), this.outputTitle(box.trunkTitle),
+                 _tn('{n} port', '{n} ports', box.portCount || (box.ports || []).length)]
                     .filter(Boolean).join(' · '),
                 this._bBoxFiberText(box)];
     }
@@ -9498,12 +9627,12 @@ class _Binder {
     // link: the 1.3 typed note as it always read ("12 Tac Fiber 250'", "no
     // fiber length" where only a type was typed), else "no fiber".
     _bBoxFiberText(box) {
-        if (!box) return 'no fiber';
+        if (!box) return _t('no fiber');
         const links = typeof this.fiberLinkSummary === 'function' ? this.fiberLinkSummary(box) : '';
         if (links) return links;
         const fiber = (typeof this.pullBoxFiberText === 'function') ? this.pullBoxFiberText(box) : '';
         if (fiber) return fiber;
-        return String(box.fiberType || '').trim() ? 'no fiber length' : 'no fiber';
+        return String(box.fiberType || '').trim() ? _t('no fiber length') : _t('no fiber');
     }
 
     // One strand as the binder prints it - STRAND MAP, FIBER CONNECTIONS,
@@ -9567,7 +9696,7 @@ class _Binder {
                 continue;
             }
             if (!l.cable) {
-                if (all && named) out.push({ text: `${l.title} no fiber` });
+                if (all && named) out.push({ text: _t('{input} no fiber', { input: l.title }) });
                 continue;
             }
             const cable = l.cable;
@@ -9582,7 +9711,7 @@ class _Binder {
         // ("no fiber length" where only a type was typed, as it always read)
         if (all && !linked) {
             const note = (typeof this.pullBoxFiberText === 'function' ? this.pullBoxFiberText(box) : '')
-                || (String((box && box.fiberType) || '').trim() ? 'no fiber length' : '');
+                || (String((box && box.fiberType) || '').trim() ? _t('no fiber length') : '');
             if (note) out.push({ text: note });
         }
         return out.length ? out : null;
@@ -9636,16 +9765,20 @@ class _Binder {
     // "Backed up → MX20 B" (the unit its one card mirrors onto), "A to B"
     // (an SX40 running one loop), "Off" - then its backup processor, "·
     // backed up by WALL SR BU".
-    _bRedundancyText(proc) {
+    // (`withUnit` false: without the backup unit's name, on its own sheet)
+    _bRedundancyText(proc, withUnit = true) {
         const level = (typeof this._procRedundancyLevel === 'function') ? this._procRedundancyLevel(proc) : 'off';
         // "Per card" only where the units are cards (unitWordFor)
-        let text = level === 'card' ? `Per ${this.unitWordFor(proc)}` : (REDUNDANCY_WORDS[level] || level);
+        const word = level === 'card' ? lrdI18n.english(() => this.unitWordFor(proc)) : '';
+        let text = word && word !== 'card'
+            ? (word === 'processor' ? _t('Per processor') : _t('Per {unit}', { unit: word }))
+            : REDUNDANCY_WORDS[level] ? _t(REDUNDANCY_WORDS[level]) : level;
         const procs = this._processorsResolved || [];
         if (level === 'fixed') {
             const marks = proc.redundancyPairMarks || [];
             const on = proc.redundancyPairs || marks;
             if (marks.length && on.length < marks.length) {
-                text = on.map(m => `${m} to ${String.fromCharCode(m.charCodeAt(0) + 1)}`).join(', ');
+                text = on.map(m => _t('{from} to {to}', { from: m, to: String.fromCharCode(m.charCodeAt(0) + 1) })).join(', ');
             }
         }
         if (level === 'unit') {
@@ -9665,9 +9798,9 @@ class _Binder {
                 && cards.some(c => this._cardLoopBackups(c).length)) {
             const shaped = cards.some(c => c.backupFor || (c.ports || []).some(p => p.backsUp
                 || (p.backedBy && !p.backedBy.loop)));
-            text = shaped ? `${text} · backup boxes` : 'Backup boxes';
+            text = shaped ? `${text} · ${_t('backup boxes')}` : _t('Backup boxes');
         }
-        if (proc.backupUnit) text += ` · backed up by ${proc.backupUnit.name}`;
+        if (proc.backupUnit && withUnit) text += ` · ${_t('backed up by {name}', { name: proc.backupUnit.name })}`;
         return text;
     }
 
@@ -9697,7 +9830,7 @@ class _Binder {
         let cardTitle;
         if (this.procIsCardBased(proc)) {
             cardTitle = this.cardShortName(proc, card)
-                || (slot ? `slot ${(slot.index || 0) + 1}` : card.deviceName);
+                || (slot ? _t('slot {n}', { n: (slot.index || 0) + 1 }) : card.deviceName);
         } else if (this.cardIsUnitFace(proc, card)) {
             cardTitle = !typed ? ''
                 : (!model || typed.toLowerCase().startsWith(model.toLowerCase()) ? typed : `${model} ${typed}`);
@@ -9741,7 +9874,7 @@ class _Binder {
         return this.snakeTagText(cable.snake, !again)
             + (typeof this.snakeElsewhere === 'function' && cable.owner
                 ? this.snakeElsewhere(cable.snake, cable.owner)
-                      .map(a => ` · also ${a.text}`).join('')
+                      .map(a => ` · ${_t('also {ports}', { ports: a.text })}`).join('')
                 : '');
     }
 
@@ -9764,7 +9897,7 @@ class _Binder {
         const model = home.slotNamed ? '' : (home.card.deviceName || '');
         const says = model && home.unitTitle.toLowerCase().includes(model.toLowerCase());
         return [home.unitTitle, says ? '' : model,
-                this._bPlural(this._bCardPortCount(home.card), 'port')]
+                _tn('{n} port', '{n} ports', this._bCardPortCount(home.card))]
             .filter(Boolean).join(' · ');
     }
 
@@ -9783,7 +9916,7 @@ class _Binder {
         // a one-box unit has no slot to name: its model ("SX40")
         if (this.cardIsUnitFace(found.proc, found.card)) return this.dataUnitTitle(found.proc, found.card).title;
         const slot = (found.proc.slots || []).find(s => s.card && s.card.id === found.card.id);
-        return slot ? `slot ${(slot.index || 0) + 1}` : found.card.deviceName;
+        return slot ? _t('slot {n}', { n: (slot.index || 0) + 1 }) : found.card.deviceName;
     }
 
     // `target` is a screen or a sheet subject (_bSubject): a group's sheet
@@ -9853,7 +9986,7 @@ class _Binder {
             // need to be putting the amount of pixels each port has").
             const panelsText = this._bNum((run.panels || []).length, 0);
             if (!home) {
-                group(band('none', ['Not placed']), `${snakeId(cable)}|`, cable)
+                group(band('none', [_t('Not placed')]), `${snakeId(cable)}|`, cable)
                     .ports.push({ label: run.label, also, out: '', cable, back: null, panels: panelsText });
                 continue;
             }
@@ -9922,9 +10055,9 @@ class _Binder {
                 const headed = !!(snakeId(g.primary) || snakeId(g.backup));
                 for (const p of g.ports) {
                     const left = [p.also ? `${p.label} · ${p.also}` : p.label, p.out, runOf(p.cable, headed)];
-                    if (!split) { rows.push({ cells: [...left, p.panels] }); continue; }
+                    if (!split) { rows.push({ cells: [...left, p.panels], label: p.label }); continue; }
                     const right = p.back ? [p.back.label, p.back.out, runOf(p.back.cable, headed)] : ['', '', ''];
-                    rows.push({ cells: [...left, ...right, p.panels] });
+                    rows.push({ cells: [...left, ...right, p.panels], label: p.label });
                 }
             }
         }
@@ -9939,17 +10072,16 @@ class _Binder {
         // it, for every row. Read once, over the whole table, so a table
         // running on to its "(cont.)" sheet reads the same there.
         const named = (label, out) => {
-            const key = (t) => String(t || '').split(' · also on ')[0]
-                .replace(/\s*[·-]\s*/g, '-').trim();
+            const key = (t) => String(t || '').replace(/\s*[·-]\s*/g, '-').trim();
             return !!out && key(label) === key(out);
         };
         const cellRows = rows.filter(r => r.cells);
-        const repeats = cellRows.length > 0 && cellRows.every(({ cells: c }) => named(c[0], c[1])
+        const repeats = cellRows.length > 0 && cellRows.every(({ cells: c, label }) => named(label, c[1])
             && (!split || (c[3] === '' && c[4] === '') || named(c[3], c[4])));
         const outAt = split ? [1, 4] : [1];
-        const halfCols = (rule) => [{ title: 'port', rule, ...(crossing && !rule ? { list: 2 } : {}) },
-                                    ...(repeats ? [] : [{ title: 'output' }]),
-                                    { title: 'home run', align: 'center' }];
+        const halfCols = (rule) => [{ title: _t('port'), rule, ...(crossing && !rule ? { list: 2 } : {}) },
+                                    ...(repeats ? [] : [{ title: _t('output') }]),
+                                    { title: _t('home run'), align: 'center' }];
         const n = repeats ? 2 : 3;      // columns a half
         // Past DATA_COL_W the table grows rather than shrink a cell or a
         // snake's heading to stay inside it (QA beta.5, 2026-11-03: "etherCON
@@ -9958,14 +10090,14 @@ class _Binder {
         // wraps at its words.
         const da = book.geo && book.geo.da;
         const ports = this._bTableLines(book, {
-            title: 'Ports',
+            title: _t('Ports'),
             width: DATA_COL_W,
             growTo: da ? Math.floor(da.w) : 0,
             fit: true,
-            groups: split ? [{ title: 'primary', from: 0, to: n - 1 }, { title: 'backup', from: n, to: 2 * n - 1 }] : [],
+            groups: split ? [{ title: _t('primary'), from: 0, to: n - 1 }, { title: _t('backup'), from: n, to: 2 * n - 1 }] : [],
             bandsLead: true,
             cols: [...halfCols(false), ...(split ? halfCols(true) : []),
-                   { title: 'panels', align: 'center', rule: split }],
+                   { title: _t('panels'), align: 'center', rule: split }],
             rows: repeats ? rows.map(r => (r.cells ? { ...r, cells: r.cells.filter((c, i) => !outAt.includes(i)) } : r))
                 : rows,
         });
@@ -9983,11 +10115,11 @@ class _Binder {
         // stands alone at a column's foot.
         const proc = this._bSubjectProcText(subject);
         if (proc) {
-            const text = `Processor: ${proc}`;
+            const text = _t('Processor: {name}', { name: proc });
             const tw = Math.floor(ports.naturalW > 0 ? ports.naturalW : COL_W);
             const ctxP = book.measureCtx;
             ctxP.font = this._bFont(SZ.h4, 700);
-            const head = ctxP.measureText(this._bCaps('Ports')).width;
+            const head = ctxP.measureText(this._bCaps(_t('Ports'))).width;
             ctxP.font = this._bFont(SZ.cell, 400);
             const title = ports[0] === ports.titleLine ? ports[0] : null;
             if (title && head + 32 + ctxP.measureText(text).width <= tw) {
@@ -10042,7 +10174,7 @@ class _Binder {
             const circuits = scrs.reduce((s, x) => s + (x.boxes || []).reduce((a, b) => a + (b.circuits || []).length, 0), 0);
             const ports = scrs.reduce((s, x) => s + (x.ports || []).length, 0);
             const screens = members.length ? members.map(l => l.name).join(', ')
-                : (pulled.length ? `gear for ${pulled.map(l => l.name).join(', ')}` : 'no screens');
+                : (pulled.length ? _t('gear for {names}', { names: pulled.map(l => l.name).join(', ') }) : _t('no screens'));
             return { cells: [pos.name, screens, members.length ? String(circuits) : '',
                              members.length ? String(ports) : ''] };
         });
@@ -10054,9 +10186,9 @@ class _Binder {
         // - and _bOverviewBand takes the widest that draws the map as
         // large, so the names wrap only where the map would pay for it.
         const posSpec = {
-            title: 'Positions',
-            cols: [{ title: 'position', w: 1 }, { title: 'screens', w: 1.6 },
-                   { title: 'circuits', w: 0.6, align: 'right' }, { title: 'ports', w: 0.5, align: 'right' }],
+            title: _t('Positions'),
+            cols: [{ title: _t('position'), w: 1 }, { title: _t('screens'), w: 1.6 },
+                   { title: _t('circuits'), w: 0.6, align: 'right' }, { title: _t('ports'), w: 0.5, align: 'right' }],
             rows,
         };
         const posNatural = this._bTableLines(book, { ...posSpec, width: Math.floor(da.w) }).naturalW || da.w;
@@ -10111,7 +10243,7 @@ class _Binder {
         for (const l of screens) {
             const f = this._bScreenFacts(l);
             panels += f.active; watts += f.watts;
-            if (f.active > 0 && !(parseFloat(l.panelWatts) > 0)) noPower.push(l.name || 'a screen');
+            if (f.active > 0 && !(parseFloat(l.panelWatts) > 0)) noPower.push(l.name || _t('a screen'));
             const scr = list.byScreen[l.id];
             let mine = 0;
             if (scr) {
@@ -10150,13 +10282,13 @@ class _Binder {
         const loads = [];
         const one = byVoltage.size === 1 ? [...byVoltage.values()][0] : null;
         if (one && Math.abs(one.watts - watts) < 0.5) {
-            loads.push(['Load', loadText(one)]);
+            loads.push([_tc('Load', 'power'), loadText(one)]);
         } else {
             // Two voltages - or a screen with watts and no circuits, whose
             // kW is the show's but whose amps are nobody's: the voltage's
             // own line, then the show's kW.
-            for (const b of byVoltage.values()) loads.push([`Load @ ${b.voltage} V`, loadText(b)]);
-            loads.push(['Load', `${this._bNum(watts / 1000, 1)} kW`]);
+            for (const b of byVoltage.values()) loads.push([_t('Load @ {volts} V', { volts: b.voltage }), loadText(b)]);
+            loads.push([_tc('Load', 'power'), `${this._bNum(watts / 1000, 1)} kW`]);
         }
         // the distros the binder prints (_bDistroPrints): one with
         // nothing at all is not counted
@@ -10164,21 +10296,21 @@ class _Binder {
             .filter(d => this._bDistroPrints(d));
         // the processors the binder prints (_bProcOffPaper)
         const procs = (this._processorsResolved || []).filter(p => !this._bProcOffPaper(p));
-        blocks.push({ lines: this._bKvLines(book, 'Show totals', [
-            ['Screens', String(screens.length)],
-            ['Panels', this._bNum(panels, 0)],
-            ['Circuits', String(circuits)],
-            ['Ports', String(ports)],
+        blocks.push({ lines: this._bKvLines(book, _t('Show totals'), [
+            [_t('Screens'), String(screens.length)],
+            [_t('Panels'), this._bNum(panels, 0)],
+            [_t('Circuits'), String(circuits)],
+            [_t('Ports'), String(ports)],
             ...loads,
             // screens below 100% brightness: the Load is an estimate
             // (owner, 2026-12-25)
             ...(typeof this.brightnessNoteForAll === 'function' && this.brightnessNoteForAll(screens)
-                ? [['Brightness', this.brightnessNoteForAll(screens)]] : []),
+                ? [[_t('Brightness'), this.brightnessNoteForAll(screens)]] : []),
             ...(noPower.length || (typeof this.boxPowerUnfigured === 'function' && this.boxPowerUnfigured().length)
-                ? [['No power figure', [...noPower, ...(typeof this.boxPowerUnfigured === 'function'
-                    ? this.boxPowerUnfigured().map(n => `breakout box ${n}`) : [])].join(', ')]] : []),
-            ['Distros', String(distros.length)],
-            ['Processors', String(procs.length)],
+                ? [[_t('No power figure'), [...noPower, ...(typeof this.boxPowerUnfigured === 'function'
+                    ? this.boxPowerUnfigured().map(name => _t('breakout box {name}', { name })) : [])].join(', ')]] : []),
+            [_t('Distros'), String(distros.length)],
+            [_t('Processors'), String(procs.length)],
         ]) });
         // The contents: every sheet of the set, from the plan the dry pass
         // made (a dry pass has none yet and lists nothing). A list too long
@@ -10211,7 +10343,8 @@ class _Binder {
         const view = ++book.views;
         const frame = book.geo;
         book.geo = this._bViewBandGeo(frame, 'front');
-        this._bPage(book, { kind: 'overview', title: 'Overview', sheetTitle: 'OVERVIEW', viewName: 'OVERVIEW',
+        const word = _t('Overview'), caps = word.toUpperCase();
+        this._bPage(book, { kind: 'overview', title: word, sheetTitle: caps, viewName: caps,
                             subject: book.meta.show, view, layout: 'overview', cols: across }, () => {
             this._bDrawLayout(book, L);
             const used = this._bShowMap(book, mapArea) || mapArea;
@@ -10219,7 +10352,7 @@ class _Binder {
             // the band left the drawing no room at all)
             if (mapArea.h > 0) this._bStageLine(book, 'front', used, mapArea, used.y + used.h);
             // the view's bubble just under the line, at the drawing's left
-            this._bViewBubble(book, view, 'OVERVIEW', Math.max(mapArea.x, used.x) + 20, used.y + used.h + STAGE.h + 8);
+            this._bViewBubble(book, view, caps, Math.max(mapArea.x, used.x) + 20, used.y + used.h + STAGE.h + 8);
             // what the tests read: each table column's box, the band's
             // height and how the contents split
             if (book.log && book.log.map) {
@@ -10264,10 +10397,11 @@ class _Binder {
     _bContentsSheets(book, rows, wide, positions = null) {
         const da = book.geo.da;
         const table = (w) => {
-            const spec = { cols: [{ title: 'sheet', w: 0.4 }, { title: 'title', w: 1.6 }], rows, width: w };
-            const ls = this._bTableLines(book, { ...spec, title: `${rows.length} sheets` });
+            const spec = { cols: [{ title: _t('sheet'), w: 0.4 }, { title: _t('title'), w: 1.6 }], rows, width: w };
+            const count = _tn('{n} sheet', '{n} sheets', rows.length);
+            const ls = this._bTableLines(book, { ...spec, title: count });
             // a column it runs on into says so, "42 SHEETS (CONT.)"
-            ls.contHeads = this._bTableLines(book, { ...spec, title: `${rows.length} sheets (cont.)` })
+            ls.contHeads = this._bTableLines(book, { ...spec, title: this._bCont(count) })
                 .filter(l => l.head);
             return ls;
         };
@@ -10286,13 +10420,13 @@ class _Binder {
                 }
             }
         }
-        const groups = [{ kind: 'contents', name: 'Contents', blocks: [{ lines }] }];
-        if (positions) groups.unshift({ kind: 'contents', name: 'Positions', blocks: [{ lines: positions }] });
+        const groups = [{ kind: 'contents', name: _t('Contents'), blocks: [{ lines }] }];
+        if (positions) groups.unshift({ kind: 'contents', name: _t('Positions'), blocks: [{ lines: positions }] });
         this._bColumnSheets(book, {
             colW: Math.floor(wide),
             fill: false,
             page: (gs) => {
-                const label = gs.map(g => g.name + (g.cont ? ' (cont.)' : '')).join(', ');
+                const label = this._bContNames(gs);
                 return { kind: 'contents', title: label, sheetTitle: label.toUpperCase(), subject: book.meta.show };
             },
         }, groups);
@@ -10406,8 +10540,10 @@ class _Binder {
                 notes.push({ cells: [it.name, text] });
             };
             if (missing.length) {
-                note(`No power figure${it.layers.length > 1 ? ` for ${missing.map(l => l.name).join(', ')}` : ''}: `
-                     + 'watts left out of the totals. Type them in Power Settings.');
+                note(it.layers.length > 1
+                    ? _t('No power figure for {names}: watts left out of the totals. Type them in Power Settings.',
+                         { names: missing.map(l => l.name).join(', ') })
+                    : _t('No power figure: watts left out of the totals. Type them in Power Settings.'));
             }
             if (powerSide) {
                 for (const [k, text] of this._bPowerNotes(book, it.subject)) note(`${k}: ${text}`);
@@ -10416,7 +10552,7 @@ class _Binder {
             // panels a Clear Ports left unwired, not drawn yet
             // (app-clear-runs.js)
             if (book.opts.sides && book.opts.sides.data && typeof this.clearedRunsNotes === 'function') {
-                for (const text of this.clearedRunsNotes(it.layers, 'data')) note(`Unwired: ${text}`);
+                for (const text of this.clearedRunsNotes(it.layers, 'data')) note(_t('Unwired: {text}', { text }));
             }
         }
         // The breakout boxes fed straight off a distro (app-box-power.js):
@@ -10432,7 +10568,7 @@ class _Binder {
             const a3Of = (b) => this.threePhaseAmpsFor(b.watts, b.volts);
             for (const b of fed) this._bPhaseAdd(row, b.watts / b.volts, a3Of(b));
             const vs = [...new Set(fed.map(b => b.volts))];
-            rows.push({ cells: [`${this._bPlural(fed.reduce((t, b) => t + b.boxes, 0), 'breakout box')} on distros`, '', '', '',
+            rows.push({ cells: [_tn('{n} breakout box on distros', '{n} breakout boxes on distros', fed.reduce((t, b) => t + b.boxes, 0)), '', '', '',
                                 this._bNum(w, 0), vs.length === 1 ? this._bNum(row.amps1, 1) : '',
                                 vs.length === 1 ? this._bNum(row.amps3, 1) : '', String(fed.length), '', '', ''] });
             total.watts += w;
@@ -10446,20 +10582,22 @@ class _Binder {
         }
         const unfigured = typeof this.boxPowerUnfigured === 'function' ? this.boxPowerUnfigured() : [];
         if (unfigured.length) {
-            notes.push({ cells: ['Breakout boxes', `No power figure for ${unfigured.join(', ')}: `
-                + `${unfigured.length === 1 ? 'it adds' : 'they add'} nothing to the totals.`] });
+            const names = { names: unfigured.join(', ') };
+            notes.push({ cells: [_t('Breakout boxes'), unfigured.length === 1
+                ? _t('No power figure for {names}: it adds nothing to the totals.', names)
+                : _t('No power figure for {names}: they add nothing to the totals.', names)] });
         }
         if (powerSide) notes.push(...this._bFactsServiceNotes(used));
         const volts = [...total.volts.entries()].sort((a, b) => b[0] - a[0]);
         const one = volts.length === 1 && !total.unvolted ? volts[0][1] : null;
         if (!one) {
             for (const [v, b] of volts) {
-                rows.push({ bold: true, cells: [`Total @ ${v} V`, '', '', '', this._bNum(b.watts, 0),
+                rows.push({ bold: true, cells: [_t('Total @ {volts} V', { volts: v }), '', '', '', this._bNum(b.watts, 0),
                                                 this._bNum(b.amps1, 1), this._bNum(b.amps3, 1),
                                                 '', '', '', ''] });
             }
         }
-        rows.push({ bold: true, cells: ['Total', '', this._bNum(total.panels, 0), '',
+        rows.push({ bold: true, cells: [_t('Total'), '', this._bNum(total.panels, 0), '',
                                         total.watts > 0 ? this._bNum(total.watts, 0) : '',
                                         one ? this._bNum(one.amps1, 1) : '',
                                         one ? this._bNum(one.amps3, 1) : '',
@@ -10474,11 +10612,11 @@ class _Binder {
         // that: measured by its pieces, it took its share and wrapped "S1
         // · X Y" / "Z" beside room to spare (QA 1.7.0).
         const da = book.geo.da;
-        let cols = [{ title: 'screen', w: 2.2 }, { title: 'size', w: 1 }, { title: 'panels', w: 0.8 },
-                    { title: 'resolution', w: 1.3 }, { title: 'watts', w: 1 }, { title: 'amps 1φ', w: 0.9 },
-                    { title: 'amps 3φ', w: 0.9 }, { title: 'circuits', w: 0.9 }, { title: 'power in', w: 1.2, list: 4, words: true, asksWhole: true },
-                    { title: 'ports', w: 0.8 },
-                    { title: 'processor', w: 1.2, list: 4, words: true, asksWhole: true }];
+        let cols = [{ title: _t('screen'), w: 2.2 }, { title: _t('size'), w: 1 }, { title: _t('panels'), w: 0.8 },
+                    { title: _t('resolution'), w: 1.3 }, { title: _t('watts'), w: 1 }, { title: _t('amps 1φ'), w: 0.9 },
+                    { title: _t('amps 3φ'), w: 0.9 }, { title: _t('circuits'), w: 0.9 }, { title: _t('power in'), w: 1.2, list: 4, words: true, asksWhole: true },
+                    { title: _t('ports'), w: 0.8 },
+                    { title: _t('processor'), w: 1.2, list: 4, words: true, asksWhole: true }];
         // (PROCESSOR: the units a screen's ports land on and their IPs,
         // _bSubjectProcText - none where no screen is placed)
         for (const at of [10, 8]) {
@@ -10487,7 +10625,7 @@ class _Binder {
             rows.forEach(r => { r.cells = r.cells.filter((_c, i) => i !== at); });
         }
         const spec = {
-            title: this._bPlural(items.reduce((n, it) => n + it.layers.length, 0), 'screen'),
+            title: _tn('{n} screen', '{n} screens', items.reduce((n, it) => n + it.layers.length, 0)),
             cols, rows,
         };
         const room = Math.floor(da.w);
@@ -10496,18 +10634,18 @@ class _Binder {
         const blocks = [{ lines: colW === room ? probe : this._bTableLines(book, { ...spec, width: colW }) }];
         if (notes.length) {
             blocks.push({ lines: this._bTableLines(book, {
-                title: 'Notes',
-                cols: [{ title: 'screen', w: 1 }, { title: 'note', w: 3, words: true }],
+                title: _t('Notes'),
+                cols: [{ title: _t('screen'), w: 1 }, { title: _t('note'), w: 3, words: true }],
                 rows: notes, width: colW,
             }) });
         }
         this._bColumnSheets(book, {
             colW,
             page: (gs) => {
-                const label = gs.map(g => g.name + (g.cont ? ' (cont.)' : '')).join(', ');
+                const label = this._bContNames(gs);
                 return { kind: 'facts', title: label, sheetTitle: label.toUpperCase(), subject: book.meta.show };
             },
-        }, [{ kind: 'facts', name: 'Facts', blocks }]);
+        }, [{ kind: 'facts', name: _t('Facts'), blocks }]);
     }
 
     // A FACTS row's POWER IN (owner, 2026-11-18): each distro the subject's
@@ -10611,9 +10749,9 @@ class _Binder {
         for (const carrier of carriers) {
             const c = this.getCarriedPowerLoad(carrier);
             if (!c || !c.peers.length) continue;
-            out.push(`Wall load: ${this._bNum(c.amps1, 1)} A 1φ · ${this._bNum(c.amps3, 1)} A 3φ · `
+            out.push(_t('Wall load: {load}', { load: `${this._bNum(c.amps1, 1)} A 1φ · ${this._bNum(c.amps3, 1)} A 3φ · `
                 + `${this._bNum(c.watts / 1000, 1)} kW · `
-                + [carrier, ...c.peers].map(l => l.name).join(' + '));
+                + [carrier, ...c.peers].map(l => l.name).join(' + ') }));
         }
         return out;
     }
@@ -10636,9 +10774,9 @@ class _Binder {
             const printed = (load.distros || []).filter(r => this._bDistroPrints(r.distro));
             if (!printed.some(r => used.has(String(r.distro.id)))) continue;
             const rule = this.distroMainLimit(s);
-            out.push({ cells: [`Service: ${s.name || s.id}`,
-                `${this.serviceSizeText(s)}${rule.main100 ? ' · 100% rated' : ''}`
-                + ` · load ${this._bDistroLoadText(s, load)}`] });
+            out.push({ cells: [_t('Service: {name}', { name: s.name || s.id }),
+                [this.serviceSizeText(s), rule.main100 ? _t('100% rated') : '',
+                 _t('load {load}', { load: this._bDistroLoadText(s, load) })].filter(Boolean).join(' · ')] });
         }
         return out;
     }
@@ -10673,38 +10811,40 @@ class _Binder {
             // held below the breaker by a connector (circuitCapacity cap)
             if (cap.cap) return `${+cap.amps.toFixed(2)} A`;
             return cap.pct >= 1 ? `${breaker} A`
-                : `${+cap.amps.toFixed(2)} A (${Math.round(cap.pct * 100)}% of ${breaker} A)`;
+                : _t('{amps} A ({pct}% of {breaker} A)', { amps: +cap.amps.toFixed(2), pct: Math.round(cap.pct * 100), breaker });
         };
         const overLimits = [...new Set(overs.map(limitOf).filter(Boolean))];
         const out = overs.length
-            ? [['Over', `${this._bPlural(overs.length, 'circuit')} over ${overLimits.join(' / ') || 'the limit'}`]] : [];
+            ? [[_tc('Over', 'limit'), overLimits.length
+                ? _tn('{n} circuit over {limit}', '{n} circuits over {limit}', overs.length, { limit: overLimits.join(' / ') })
+                : _tn('{n} circuit over the limit', '{n} circuits over the limit', overs.length)]] : [];
         const sheetLayers = new Set((grouped ? [...(s.members || []), ...(s.carriers || [])] : [layer])
             .filter(Boolean).map(l => String(l.id)));
         out.push(...(typeof this.breakerOverChecks === 'function' ? this.breakerOverChecks() : [])
             .filter(g => sheetLayers.has(String(g.layer.id)))
-            .map(g => ['Breaker over', g.text]));
+            .map(g => [_t('Breaker over'), g.text]));
         out.push(...(typeof this.twoferOverChecks === 'function' ? this.twoferOverChecks() : [])
             .filter(r => r.holders.some(h => h.layer && sheetLayers.has(String(h.layer.id))))
-            .map(r => ['Two-fer over', r.text]));
+            .map(r => [_t('Two-fer over'), r.text]));
         // daisy chains past their TRUE1 thru's rating, and boxes that lost
         // their power when their panel stopped starting or ending a run
         // (app-box-power.js)
         out.push(...(typeof this.boxPowerChainChecks === 'function' ? this.boxPowerChainChecks() : [])
             .filter(w => w.layer && sheetLayers.has(String(w.layer.id)))
-            .map(w => ['Breakout box', w.text]));
+            .map(w => [_t('Breakout box'), w.text]));
         out.push(...(typeof this.boxPowerLost === 'function' ? this.boxPowerLost() : [])
             .filter(x => x.layer && sheetLayers.has(String(x.layer.id)))
-            .map(x => ['Breakout box', x.text]));
+            .map(x => [_t('Breakout box'), x.text]));
         // panels a Clear Circuits left unwired, not drawn yet
         // (app-clear-runs.js)
         if (typeof this.clearedRunsNotes === 'function') {
             const mine = (this.project.layers || []).filter(l => l && sheetLayers.has(String(l.id)));
-            out.push(...this.clearedRunsNotes(mine, 'power').map(text => ['Unwired', text]));
+            out.push(...this.clearedRunsNotes(mine, 'power').map(text => [_t('Unwired'), text]));
         }
         // below 100% brightness, the figures are an estimate (owner,
         // 2026-12-25)
         const bright = this._bBrightnessNote(s);
-        if (bright) out.push(['Brightness', bright]);
+        if (bright) out.push([_t('Brightness'), bright]);
         return out;
     }
 
@@ -10745,11 +10885,11 @@ class _Binder {
         const da = this._bViewBandGeo(book.geo, 'front').da;
         const sum = (lines) => lines.reduce((s, l) => s + l.h, 0);
         const contentsTable = (title, rows) => this._bTableLines(book, {
-            title, cols: [{ title: 'sheet', w: 0.4 }, { title: 'title', w: 1.6 }], rows, width: wide,
+            title, cols: [{ title: _t('sheet'), w: 0.4 }, { title: _t('title'), w: 1.6 }], rows, width: wide,
         });
         // the contents' rows' heights, as one table measures them: its
         // head lines (title, headings), then one line per row
-        const whole = contentsTable('Contents', contents || [{ cells: ['', ''] }]);
+        const whole = contentsTable(_t('Contents'), contents || [{ cells: ['', ''] }]);
         const headH = sum(whole.filter(l => l.head));
         const rowH = whole.filter(l => !l.head).map(l => l.h);
         const pos1 = positions ? positions[0] : null;
@@ -10846,7 +10986,7 @@ class _Binder {
             if (!t.cols.length || (!(t.pos && t.pos.fit) && t.cols.length - 1 + slots > across)) continue;
             const parts = t.cols.flat().filter(it => Array.isArray(it));
             const tables = new Map(parts.map((p, i) => [p, contentsTable(
-                parts.length > 1 ? `Contents ${i + 1}` : 'Contents', p.map(r => contents[r]))]));
+                parts.length > 1 ? _t('Contents {n}', { n: i + 1 }) : _t('Contents'), p.map(r => contents[r]))]));
             const cols = t.cols.map(items => column(items.map(it => (it === 'P' ? t.pos.lines
                 : it === 'T' ? totals : tables.get(it)))));
             const h = cols.reduce((m, c) => Math.max(m, c.h), 0);
@@ -11085,7 +11225,7 @@ class _Binder {
     // null on power, and where no port is placed.
     _bSimpleProcLine(s, side) {
         const proc = side === 'data' ? this._bSubjectProcText(s) : '';
-        return proc ? `Processor: ${proc}` : null;
+        return proc ? _t('Processor: {name}', { name: proc }) : null;
     }
 
     // What every simple drawing's sheet says of itself to _bPage.
@@ -11122,8 +11262,9 @@ class _Binder {
     _bSimpleWiring(book, key, s, pos, side) {
         const power = side === 'power';
         const scr = book.list.byScreen[s.layers[0].id] || {};
-        const title = `${s.name} - ${power ? 'Power' : 'Data'} Wiring`;
-        const sheetTitle = `${s.name} · ${power ? 'POWER' : 'DATA'} WIRING · ${this._bViewName(book).toUpperCase()}`;
+        const word = power ? _t('Power Wiring') : _t('Data Wiring');
+        const title = `${s.name} - ${word}`;
+        const sheetTitle = `${s.name} · ${word.toUpperCase()} · ${this._bViewName(book).toUpperCase()}`;
         // The drawing's room: the stage line at its foot (_bLessStageLine),
         // and the rulers' band kept clear beside the wall, not at the
         // drawing's head and left: the layout stands its lanes, rails and
@@ -11183,8 +11324,9 @@ class _Binder {
     _bSimpleMap(book, key, s, pos, side, k) {
         const power = side === 'power';
         const view = this._bViewName(book);
-        const title = `${s.name} - ${power ? 'Power' : 'Data'} - ${view}`;
-        const sheetTitle = `${s.name} · ${power ? 'POWER' : 'DATA'} · ${view.toUpperCase()}`;
+        const word = power ? _t('Power') : _t('Data');
+        const title = `${s.name} - ${word} - ${view}`;
+        const sheetTitle = `${s.name} · ${word.toUpperCase()} · ${view.toUpperCase()}`;
         // The map's room: less the stage line, its own gutters holding its
         // rulers and brackets as on the Full sheet, no wider than those
         // need (SIMPLE_MAP_GUTTER, `area.gutter`).
@@ -11249,8 +11391,8 @@ class _Binder {
     // full set's.
     _bSimpleRigging(book, key, s, pos, k) {
         const view = this._bViewName(book);
-        const title = `${s.name} - Header/Footer - ${view}`;
-        const sheetTitle = `${s.name} · HEADER/FOOTER · ${view.toUpperCase()}`;
+        const title = `${s.name} - ${_t('Header/Footer')} - ${view}`;
+        const sheetTitle = `${s.name} · ${_t('Header/Footer').toUpperCase()} · ${view.toUpperCase()}`;
         const layer = s.kind === 'layer' ? s.layers[0] : s;
         // (a bent wall's crew line and its view from above among them)
         const bent = this._bBentWalls(s.layers);
@@ -11386,8 +11528,9 @@ class _Binder {
         }
         if (!links.some(l => l.cable && !this._bfIsSnake(l.cable))) return null;
         return this._bwBoxInputs(box).flatMap(({ head, sub, strands }, i) => {
-            const ext = ((this._bFiberExtensionParts(links[i])[0] || {}).text || '')
-                .replace(/^ext (.)/, (m, c) => c.toLowerCase()).replace(/ · /g, ', ');
+            const said = (this._bFiberExtensionParts(links[i])[0] || {}).said || '';
+            // (only English takes a small letter here)
+            const ext = (lrdI18n.lang() === 'en' ? said.charAt(0).toLowerCase() + said.slice(1) : said).replace(/ · /g, ', ');
             const lit = sub ? strands : [];
             const first = { ...(i ? {} : { name }), ...(box.linkPortsDocumented ? { input: { text: head, weight: 700 } } : {}),
                             cable: { text: sub || strands.map(p => p.text).join(' ') }, one: lit[0], two: lit[1],
@@ -11526,7 +11669,8 @@ class _Binder {
             const sizes = (by) => Object.keys(by).map(Number).sort((a, b) => a - b);
             const pieces = sizes(corners).reduce((n, size) => n + corners[size], 0);
             if (!(total + pieces)) continue;
-            row.push([[{ text: `${kind === 'footer' ? 'Footer' : 'Header'} total ${this._bQty(total + pieces)}`, weight: 700 },
+            const qty = { qty: this._bQty(total + pieces) };
+            row.push([[{ text: kind === 'footer' ? _t('Footer total {qty}', qty) : _t('Header total {qty}', qty), weight: 700 },
                        ...sizes(bySize).map(size => ({ text: `${this._bQty(bySize[size])} × ${RiggingMath.barName(size, kind)}` })),
                        ...sizes(corners).map(size => ({ text: `${this._bQty(corners[size])} × ${RiggingMath.cornerName(size, kind)}` }))]]);
         }
@@ -11936,9 +12080,10 @@ class _Binder {
     _bPullSheets(book, positions) {
         const groups = positions.map(({ pos, members }) =>
             ({ kind: 'pull', name: pos.name, blocks: this._bPullBlocks(book, pos, members) }));
-        const label = (gs) => gs.map(g => g.name + (g.cont ? ' (cont.)' : '')).join(', ');
+        const label = (gs) => this._bContNames(gs);
+        const word = _tc('Pull', 'sheet');
         // (a sheet's unit in the show's page order: its first position, _bUnitOf)
-        const page = (gs) => ({ kind: 'pull', title: `Pull - ${label(gs)}`, sheetTitle: `PULL · ${label(gs)}`,
+        const page = (gs) => ({ kind: 'pull', title: `${word} - ${label(gs)}`, sheetTitle: `${word.toUpperCase()} · ${label(gs)}`,
                                 subject: label(gs), unit: `pull:${gs[0].name}` });
         const da = book.geo.da;
         const colH = da.h - GROUP_H;
@@ -11977,7 +12122,7 @@ class _Binder {
                 : { w: picks.reduce((s, o) => s + o.w, 0) + (picks.length - 1) * COL_GAP,
                     h: GROUP_H + Math.max(...picks.map(o => o.h)) };
             const scale = lay ? lay.scale : 1;
-            const heads = placed.map(p => p.group.name + (p.group.cont ? ' (cont.)' : ''));
+            const heads = placed.map(p => (p.group.cont ? this._bCont(p.group.name) : p.group.name));
             const cols = picks.reduce((n, o) => n + o.cols.length, 0);
             this._bPage(book, { ...page(placed.map(p => p.group)), layout: 'tables', cols, scale, extent,
                                 names: heads }, (pg, scaled) => scaled(() => {
@@ -12138,15 +12283,15 @@ class _Binder {
             .map(r => ({ cells: ['', ...this._bPullCableCells(r), this._bQty(r.qty), r.label || ''] }));
         const blocks = [];
         const power = cableRows('power');
-        blocks.push(this._bPullBlock(book, { title: 'Power cables', cols: cableCols,
-            rows: power.length ? power : [{ cells: ['', 'none', '', '', ''] }] }));
+        blocks.push(this._bPullBlock(book, { title: _t('Power cables'), cols: cableCols,
+            rows: power.length ? power : [{ cells: ['', _t('none'), '', '', ''] }] }));
         const data = cableRows('data');
-        blocks.push(this._bPullBlock(book, { title: 'Data cables', cols: cableCols,
-            rows: data.length ? data : [{ cells: ['', 'none', '', '', ''] }] }));
+        blocks.push(this._bPullBlock(book, { title: _t('Data cables'), cols: cableCols,
+            rows: data.length ? data : [{ cells: ['', _t('none'), '', '', ''] }] }));
         // Header and footer bars (Header/Footer tab): their own tables, and only where this
         // position has any - a show with no rigging prints exactly what it did.
         const rigging = (pos.rows || []).filter(r => r.side === 'rigging');
-        for (const [title, word] of [['Header bars', 'Header'], ['Footer bars', 'Footer']]) {
+        for (const [title, word] of [[_t('Header bars'), 'Header'], [_t('Footer bars'), 'Footer']]) {
             const rows = rigging.filter(r => String(r.type || '').startsWith(word))
                 .map(r => ({ cells: ['', this._bType(r.type), r.length || '', this._bQty(r.qty), r.label || ''] }));
             if (rows.length) blocks.push(this._bPullBlock(book, { title, cols: cableCols, rows }));
@@ -12159,12 +12304,12 @@ class _Binder {
             for (const box of (scr && scr.boxes) || []) {
                 if (seenBox.has(box.key)) continue;
                 seenBox.add(box.key);
-                hw.push({ cells: ['', box.name, [(box.kind === 'direct' && box.cable) || box.type || 'no distro',
-                    box.homeRun ? this.pullLengthText(box.homeRun, this.pullHomeRunKind(box)) : 'no length'].join(' · ')] });
+                hw.push({ cells: ['', box.name, [(box.kind === 'direct' && box.cable) || box.type || _t('no distro'),
+                    box.homeRun ? this.pullLengthText(box.homeRun, this.pullHomeRunKind(box)) : _t('no length')].join(' · ')] });
                 if (box.distroId && !seenDistro.has(box.distroId)) {
                     seenDistro.add(box.distroId);
                     const d = (this.getDistros ? this.getDistros() : []).find(x => x.id === box.distroId);
-                    if (d) hw.push({ cells: ['', this.distroLabel(d), `distro · ${this._bDistroRatingText(d)}`] });
+                    if (d) hw.push({ cells: ['', this.distroLabel(d), `${_t('distro')} · ${this._bDistroRatingText(d)}`] });
                 }
             }
             const asg = ((this._assignment && this._assignment.screens) || [])
@@ -12202,9 +12347,9 @@ class _Binder {
             : (a, b) => String(a).localeCompare(String(b), undefined, { numeric: true });
         hw.sort((a, b) => natural(a.cells[1], b.cells[1]));
         blocks.push(this._bPullBlock(book, {
-            title: 'Hardware',
-            cols: [tick, { title: 'item', w: 1.2 }, { title: 'detail', w: 2, list: true }],
-            rows: hw.length ? hw : [{ cells: ['', 'none', ''] }],
+            title: _t('Hardware'),
+            cols: [tick, { title: _t('item'), w: 1.2 }, { title: _t('detail'), w: 2, list: true }],
+            rows: hw.length ? hw : [{ cells: ['', _t('none'), ''] }],
         }));
         // Panels (owner, 2026-10-22): the position's panel rows as the pull
         // sheet has them - one per type, the screens in the label - beside
@@ -12214,10 +12359,10 @@ class _Binder {
             .map(r => ({ cells: ['', this._bType(r.type), this._bQty(r.qty), r.label || ''] }));
         if (panelRows.length) {
             blocks.push(this._bPullBlock(book, {
-                title: 'Panels',
-                cols: [tick, { title: 'panel', w: 1.5, lend: true, list: 2, words: true, asksWhole: true },
-                       { title: 'qty', w: 0.5, align: 'right', lend: true },
-                       { title: 'label', w: 1.4, list: true }],
+                title: _t('Panels'),
+                cols: [tick, { title: _t('panel'), w: 1.5, lend: true, list: 2, words: true, asksWhole: true },
+                       { title: _t('qty'), w: 0.5, align: 'right', lend: true },
+                       { title: _t('label'), w: 1.4, list: true }],
                 rows: panelRows,
             }));
         }
@@ -12314,10 +12459,10 @@ class _Binder {
             }
         }
         blocks.push(this._bPullBlock(book, {
-            title: 'Screens',
-            cols: [tick, { title: 'screen', w: 1.3 }, { title: 'size', w: 0.7 },
-                   { title: 'panels', w: 0.6, align: 'right' }, { title: 'circuits', w: 0.6, align: 'right' },
-                   { title: 'ports', w: 0.5, align: 'right' }, { title: 'shared', w: 0.9 }],
+            title: _t('Screens'),
+            cols: [tick, { title: _t('screen'), w: 1.3 }, { title: _t('size'), w: 0.7 },
+                   { title: _t('panels'), w: 0.6, align: 'right' }, { title: _t('circuits'), w: 0.6, align: 'right' },
+                   { title: _t('ports'), w: 0.5, align: 'right' }, { title: _t('shared'), w: 0.9 }],
             rows: screens,
             // Seven columns: the sheet gives the table the width its
             // headings and cells need whole (_bPullBlock - "CIRCU…" in the
@@ -12336,31 +12481,29 @@ class _Binder {
     // sheet named by what it carries - "DISTROS · SR, SL", "PROCESSORS ·
     // H9 · PULL LIST", "PULL LIST · ALL POSITIONS".
     _bHardwareSheets(book, groups) {
-        const list = (gs, kind) => gs.filter(g => g.kind === kind).map(g => g.name + (g.cont ? ' (cont.)' : '')).join(', ');
+        const list = (gs, kind) => this._bContNames(gs.filter(g => g.kind === kind));
+        const count = (gs, kind) => gs.filter(g => g.kind === kind).length;
+        const titles = (word, names) => ({ title: `${word} - ${names}`, sheetTitle: `${word.toUpperCase()} · ${names}` });
         const spec = {
             page: (gs) => {
                 const distros = list(gs, 'distro'), procs = list(gs, 'processor');
                 const services = list(gs, 'service');
                 const totals = gs.some(g => g.kind === 'totals');
                 if (services) {
-                    const one = gs.filter(g => g.kind === 'service').length === 1;
-                    return { kind: 'service', title: `${one ? 'Service' : 'Services'} - ${services}`,
-                             sheetTitle: `${one ? 'SERVICE' : 'SERVICES'} · ${services}`, subject: services };
+                    return { kind: 'service', ...titles(_tn('Service', 'Services', count(gs, 'service')), services), subject: services };
                 }
                 if (distros) {
-                    const one = gs.filter(g => g.kind === 'distro').length === 1;
-                    return { kind: 'distro', title: `${one ? 'Distro' : 'Distros'} - ${distros}`,
-                             sheetTitle: `${one ? 'DISTRO' : 'DISTROS'} · ${distros}`, subject: distros };
+                    return { kind: 'distro', ...titles(_tn('Distro', 'Distros', count(gs, 'distro')), distros), subject: distros };
                 }
                 if (procs) {
-                    const one = gs.filter(g => g.kind === 'processor').length === 1;
-                    const also = totals ? ' · Pull list' : '';
-                    return { kind: 'processor', title: `${one ? 'Processor' : 'Processors'} - ${procs}${also}`,
-                             sheetTitle: `${one ? 'PROCESSOR' : 'PROCESSORS'} · ${procs}${also.toUpperCase()}`,
+                    const page = titles(_tn('Processor', 'Processors', count(gs, 'processor')), procs);
+                    const also = totals ? ` · ${_t('Pull list')}` : '';
+                    return { kind: 'processor', title: page.title + also, sheetTitle: page.sheetTitle + also.toUpperCase(),
                              subject: procs };
                 }
-                return { kind: 'totals', title: 'Pull list - all positions', sheetTitle: 'PULL LIST · ALL POSITIONS',
-                         subject: 'All positions' };
+                return { kind: 'totals', title: `${_t('Pull list')} - ${_t('all positions')}`,
+                         sheetTitle: `${_t('Pull list')} · ${_t('all positions')}`.toUpperCase(),
+                         subject: _t('All positions') };
             },
         };
         // (a sheet's unit in the show's page order: its first subject, _bUnitOf)
@@ -12403,33 +12546,34 @@ class _Binder {
                      ratingsOver: load.ratingA > 0 && ratingSum > load.ratingA + 1e-9 };
         }
         const rows = load.distros.map(({ distro: d, load: L, thru }) => ({
-            cells: [thru ? `${this.distroLabel(d)} · thru ${this.distroLabel(thru)}` : this.distroLabel(d),
+            cells: [thru ? `${this.distroLabel(d)} · ${_t('thru {name}', { name: this.distroLabel(thru) })}` : this.distroLabel(d),
                     `${this._bNum(d.ratingA, 0)} A`, ...amps(L)],
         }));
         if (rows.length) {
-            rows.push({ cells: ['total', `${this._bNum(load.ratingSum, 0)} A`,
+            rows.push({ cells: [_t('total'), `${this._bNum(load.ratingSum, 0)} A`,
                                 ...(names.length ? names.map(k => this._bNum(load.legs[k].amps, 1))
                                     : [this._bNum(load.amps, 1)])] });
         }
         const legCols = names.length
             ? names.map(k => ({ title: this.distroLegLabel(s, k), w: 0.6, align: 'right' }))
-            : [{ title: 'amps', w: 0.7, align: 'right' }];
+            : [{ title: _t('amps'), w: 0.7, align: 'right' }];
         const blocks = [];
         blocks.push({ lines: this._bTableLines(book, {
-            title: this._bPlural(load.distros.length, 'distro'),
-            cols: [{ title: 'distro', w: 1.1, list: 2 }, { title: 'rating', w: 0.7, align: 'right' }, ...legCols],
-            rows: rows.length ? rows : [{ cells: ['none', '', ...legCols.map(() => '')] }],
+            title: _tn('{n} distro', '{n} distros', load.distros.length),
+            cols: [{ title: _t('distro'), w: 1.1, list: 2 }, { title: _t('rating'), w: 0.7, align: 'right' }, ...legCols],
+            rows: rows.length ? rows : [{ cells: [_t('none'), '', ...legCols.map(() => '')] }],
         }) });
         const rule = this.distroMainLimit(s);
-        const pairs = [['Rating', `${this.serviceSizeText(s)}${rule.main100 ? ' · 100% rated' : ''}`]];
+        const pairs = [[_t('Rating'), `${this.serviceSizeText(s)}${rule.main100 ? ` · ${_t('100% rated')}` : ''}`]];
         // a plain fact: ratings past the service are no problem while the
         // load is under its limit (owner, 2026-11-03)
-        pairs.push(['Distros', `ratings ${this._bNum(load.ratingSum, 0)} A on ${this._bNum(load.ratingA, 0)} A`]);
+        pairs.push([_t('Distros'), _t('ratings {sum} A on {rating} A',
+                                      { sum: this._bNum(load.ratingSum, 0), rating: this._bNum(load.ratingA, 0) })]);
         if (load.distros.length) {
-            pairs.push(['Load', this._bDistroLoadText(s, load)]);
-            if (load.legs) pairs.push(['Imbalance', `${this._bNum(load.imbalancePct, 1)}%`]);
+            pairs.push([_tc('Load', 'power'), this._bDistroLoadText(s, load)]);
+            if (load.legs) pairs.push([_t('Imbalance'), `${this._bNum(load.imbalancePct, 1)}%`]);
         }
-        blocks.push({ lines: this._bKvLines(book, 'Service', pairs) });
+        blocks.push({ lines: this._bKvLines(book, _t('Service'), pairs) });
         return { kind: 'service', id: s.id, name: s.name || s.id, blocks };
     }
 
@@ -12509,12 +12653,12 @@ class _Binder {
             if (tw && !twSaid.has(tw.output)) {
                 twSaid.add(tw.output);
                 const ft = this.twoferHomeRunFt(d, tw.output);
-                boxes.push({ cells: [this.twoferName(d, tw.output), 'Soca two-fer',
-                                     ft ? this.pullLengthText(ft, 'multi') : 'no length', '', '', ''] });
+                boxes.push({ cells: [this.twoferName(d, tw.output), _t('Soca two-fer'),
+                                     ft ? this.pullLengthText(ft, 'multi') : _t('no length'), '', '', ''] });
             }
             boxes.push({ cells: [labels.get(`${d.id}|${number}`) || `${this.distroLabel(d)} ${number}`, typeText,
                                  homeRun ? this.pullLengthText(homeRun,
-                                     this.pullHomeRunKind(fbox || (typed ? { typeId: typed.id } : null))) : 'no length',
+                                     this.pullHomeRunKind(fbox || (typed ? { typeId: typed.id } : null))) : _t('no length'),
                                  names.join(' + '), String(circuits), this._bNum(amps, 1)] });
         }
         // A breakout box fed straight off an output (app-box-power.js): its
@@ -12526,7 +12670,7 @@ class _Binder {
         // A box plugged straight in has no cable, so neither cell.
         const nameOf = (cable) => (cable && !cable.direct ? cable.name : '');
         const lengthOf = (cable) => (cable && cable.ft != null ? this.pullLengthText(cable.ft, 'circuit')
-            : (cable && cable.bad ? 'length unreadable' : (cable && cable.direct ? '' : 'no length')));
+            : (cable && cable.bad ? _t('length unreadable') : (cable && cable.direct ? '' : _t('no length'))));
         if (typeof this.boxPowerOnDistros === 'function') {
             for (const p of this.boxPowerOnDistros().filter(x => String(x.d.id) === String(d.id))
                 .sort((a, b) => Number(a.at.number) - Number(b.at.number) || Number(a.at.tail) - Number(b.at.tail))) {
@@ -12537,7 +12681,7 @@ class _Binder {
                 const counted = onMulti.has(Number(p.at.number));
                 const a = this._bNum(p.volts > 0 ? watts / p.volts : 0, 1);
                 boxes.push({ cells: [name, nameOf(cable), lengthOf(cable),
-                                     `breakout box ${p.chain.map(e => this.boxPowerTitle(e.box)).join(' + ')}`
+                                     _t('breakout box {name}', { name: p.chain.map(e => this.boxPowerTitle(e.box)).join(' + ') })
                                          + (counted ? ` · ${a} A` : ''),
                                      counted ? '' : '1', counted ? '' : a] });
                 for (const row of this._boxPowerRowsOf(p, '').slice(1)) {
@@ -12553,8 +12697,8 @@ class _Binder {
         // the units by their types, no generic noun (2026-09-07, "no need
         // to call it a breakout").
         const counts = [...[...byType.entries()].map(([name, n]) => `${n} ${name}`),
-                        ...(fedBoxes ? [this._bPlural(fedBoxes, 'breakout box')] : [])].join(' · ')
-            || 'nothing on this distro';
+                        ...(fedBoxes ? [_tn('{n} breakout box', '{n} breakout boxes', fedBoxes)] : [])].join(' · ')
+            || _t('nothing on this distro');
         // A distro with nothing at all is off the binder, the way it is off
         // the pull sheet (owner, 2026-10-22): nothing plugged into it, no
         // distro fed thru it, no feeder set (_bDistroPrints).
@@ -12588,13 +12732,13 @@ class _Binder {
             // name whole ("DISTRO 1-1", "SR DISTRO B" - owner, 2026-10-21):
             // its width taken from SCREENS, and a name longer than that
             // wraps at its spaces rather than being cut.
-            cols: [{ title: 'name', w: 1.3, list: 2, words: true, asksWhole: true }, { title: 'type', w: 1.05 },
-                   { title: 'home run', w: 0.95 },
-                   { title: 'screens', w: 1.1 }, { title: 'circuits', w: 0.8, align: 'right' },
-                   { title: 'amps', w: 0.7, align: 'right' }],
-            rows: boxes.length ? boxes : [{ cells: ['none', '', '', '', '', ''] }],
+            cols: [{ title: _t('name'), w: 1.3, list: 2, words: true, asksWhole: true }, { title: _tc('type', 'kind'), w: 1.05 },
+                   { title: _t('home run'), w: 0.95 },
+                   { title: _t('screens'), w: 1.1 }, { title: _t('circuits'), w: 0.8, align: 'right' },
+                   { title: _t('amps'), w: 0.7, align: 'right' }],
+            rows: boxes.length ? boxes : [{ cells: [_t('none'), '', '', '', '', ''] }],
         }) });
-        const pairs = [['Rating', this._bDistroRatingText(d)]];
+        const pairs = [[_t('Rating'), this._bDistroRatingText(d)]];
         // The service it is fed from (2026-10-20, app-services.js).
         // Its feeder once one is set (2026-10-21): where from - the service
         // or the distro it is fed thru from - and the cable, "400 A cam set
@@ -12607,23 +12751,24 @@ class _Binder {
             // says Power in once - "Power in: 50'", "Power in: L21-30 50'"
             // (owner, 2026-10-22; "feeder" became "feed" 2026-11-01 and
             // "Power in" 2026-11-02, with "Fed from" now "Powered from")
-            let text = this.feederText(d);
+            let text = this.feederText(d, !from);
             if (!from) {
-                text = String(text).replace(/^Power in(?:,\s*|\s+)(?=\S)/, '')
-                    .replace(/^(\S.*?) power in(?=,? |$)/, '$1');
+                const bare = this.feederTypeOf(d).bare;
+                const ft = feeder.ft ? this.cableStockText(feeder.ft, 'feeder') : _t('no length');
+                text = !bare ? ft : feeder.ft ? `${bare} ${ft}` : `${bare}, ${ft}`;
             }
-            pairs.push([from ? 'Powered from' : 'Power in', [from, text].filter(Boolean).join(' · ')]);
-        } else if (svc) pairs.push(['Powered from', this.serviceLabel(svc)]);
+            pairs.push([from ? _t('Powered from') : _t('Power in'), [from, text].filter(Boolean).join(' · ')]);
+        } else if (svc) pairs.push([_t('Powered from'), this.serviceLabel(svc)]);
         // The face (1.5): one line per output row, a paired row printed
         // ONCE with both connectors named.
-        for (const line of this._bDistroFaceLines(d)) pairs.push(['Outputs', line]);
+        for (const line of this._bDistroFaceLines(d)) pairs.push([_t('Outputs'), line]);
         if (load) {
-            pairs.push(['Load', this._bDistroLoadText(d, load)]);
-            if (load.legs) pairs.push(['Imbalance', `${this._bNum(load.imbalancePct, 1)}%`]);
+            pairs.push([_tc('Load', 'power'), this._bDistroLoadText(d, load)]);
+            if (load.legs) pairs.push([_t('Imbalance'), `${this._bNum(load.imbalancePct, 1)}%`]);
             // The power in's neutral with the LED supplies' harmonics
             // (2026-11-11, app-neutral.js), where it carries any.
             if (load.neutral) {
-                pairs.push(['Neutral', this.distroNeutralText(d, load.neutral, x => this._bNum(x, 1))]);
+                pairs.push([_t('Neutral'), this.distroNeutralText(d, load.neutral, x => this._bNum(x, 1))]);
             }
             // What its power in carries with the distros fed thru it (owner,
             // 2026-11-11): the tray's words, OVER where it is past the limit.
@@ -12634,18 +12779,18 @@ class _Binder {
                 .filter(x => this._bDistroPrints(all.find(y => String(y.id) === String(x.id)))) : [];
             if (thruOn.length && typeof this.distroThruText === 'function') {
                 const shown = { ...load, thru: { ...load.thru, distros: thruOn, names: thruOn.map(x => x.name) } };
-                pairs.push(['Thru load', this.distroThruText(shown)
-                    + (load.thru.over ? ' · OVER' + (load.overloadAccepted ? ' · overload accepted' : '') : '')]);
+                pairs.push([_t('Thru load'), [this.distroThruText(shown), load.thru.over ? _t('OVER') : '',
+                    load.thru.over && load.overloadAccepted ? _t('overload accepted') : ''].filter(Boolean).join(' · ')]);
             }
         }
         // A breaker larger than what its circuits feed (owner, 2026-11-11).
         if (typeof this.breakerOverChecks === 'function') {
             const mine = this.breakerOverChecks().filter(g => g.distro && g.distro.id === d.id);
-            for (const text of this.breakerOverLines(mine)) pairs.push(['Breaker over', text]);
+            for (const text of this.breakerOverLines(mine)) pairs.push([_t('Breaker over'), text]);
         }
         // A Soca two-fer's pair past the breaker they share (2026-11-12).
         if (typeof this.twoferOverChecks === 'function') {
-            for (const r of this.twoferOverChecks(d)) pairs.push(['Two-fer over', r.text]);
+            for (const r of this.twoferOverChecks(d)) pairs.push([_t('Two-fer over'), r.text]);
         }
         // A multi left on a one-circuit output (a show already in that
         // state, 2026-10-18): the output's load against what it carries.
@@ -12661,9 +12806,10 @@ class _Binder {
                 if (!(circuits > all.box.size)) continue;
                 const cr = { ...all, circuits };
                 const cap = this._crowdCapacityText(d, cr);
-                pairs.push([cap ? 'Over capacity' : 'Crowded',
-                    `${cap || `${cr.where} ${cr.box.conn.short} carries ${cr.circuits} circuits`}`
-                    + ' · a multi on a one-circuit output, move it to a multi output']);
+                pairs.push([cap ? _t('Over capacity') : _t('Crowded'),
+                    [cap || _tn('{output} carries {n} circuit', '{output} carries {n} circuits', circuits,
+                                { output: `${cr.where} ${cr.box.conn.short}` }),
+                     _t('a multi on a one-circuit output, move it to a multi output')].join(' · ')]);
             }
         }
         // A multi box holding more circuits than its fan (round 7): two
@@ -12674,16 +12820,21 @@ class _Binder {
                 // (the circuits of the screens that print)
                 const circuits = ov.members.filter(m => !m.hidden).reduce((t, m) => t + (m.legs || 0), 0);
                 if (!(circuits > ov.size)) continue;
-                pairs.push(['Crowded', `${ov.label} ${ov.type.name} carries ${circuits} circuits`
-                    + ` · more than the ${this._fanWord(ov.size)} it holds, move a multi to another output`]);
+                const size = Number(ov.size);
+                pairs.push([_t('Crowded'),
+                    [_tn('{output} carries {n} circuit', '{output} carries {n} circuits', circuits, { output: `${ov.label} ${ov.type.name}` }),
+                     size === 1 ? _t('more than the one it holds, move a multi to another output')
+                         : size === 3 ? _t('more than the three it holds, move a multi to another output')
+                             : size === 6 ? _t('more than the six it holds, move a multi to another output')
+                                 : _t('more than the {n} it holds, move a multi to another output', { n: ov.size })].join(' · ')]);
             }
         }
-        pairs.push(['Circuits', boxes.length ? `${allCircuits} on ${counts}` : 'none']);
+        pairs.push([_t('Circuits'), boxes.length ? _t('{n} on {outputs}', { n: allCircuits, outputs: counts }) : _t('none')]);
         // "DISTRO", not "SERVICE" (owner, 2026-10-21): a SERVICE is the
         // house power now, with a sheet of its own.
-        blocks.push({ lines: this._bKvLines(book, 'Distro', pairs) });
+        blocks.push({ lines: this._bKvLines(book, _t('Distro'), pairs) });
         const hw = (book.list.hardware || []).find(h => h.kind === 'distro' && h.id === d.id);
-        blocks.push({ lines: this._bPullLines(book, 'Pull list', (hw && hw.rows) || []) });
+        blocks.push({ lines: this._bPullLines(book, _t('Pull list'), (hw && hw.rows) || []) });
         return blocks;
     }
 
@@ -12721,12 +12872,12 @@ class _Binder {
         }
         parts.push(`${this._bNum(load.watts / 1000, 1)} kW`);
         const rule = this.distroMainLimit(d);
-        if (rule.pct < 1) parts.push(`limit ${+load.limitA.toFixed(1)} A (${this.distroMainLimitNote(rule)})`);
-        else if (rule.main100) parts.push('100% rated main');
+        if (rule.pct < 1) parts.push(_t('limit {amps} A ({of})', { amps: +load.limitA.toFixed(1), of: this.distroMainLimitNote(rule) }));
+        else if (rule.main100) parts.push(_t('100% rated main'));
         if (load.over) {
             const past = names.filter(k => load.legs[k].over).map(k => this.distroLegLabel(d, k));
-            parts.push(past.length ? `OVER on ${past.join(', ')}` : 'OVER');
-            if (load.overloadAccepted) parts.push('overload accepted');
+            parts.push(past.length ? _t('OVER on {legs}', { legs: past.join(', ') }) : _t('OVER'));
+            if (load.overloadAccepted) parts.push(_t('overload accepted'));
         }
         return parts.join(' · ');
     }
@@ -12745,9 +12896,9 @@ class _Binder {
         const cam = !!(input && /^cam\d+$/.test(input.id));
         const inputText = !input ? null
             : !cam ? input.name
-                : Number(input.ratingA) !== Number(d.ratingA) ? `${input.ratingA} A input` : null;
-        return [`${d.ratingA} A service`, this.distroSystemName(d), inputText,
-                d.breakers100 && this.distroRegion(d) === 'us' ? '100% rated breakers' : null]
+                : Number(input.ratingA) !== Number(d.ratingA) ? _t('{amps} A input', { amps: input.ratingA }) : null;
+        return [_t('{amps} A service', { amps: d.ratingA }), this.distroSystemName(d), inputText,
+                d.breakers100 && this.distroRegion(d) === 'us' ? _t('100% rated breakers') : null]
             .filter(Boolean).join(' · ');
     }
 
@@ -12769,10 +12920,11 @@ class _Binder {
             if (r.pairedWith) continue;
             const info = face.rowInfo.get(r.id);
             const partners = face.rows.filter(x => x.pairedWith === r.id);
-            const lead = [r, ...partners].map(name).join(' / ')
-                + (partners.length ? ' (paired)' : '');
-            const noun = info.conn.kind === 'direct' ? 'direct circuit' : 'circuit';
-            out.push(`${lead} · ${this._bPlural(info.circuits, noun)} · ${r.breakerA} A`);
+            const outputs = [r, ...partners].map(name).join(' / ');
+            const lead = partners.length ? _t('{outputs} (paired)', { outputs }) : outputs;
+            const circuits = info.conn.kind === 'direct' ? _tn('{n} direct circuit', '{n} direct circuits', info.circuits)
+                : _tn('{n} circuit', '{n} circuits', info.circuits);
+            out.push(`${lead} · ${circuits} · ${r.breakerA} A`);
         }
         return out;
     }
@@ -12785,9 +12937,10 @@ class _Binder {
     // cam set · 5-wire" (owner, 2026-10-21).
     _bPullCableCells(r) {
         const notes = String((r && r.notes) || '');
-        const carried = notes.split(/ · |; /).map(t => t.trim()).filter(t => t === '5-wire');
+        const wires = _t('5-wire');
+        const carried = notes.split(/ · |; /).map(t => t.trim()).filter(t => t === wires || t === '5-wire');
         const type = [this._bType(r.type), ...carried].join(' · ');
-        const length = r.length || (/(^|; |· )no length\b/.test(notes) ? 'no length' : '');
+        const length = r.length || (this.pullSaysNoLength(notes) ? _t('no length') : '');
         return [type, length];
     }
 
@@ -12798,22 +12951,22 @@ class _Binder {
     // sheet holds it. A pull list holds every piece of gear (the cables, the
     // distros, the boxes, the cards), so its first column reads GEAR (owner,
     // 2026-11-02); a block of only cables keeps CABLE.
-    _bPullCableCols(head = 'cable') {
+    _bPullCableCols(head = _t('cable')) {
         const tick = { title: '', w: 0.28, tick: true };
         return [tick, { title: head, w: 1.5, lend: true, list: 2, words: true, asksWhole: true },
                 // LENGTH holds "no length" whole where the table has the
                 // room, else on two lines - never "no len…"
-                { title: 'length', w: 0.6, borrow: 'len', list: 2, words: true, asksWhole: true },
-                { title: 'qty', w: 0.5, align: 'right', lend: true },
-                { title: 'label', w: 1.4, list: true }];
+                { title: _t('length'), w: 0.6, borrow: 'len', list: 2, words: true, asksWhole: true },
+                { title: _t('qty'), w: 0.5, align: 'right', lend: true },
+                { title: _t('label'), w: 1.4, list: true }];
     }
 
     _bPullLines(book, title, rows) {
         return this._bTableLines(book, {
             title,
-            cols: this._bPullCableCols('gear'),
+            cols: this._bPullCableCols(_t('gear')),
             rows: rows.length ? rows.map(r => ({ cells: ['', ...this._bPullCableCells(r), this._bQty(r.qty), r.label || ''] }))
-                : [{ cells: ['', 'none', '', '', ''] }],
+                : [{ cells: ['', _t('none'), '', '', ''] }],
         });
     }
 
@@ -12890,14 +13043,14 @@ class _Binder {
         // by the name its face prints (_bUnitsTable's reading)
         const carded = this.procIsCardBased(proc);
         const oneBox = !carded && cards.every(s => this.cardIsUnitFace(proc, s.card));
-        const lead = carded ? [{ title: 'slot', w: 0.5, align: 'right' }]
-            : oneBox ? [] : [{ title: 'output', w: 0.6 }];
+        const lead = carded ? [{ title: _t('slot'), w: 0.5, align: 'right' }]
+            : oneBox ? [] : [{ title: _t('output'), w: 0.6 }];
         const leadCell = (s) => (carded ? [String((s.index || 0) + 1)]
             : oneBox ? [] : [s.name || String((s.index || 0) + 1)]);
         blocks.push({ lines: this._bTableLines(book, {
-            title: carded ? 'Cards' : oneBox ? 'Processor' : 'Outputs',
-            cols: [...lead, { title: 'device', w: 1.6 },
-                   { title: 'ports', w: 0.6, align: 'right' }, { title: 'backs up', w: 1.3 }],
+            title: carded ? _t('Cards') : oneBox ? _t('Processor') : _t('Outputs'),
+            cols: [...lead, { title: _t('device'), w: 1.6 },
+                   { title: _t('ports'), w: 0.6, align: 'right' }, { title: _t('backs up'), w: 1.3 }],
             // each card backs up the main's card in its slot, by its name
             // or "Card 2" on a card-based processor (cardShortName)
             rows: cards.map(s => ({ cells: [...leadCell(s), s.card.deviceName, count(s.card),
@@ -12906,10 +13059,10 @@ class _Binder {
         }) });
         if ((unit.boxes || []).length) {
             blocks.push({ lines: this._bTableLines(book, {
-                title: 'Breakout boxes',
-                cols: [{ title: 'breakout box', w: 1.3 }, { title: 'trunk', w: 0.7 },
-                       { title: 'ports', w: 0.65, align: 'right' }, { title: 'mirrors', w: 1.2 }],
-                rows: unit.boxes.map(b => ({ cells: [b.deviceName, b.trunkTitle || '',
+                title: _t('Breakout boxes'),
+                cols: [{ title: _t('breakout box'), w: 1.3 }, { title: _t('trunk'), w: 0.7 },
+                       { title: _t('ports'), w: 0.65, align: 'right' }, { title: _t('mirrors'), w: 1.2 }],
+                rows: unit.boxes.map(b => ({ cells: [b.deviceName, this.outputTitle(b.trunkTitle),
                                                      String(b.portCount || ''), b.displayTitle || b.deviceName] })),
             }) });
         }
@@ -12918,13 +13071,12 @@ class _Binder {
         if (net) blocks.push({ lines: net });
         // the backup inputs it feeds are in the main's Fiber connections,
         // beside the main's own (a backup is listed with its main)
-        const text = this._bRedundancyText(proc).replace(/ · backed up by .*$/, '');
-        blocks.push({ lines: this._bKvLines(book, 'Redundancy', [
-            ['Device', proc.deviceName || proc.deviceId || ''],
-            ['Redundancy', `${text} (the main's)`],
-            ['Backs up', mainTitle],
+        blocks.push({ lines: this._bKvLines(book, _t('Redundancy'), [
+            [_t('Device'), proc.deviceName || proc.deviceId || ''],
+            [_t('Redundancy'), _t("{redundancy} (the main's)", { redundancy: this._bRedundancyText(proc, false) })],
+            [_t('Backs up'), mainTitle],
         ]) });
-        return { kind: 'processor', id: `${proc.id}~backup`, name: `${unit.name} · backup of ${mainTitle}`, blocks };
+        return { kind: 'processor', id: `${proc.id}~backup`, name: `${unit.name} · ${_t('backup of {name}', { name: mainTitle })}`, blocks };
     }
 
     // THE PROCESSOR PAGE'S FIRST TABLE (owner, 2026-10-17: "CARD" becomes
@@ -12939,18 +13091,18 @@ class _Binder {
     _bUnitsTable(proc, cards, backupOf, taken) {
         if (this.procIsCardBased(proc)) {
             return {
-                title: 'Cards',
-                cols: [{ title: 'slot', w: 0.5, align: 'right' }, { title: 'card', w: 1 }, { title: 'device', w: 1.6 },
-                       { title: 'ports', w: 0.8, align: 'right' }, { title: 'backup', w: 1, list: true }],
+                title: _t('Cards'),
+                cols: [{ title: _t('slot'), w: 0.5, align: 'right' }, { title: _t('card'), w: 1 }, { title: _t('device'), w: 1.6 },
+                       { title: _t('ports'), w: 0.8, align: 'right' }, { title: _t('backup'), w: 1, list: true }],
                 rows: cards.map(({ slot, card }) => ({ cells: [String((slot || 0) + 1), this.cardShortName(proc, card) || '',
                                                               card.deviceName, taken(card), backupOf(card)] })),
             };
         }
         if (cards.every(({ card }) => this.cardIsUnitFace(proc, card))) {
             return {
-                title: 'Processor',
-                cols: [{ title: 'device', w: 1.6 }, { title: 'ports', w: 0.8, align: 'right' },
-                       { title: 'backup', w: 1, list: true }],
+                title: _t('Processor'),
+                cols: [{ title: _t('device'), w: 1.6 }, { title: _t('ports'), w: 0.8, align: 'right' },
+                       { title: _t('backup'), w: 1, list: true }],
                 rows: cards.map(({ card }) => ({ cells: [card.deviceName || proc.deviceName, taken(card), backupOf(card)] })),
             };
         }
@@ -12959,9 +13111,9 @@ class _Binder {
             return (s && s.name) || String((i || 0) + 1);
         };
         return {
-            title: 'Outputs',
-            cols: [{ title: 'output', w: 0.6 }, { title: this.unitWordFor(proc, cards[0].card), w: 0.9 },
-                   { title: 'device', w: 1.1 }, { title: 'ports', w: 0.8, align: 'right' }, { title: 'backup', w: 1, list: true }],
+            title: _t('Outputs'),
+            cols: [{ title: _t('output'), w: 0.6 }, { title: this._bUnitWord(proc, cards[0].card), w: 0.9 },
+                   { title: _t('device'), w: 1.1 }, { title: _t('ports'), w: 0.8, align: 'right' }, { title: _t('backup'), w: 1, list: true }],
             rows: cards.map(({ slot, card }) => ({ cells: [slotName(slot),
                                                           this.cardTypedName(proc, card) || card.unitTitle || '',
                                                           card.deviceName, taken(card), backupOf(card)] })),
@@ -12998,7 +13150,7 @@ class _Binder {
         const nameOf = (cardId) => {
             const hit = cards.find(c => c.card.id === cardId);
             if (hit) return this.cardShortName(proc, hit.card) || this.cardTypedName(proc, hit.card)
-                || `slot ${(hit.slot || 0) + 1}`;
+                || _t('slot {n}', { n: (hit.slot || 0) + 1 });
             if (!cardId) return '';
             return this.dataUnitTitleForCard(cardId).title || cardId;
         };
@@ -13022,23 +13174,24 @@ class _Binder {
         // by name.
         const loopsOf = (card) => (typeof this._cardLoopBackups === 'function'
             ? this._cardLoopBackups(card) : [])
-            .map(l => `${this._bBoxTitle(l.box)} backs up `
-                + l.mains.map(m => (m === l.box ? this.boxSelfBackupText(l.box)
-                    : m ? this._bBoxTitle(m) : 'own ports')).join(', '))
+            .map(l => _t('{box} backs up {mains}', { box: this._bBoxTitle(l.box),
+                mains: l.mains.map(m => (m === l.box ? this.boxSelfBackupText(l.box)
+                    : m ? this._bBoxTitle(m) : _t('own ports'))).join(', ') }))
             .join('; ');
         const shapeOf = (card) => {
             const rshape = card.redundancyShape;
             const shape = rshape && rshape.mode;
             if (card.backupFor && card.backupFor.cardId) {
-                return `backs up ${nameOf(card.backupFor.cardId)}`;
+                return _t('backs up {name}', { name: nameOf(card.backupFor.cardId) });
             }
             if (!shape || shape === 'off') return '';
             // (the column says "backup" already)
             if (rshape.forced && typeof this._dockLoopText === 'function') {
-                return this._dockLoopText(proc).replace(/^Backup: /, '');
+                // ("Backup: A to B", under a head that says Backup)
+                return this._dockLoopPairs(proc) || this._dockLoopText(proc);
             }
             if (shape === '1to1') {
-                return card.backupCardId ? `1:1, backed up by ${nameOf(card.backupCardId)}` : '1:1, no partner';
+                return card.backupCardId ? _t('1:1, backed up by {name}', { name: nameOf(card.backupCardId) }) : _t('1:1, no partner');
             }
             return this._redundancyShapeLabel(card, shape) || '';
         };
@@ -13097,11 +13250,11 @@ class _Binder {
                 // ...and a box straddling a main OPT and its copy says its own
                 const loop = !fars.has(box.id) && this.boxLoopMixed(box)
                     ? this.boxLoopText(box, list, b => this._bBoxTitle(b)) : '';
-                const title = this._bBoxTitle(box) + (near ? ` · backup of ${this._bBoxTitle(near)}` : '')
+                const title = this._bBoxTitle(box) + (near ? ` · ${_t('backup of {name}', { name: this._bBoxTitle(near) })}` : '')
                     + (loop ? ` · ${loop}` : '');
                 const fiber = this._bBoxFiberParts(box);
                 const groups = this._bBoxFiberGroups(box);
-                boxRows.push({ cells: [title, this._bBoxUnitCell(proc, card, nameOf), box.trunkTitle || '',
+                boxRows.push({ cells: [title, this._bBoxUnitCell(proc, card, nameOf), this.outputTitle(box.trunkTitle),
                                        this._bBoxFiberText(box)],
                                ...(fiber ? { parts: { 3: fiber } } : {}),
                                ...(groups ? { inputs: { 3: groups } } : {}) });
@@ -13117,11 +13270,11 @@ class _Binder {
             // connections is (_bSheetWideBlock): measured in COL_W, its
             // CARD shrank to 14 px and a strand was cut to "2 …" (QA
             // beta.5, 2026-11-03).
-            const unitWord = this.unitWordFor(proc, cards[0].card);
+            const unitWord = this._bUnitWord(proc, cards[0].card);
             // (it never widens the sheet: its FIBER groups wrap their
             // labels before a column of the processor's page is lost)
             blocks.push(this._bSheetWideBlock(book, {
-                title: 'Breakout boxes',
+                title: _t('Breakout boxes'),
                 // FIBER wraps at its " · " - a box with a backup link reads
                 // "TAC A 9-10" over "X2 TAC B 1-2" - rather than being
                 // shrunk or cut; a loop's far box wraps "loop of" the same way.
@@ -13131,10 +13284,10 @@ class _Binder {
                 // A box's name and its loop ("CVT4K-S E-F · loop of CVT10 A 1-8,
                 // CVT10 B 1-8 on sockets 9-16") is one name, never a list: it
                 // wraps at its words and never folds to "+2 more" (QA round 3).
-                cols: [{ title: 'breakout box', w: 1.3, list: 2, words: true },
-                       { title: unitWord, w: unitWord === 'processor' ? 0.95 : 0.7 },
-                       { title: 'trunk', w: 0.7 },
-                       { title: 'fiber', w: boxRows.some(r => r.inputs || (r.parts && r.parts[3])) ? 2.4 : 1.7,
+                cols: [{ title: _t('breakout box'), w: 1.3, list: 2, words: true },
+                       { title: unitWord, w: unitWord === _t('processor') ? 0.95 : 0.7 },
+                       { title: _t('trunk'), w: 0.7 },
+                       { title: _t('fiber'), w: boxRows.some(r => r.inputs || (r.parts && r.parts[3])) ? 2.4 : 1.7,
                          list: 2, parts: true, inputs: true }],
                 rows: boxRows,
             }, false));
@@ -13158,10 +13311,10 @@ class _Binder {
             && l.visible === false && !shownNames.has(l.name)).map(l => l.name));
         const span = spanAll && (spanAll.screens || []).some(n => hiddenNames.has(Array.isArray(n) ? n[0] : n))
             ? null : spanAll;
-        blocks.push({ lines: this._bKvLines(book, 'Redundancy', [
-            ['Device', proc.deviceName || proc.deviceId || ''],
-            ['Redundancy', this._bRedundancyText(proc)],
-            ...(span && !span.fits && span.message ? [['Canvas', span.message]] : []),
+        blocks.push({ lines: this._bKvLines(book, _t('Redundancy'), [
+            [_t('Device'), proc.deviceName || proc.deviceId || ''],
+            [_t('Redundancy'), this._bRedundancyText(proc)],
+            ...(span && !span.fits && span.message ? [[_t('Canvas'), _tError(span, '', 'message')]] : []),
         ]) });
         // Snakes and home runs on every card and breakout box of this
         // processor. A snake is the SHOW's since 2026-09-09 ("Any sockets,
@@ -13199,16 +13352,16 @@ class _Binder {
                     if (this._bSnakeHiddenOnly(s)) continue;
                     const connId = this.dataPortConnectorId({ rec: o.rec }, s.connector);
                     const away = this.snakeElsewhere(s, o)
-                        .map(a => ` · also on ${this.dataOwnerTitle(a.owner)}`)
+                        .map(a => ` · ${_t('also on {names}', { names: this.dataOwnerTitle(a.owner) })}`)
                         .join('');
                     // TYPE says what the run is - snake, ext, cable - so
                     // the snake's size rides its name, "SR A · 4
                     // channel", and the word snake is not said again
                     // beside the TYPE that already says it (2026-09-12:
                     // "call it 4 channel snake", and never snake twice).
-                    runs.push({ cells: [`${s.name || 'snake'} · ${this.snakeSizeText('snake', (s.members || []).length)}`,
-                                        'snake',
-                                        s.ft ? this.pullLengthText(s.ft, 'data') : 'no length',
+                    runs.push({ cells: [`${s.name || _t('snake')} · ${this.snakeSizeText('snake', (s.members || []).length)}`,
+                                        _t('snake'),
+                                        s.ft ? this.pullLengthText(s.ft, 'data') : _t('no length'),
                                         `${o.title} ${this._fmtTails(here.map(local))}`
                                         + ` · ${this.dataCableWord(connId)}`
                                         + away] });
@@ -13233,11 +13386,11 @@ class _Binder {
                     const connId = this.dataPortConnectorId({ rec: o.rec }, c && c.connector);
                     const snake = this.dataPortSnake(o, socket);
                     if (snake) {
-                        runs.push({ cells: [`${o.title} ${local(socket)}`, 'ext', this.pullLengthText(ft, 'data'),
-                                            snake.name || 'snake'] });
+                        runs.push({ cells: [`${o.title} ${local(socket)}`, _tc('ext', 'extension'), this.pullLengthText(ft, 'data'),
+                                            snake.name || _t('snake')] });
                         continue;
                     }
-                    runs.push({ cells: [`${o.title} ${local(socket)}`, 'cable', this.pullLengthText(ft, 'data'),
+                    runs.push({ cells: [`${o.title} ${local(socket)}`, _t('cable'), this.pullLengthText(ft, 'data'),
                                         this.dataCableWord(connId)] });
                 }
                 // A box backing up its OWN outputs: each backup output is
@@ -13251,22 +13404,22 @@ class _Binder {
                         const ft = this.parseCableLength(c && c.ft);
                         if (!(Number.isFinite(ft) && ft > 0)) continue;
                         const connId = this.dataPortConnectorId({ rec: o.rec }, c && c.connector);
-                        runs.push({ cells: [`${o.title} ${m.socket}`, 'cable', this.pullLengthText(ft, 'data'),
+                        runs.push({ cells: [`${o.title} ${m.socket}`, _t('cable'), this.pullLengthText(ft, 'data'),
                                             this.dataCableWord(connId)] });
                     }
                 }
             }
         }
         blocks.push({ lines: this._bTableLines(book, {
-            title: 'Snakes & home runs',
+            title: _t('Snakes & home runs'),
             // RUN wraps at its " · " rather than cutting a long snake
             // name off its channels.
-            cols: [{ title: 'run', w: 1, list: 2 }, { title: 'type', w: 0.6 }, { title: 'home run', w: 0.8 },
-                   { title: 'ports', w: 1.6, list: true }],
-            rows: runs.length ? runs : [{ cells: ['none', '', '', ''] }],
+            cols: [{ title: _tc('run', 'cable'), w: 1, list: 2 }, { title: _tc('type', 'kind'), w: 0.6 }, { title: _t('home run'), w: 0.8 },
+                   { title: _t('ports'), w: 1.6, list: true }],
+            rows: runs.length ? runs : [{ cells: [_t('none'), '', '', ''] }],
         }) });
         const hw = (book.list.hardware || []).find(h => h.kind === 'processor' && h.id === proc.id);
-        blocks.push({ lines: this._bPullLines(book, 'Pull list', (hw && hw.rows) || []) });
+        blocks.push({ lines: this._bPullLines(book, _t('Pull list'), (hw && hw.rows) || []) });
         return blocks;
     }
 
@@ -13333,7 +13486,7 @@ class _Binder {
                 // (a strand marked bad is never a spare one)
                 const bad = !snake && (cable.badStrands || []).includes(n);
                 const cells = [piece.text,
-                               who ? linkText(who) + (bad ? ' · bad strand' : '') : bad ? 'bad, do not use' : 'spare',
+                               who ? linkText(who) + (bad ? ` · ${_t('bad strand')}` : '') : bad ? _t('bad, do not use') : _t('spare'),
                                who ? this._bLinkPortsText(who.box, who.card, who.key) : ''];
                 if (!mapped) {
                     rows.push({ swatch: piece.swatch, cells });
@@ -13343,16 +13496,16 @@ class _Binder {
                 cells.splice(1, 0, leg.text);
                 rows.push({ swatch: piece.swatch, cells, parts: { 1: [{ text: leg.text, swatch: leg.swatch }] } });
             }
-            const note = [also.length ? `Also on ${also.join(', ')}` : '',
-                          isMtp && !mapped ? `At the breakout box: ${MTP_SEE_MAP}` : '']
+            const note = [also.length ? _t('Also on {names}', { names: also.join(', ') }) : '',
+                          isMtp && !mapped ? _t('At the breakout box: {note}', { note: _t(MTP_SEE_MAP) }) : '']
                 .filter(Boolean).join(' · ');
             // a Cat snake's map is by CHANNEL (owner, 2026-11-18)
-            const unit = snake ? 'channel' : 'strand';
+            const unit = snake ? _t('channel') : _t('strand');
             const cols = mapped
-                ? [{ title: unit, w: 1.1, swatch: true }, { title: 'at the breakout', w: 1.1, parts: true },
-                   { title: 'link', w: 2 }, { title: 'box ports', w: 0.8 }]
-                : [{ title: unit, w: 1.1, swatch: true }, { title: 'link', w: 2 },
-                   { title: 'box ports', w: 0.8 }];
+                ? [{ title: unit, w: 1.1, swatch: true }, { title: _t('at the breakout'), w: 1.1, parts: true },
+                   { title: _t('link'), w: 2 }, { title: _t('box ports'), w: 0.8 }]
+                : [{ title: unit, w: 1.1, swatch: true }, { title: _t('link'), w: 2 },
+                   { title: _t('box ports'), w: 0.8 }];
             out.push({ title, note, cols, rows });
         }
         return out;
@@ -13369,9 +13522,9 @@ class _Binder {
         // channel · 120' · Cat5e runs 98.4 ft max at 10G"
         const snake = cable.kind === 'cat-snake';
         const name = cable.name || this.fiberKindWord(cable.kind);
-        return [`${snake ? 'Channel' : 'Strand'} map · ${name}`,
+        return [`${snake ? _t('Channel map') : _t('Strand map')} · ${name}`,
                 snake ? this.catSnakeKindText(cable, name) : this.fiberCableTypeText(cable),
-                Number.isFinite(ft) && ft > 0 ? this.pullLengthText(ft, this.fiberStockKind(cable)) : 'no length',
+                Number.isFinite(ft) && ft > 0 ? this.pullLengthText(ft, this.fiberStockKind(cable)) : _t('no length'),
                 snake ? this.fiberCableOverText(cable) : '']
             .filter(Boolean).join(' · ');
     }
@@ -13385,8 +13538,10 @@ class _Binder {
         const ext = typeof this.fiberLinkExtension === 'function' ? this.fiberLinkExtension(l) : null;
         if (!ext) return [];
         const ft = this.parseCableLength(ext.ft);
-        const out = [{ text: `ext ${this.fiberExtensionWord(ext)} `
-            + (Number.isFinite(ft) && ft > 0 ? this.pullLengthText(ft) : '· no length'), brk: true }];
+        // (`said`: without its "ext", under a head that says so)
+        const said = `${this.fiberExtensionWord(ext)} `
+            + (Number.isFinite(ft) && ft > 0 ? this.pullLengthText(ft) : `· ${_t('no length')}`);
+        const out = [{ text: `${_tc('ext', 'extension')} ${said}`, said, brk: true }];
         const path = this.fiberExtensionPathText(ext, l.cable);
         if (path) out.push({ text: path, brk: true });
         const mode = this.fiberModeWord(this.fiberCableMode(l.cable));
@@ -13402,7 +13557,7 @@ class _Binder {
         const patch = l && !l.copper && typeof this.fiberLinkProcessorPatch === 'function' ? this.fiberLinkProcessorPatch(l) : null;
         if (!patch) return [];
         const ft = this.parseCableLength(patch.ft);
-        return [{ text: `Patch cable ${Number.isFinite(ft) && ft > 0 ? this.pullLengthText(ft) : '· no length'}`, brk: true },
+        return [{ text: `${_t('Patch cable')} ${Number.isFinite(ft) && ft > 0 ? this.pullLengthText(ft) : `· ${_t('no length')}`}`, brk: true },
                 { text: this.fiberExtensionPathText(patch, patch.cable), brk: true }];
     }
 
@@ -13428,7 +13583,7 @@ class _Binder {
     _bStrandPiecesAtBox(link, cable) {
         const legs = this._bStrandsAtBox(link, cable);
         if (legs) return legs.map(n => this._bStrandPiece(n, cable));
-        return [{ text: MTP_SEE_MAP, swatch: null, muted: true }];
+        return [{ text: _t(MTP_SEE_MAP), swatch: null, muted: true }];
     }
 
     // THE BOX'S OWN OUTPUT PORTS A LINK CARRIES (owner, 2026-10-17: the
@@ -13527,7 +13682,7 @@ class _Binder {
         const rows = [];
         const typed = new Set();
         let linked = 0;
-        const unused = (output) => ({ cells: [output, 'not used', '', '', ''] });
+        const unused = (output) => ({ cells: [output, _t('not used'), '', '', ''] });
         // the stored order: the order at the processor
         const strands = (link) => [...new Set(((link && link.strands) || []).map(Number))]
             .filter(Number.isFinite);
@@ -13543,7 +13698,7 @@ class _Binder {
         // cable crosses inside, and the extension's parts.
         const linkRow = (output, l, off = false) => {
             linked++;
-            const input = `${l.title} on ${this._bBoxTitle(l.box)}`;
+            const input = _t('{input} on {box}', { input: l.title, box: this._bBoxTitle(l.box) });
             if (l.copper) {
                 const ft = this.parseCableLength(l.copper.ft);
                 const over = this.copperOverText(l.copper);
@@ -13554,7 +13709,7 @@ class _Binder {
                 return { cells: [output, run, kind, input, kind], link: l, fiber: null };
             }
             const cable = l.cable;
-            if (!cable) return { cells: [output, 'no fiber picked', '', input, ''], link: l, fiber: null };
+            if (!cable) return { cells: [output, _t('no fiber picked'), '', input, ''], link: l, fiber: null };
             const nameOf = (c) => {
                 let name = c.name || this.fiberCableTypeText(c);
                 // a Cat snake's kind and size after its name, never snake
@@ -13565,7 +13720,7 @@ class _Binder {
                 }
                 // a cable nobody gave a length is flagged here as everywhere
                 const cableFt = this.parseCableLength(c.ft);
-                if (!(Number.isFinite(cableFt) && cableFt > 0)) name += ' · no length';
+                if (!(Number.isFinite(cableFt) && cableFt > 0)) name += ` · ${_t('no length')}`;
                 // a Cat snake past its 10G length says so, as a Cat link does
                 const over = this.fiberCableOverText(c);
                 if (over) name += ` (${over})`;
@@ -13578,8 +13733,9 @@ class _Binder {
             // on its first leg; at the breakout its box leg's, as ever.
             const legs = typeof this._bfLinkLegs === 'function' ? this._bfLinkLegs(l) : [];
             const name = legs.length > 1
-                ? legs.map((leg, i) => nameOf(leg.cable) + (i < legs.length - 1
-                    ? ` via barrel at ${this._bfPlaceName(leg.at) || 'its location'}` : '')).join(' to ')
+                ? legs.map((leg, i) => (i < legs.length - 1
+                    ? _t('{cable} via barrel at {place}', { cable: nameOf(leg.cable), place: this._bfPlaceName(leg.at) || _t('its location') })
+                    : nameOf(leg.cable))).reduce((from, to) => _t('{from} to {to}', { from, to }))
                 : nameOf(cable);
             const set = legs.length > 1 ? legs[0].strands : strands(l.link);
             const atProcessor = off ? [] : swatched(set, legs.length > 1 ? legs[0].cable : cable);
@@ -13588,7 +13744,7 @@ class _Binder {
             const crosses = cable.kind === 'opticalcon-duo' || cable.kind === 'opticalcon-quad';
             const atBox = crosses ? swatched(strands(l.link), cable)
                 : this._bStrandPiecesAtBox(l.link, cable).map((p, j) => ({ ...p, brk: j > 0 }));
-            const atInput = crosses ? atBox.concat([{ text: 'crosses inside', brk: true }]) : atBox.slice();
+            const atInput = crosses ? atBox.concat([{ text: _t('crosses inside'), brk: true }]) : atBox.slice();
             // the link's extension sits between the trunk's end and the
             // box's port (owner, 2026-11-02), so the path says it last, at
             // the breakout: "ext Fan-out 10'" then its two ends
@@ -13641,11 +13797,11 @@ class _Binder {
             if (!output || !several || card.unitTitle) return output;
             const named = this.cardShortName(proc, card)
                 || (typeof this.cardTypedName === 'function' ? this.cardTypedName(proc, card) : '');
-            return `${named || `slot ${(slot.index || 0) + 1}`} · ${output}`;
+            return `${named || _t('slot {n}', { n: (slot.index || 0) + 1 })} · ${output}`;
         };
         for (const slot of slots) {
             const card = slot.card;
-            const slotName = slot.name || `Slot ${(slot.index || 0) + 1}`;
+            const slotName = slot.name || _t('Slot {n}', { n: (slot.index || 0) + 1 });
             if (!card) {
                 // an SQ200's OUT with no QD-S on it
                 if (hosts) rows.push(unused(slotName));
@@ -13656,9 +13812,9 @@ class _Binder {
             if (card.linkHost) both(card, () => slotName, card, slotName);
             const boxes = card.cvts || [];
             if (!boxes.length) continue;
-            const titles = card.trunkTitles || [];
+            const titles = (card.trunkTitles || []).map(t => this.outputTitle(t));
             const outputOf = (box, l) => onCard(slot, card,
-                titles[(box.trunkIndex || 0) + Number(l.key.slice(1)) - 1] || box.trunkTitle || '');
+                titles[(box.trunkIndex || 0) + Number(l.key.slice(1)) - 1] || this.outputTitle(box.trunkTitle));
             const onTrunk = boxes.filter(b => this.fiberBoxOnTrunk(b));
             for (let t = 0; t < titles.length; t++) {
                 const covering = onTrunk.find(b => b.trunkIndex <= t && t < b.trunkIndex + (b.trunksIn || 1));
@@ -13683,21 +13839,21 @@ class _Binder {
         if (!rows.length) return null;
         const model = proc.deviceName || proc.deviceId || '';
         const bu = (proc.backupUnit && proc.backupUnit.name) || '';
-        const who = bu ? `${title} and ${bu}` : title;
+        const who = bu ? _tList([title, bu]) : title;
         const name = [who, model && model !== title ? model : ''].filter(Boolean).join(' · ');
         return {
-            title: `Fiber connections · ${name}`,
+            title: `${_t('Fiber connections')} · ${name}`,
             titleShrink: true,
             // CABLE wraps between its words, the strands between strands
             // (each swatched), BREAKOUT between its words - nothing is cut.
             // A heading wraps at its words rather than widen the table
             // past the sheet's column: on a narrow sheet "AT THE
             // PROCESSOR" is the widest thing in its column.
-            cols: [{ title: 'output', w: 0.55, list: 2 },
-                   { title: 'cable', w: 1.1, list: 4, words: true },
-                   { title: 'at the processor', w: 1.45, list: 3, parts: true },
-                   { title: 'breakout', w: 1.15, list: 3, words: 'on' },
-                   { title: 'at the breakout', w: 1.2, list: 3, parts: true }],
+            cols: [{ title: _t('output'), w: 0.55, list: 2 },
+                   { title: _t('cable'), w: 1.1, list: 4, words: true },
+                   { title: _t('at the processor'), w: 1.45, list: 3, parts: true },
+                   { title: _t('breakout'), w: 1.15, list: 3, words: 'on' },
+                   { title: _t('at the breakout'), w: 1.2, list: 3, parts: true }],
             rows,
         };
     }
@@ -13738,12 +13894,13 @@ class _Binder {
     // ---- the show's pull list (4.last) --------------------------------------
 
     _bTotalsGroup(book) {
-        const blocks = [{ lines: this._bPullLines(book, 'Pull list', book.list.totals || []) }];
+        const blocks = [{ lines: this._bPullLines(book, _t('Pull list'), book.list.totals || []) }];
         const notes = (book.list.unmodelled || []).map(t => ({ cells: [t] }));
         if (notes.length) {
-            blocks.push({ lines: this._bTableLines(book, { title: 'Notes', cols: [{ title: '', w: 1 }], rows: notes }) });
+            blocks.push({ lines: this._bTableLines(book, { title: _t('Notes'), cols: [{ title: '', w: 1 }], rows: notes }) });
         }
-        return { kind: 'totals', name: 'All positions', blocks };
+        // (its unit is stored: English, _bUnitOf)
+        return { kind: 'totals', id: 'All positions', name: _t('All positions'), blocks };
     }
 }
 

@@ -20,8 +20,8 @@
 (function () {
   'use strict';
 
-  var TITLES = { settings: 'Settings', screens: 'Screens', hardware: 'Hardware' };
-  var EDGE_NAMES = { left: 'Left', right: 'Right', top: 'Top', bottom: 'Bottom' };
+  var TITLES = { settings: _tk('Settings'), screens: _tk('Screens'), hardware: _tk('Hardware') };
+  var EDGE_NAMES = { left: _tk('Left'), right: _tk('Right'), top: _tk('Top'), bottom: _tk('Bottom') };
   var THRESHOLD = 5;      // px the pointer moves before a press becomes a drag
   var REACH = 90;         // px from a place within which it lights up
   var BAND = 56;          // px depth of a place's band along its edge
@@ -49,17 +49,18 @@
       seen[key] = true;
       out.push({ edge: edge, index: index, label: label, list: list });
     }
-    add('left', at('menu') + 1, 'Left, full height');
-    add('left', at('tabs') + 1, 'Left, under the toolbar');
-    add('right', at('menu') + 1, 'Right, full height');
-    add('right', at('tabs') + 1, 'Right, under the toolbar');
-    add('top', at('tabs') + 1, 'Top, under the toolbar');
-    add('bottom', base.length, 'Bottom, under the canvas');
-    add('bottom', at('tabs') + 1, 'Bottom, across');
+    add('left', at('menu') + 1, _t('Left, full height'));
+    add('left', at('tabs') + 1, _t('Left, under the toolbar'));
+    add('right', at('menu') + 1, _t('Right, full height'));
+    add('right', at('tabs') + 1, _t('Right, under the toolbar'));
+    add('top', at('tabs') + 1, _t('Top, under the toolbar'));
+    add('bottom', base.length, _t('Bottom, under the canvas'));
+    add('bottom', at('tabs') + 1, _t('Bottom, across'));
     base.forEach(function (r, i) {
       if (!r.panel) return;
-      add(r.edge, i, EDGE_NAMES[r.edge] + ', outside ' + TITLES[r.panel]);
-      add(r.edge, i + 1, EDGE_NAMES[r.edge] + ', inside ' + TITLES[r.panel]);
+      var words = { edge: _t(EDGE_NAMES[r.edge]), panel: _t(TITLES[r.panel]) };
+      add(r.edge, i, _t('{edge}, outside {panel}', words));
+      add(r.edge, i + 1, _t('{edge}, inside {panel}', words));
     });
     return out;
   }
@@ -112,7 +113,7 @@
       drag.hot = bestD <= REACH ? best : null;
       drag.bands.forEach(function (b, i) { b.el.classList.toggle('lrd-drop-hot', i === drag.hot); });
       /* the place is named beside the pointer, where there is room for it */
-      drag.ghost.textContent = TITLES[name] + (drag.hot === null ? '' : ' → ' + drag.bands[drag.hot].place.label);
+      drag.ghost.textContent = _t(TITLES[name]) + (drag.hot === null ? '' : ' → ' + drag.bands[drag.hot].place.label);
     }
     function up() { finish(drag && drag.live && drag.hot !== null); }
     function key(ev) { if (ev.key === 'Escape') { ev.preventDefault(); finish(false); } }
@@ -134,7 +135,7 @@
       });
       var ghost = document.createElement('div');
       ghost.className = 'lrd-drag-ghost';
-      ghost.textContent = TITLES[name];
+      ghost.textContent = _t(TITLES[name]);
       document.body.appendChild(layer);
       document.body.appendChild(ghost);
       drag.layer = layer;
@@ -152,8 +153,12 @@
       document.body.classList.remove('lrd-panel-dragging');
       if (drop) {
         var place = d.bands[d.hot].place;
+        // (the log is English)
+        var said = lrdI18n.english(function () {
+          return (places(d.name).filter(function (p) { return p.edge === place.edge && p.index === place.index; })[0] || place).label;
+        });
         layout().apply(place.list);
-        log('panel_moved', { panel: d.name, edge: place.edge, place: place.label });
+        log('panel_moved', { panel: d.name, edge: place.edge, place: said });
       }
     }
     document.addEventListener('pointermove', move, true);
@@ -184,14 +189,15 @@
     var panelEl = panel && document.getElementById(panel.sidebarId);
     var folded = panelEl && panelEl.classList.contains('collapsed');
     var items = [];
+    var moves = { left: _t('Move to Left'), right: _t('Move to Right'), top: _t('Move to Top'), bottom: _t('Move to Bottom') };
     ['left', 'right', 'top', 'bottom'].forEach(function (e) {
-      items.push({ label: 'Move to ' + EDGE_NAMES[e], act: 'move-' + e, disabled: e === edge });
+      items.push({ label: moves[e], act: 'move-' + e, disabled: e === edge });
     });
     items.push(null);
-    items.push({ label: folded ? 'Open' : 'Fold', act: 'fold' });
-    items.push({ label: 'Reset size', act: 'size' });
+    items.push({ label: folded ? _t('Open') : _t('Fold'), act: 'fold' });
+    items.push({ label: _t('Reset size'), act: 'size' });
     items.push(null);
-    items.push({ label: 'Reset Layout', act: 'reset', disabled: layout().isDefault() });
+    items.push({ label: _t('Reset Layout'), act: 'reset', disabled: layout().isDefault() });
     menu = document.createElement('div');
     menu.className = 'context-menu lrd-panel-menu';
     menu.dataset.lrdPanelMenu = name;
@@ -248,7 +254,7 @@
       headers: body ? { 'Content-Type': 'application/json' } : undefined,
       body: body ? JSON.stringify(body) : undefined
     }).then(function (r) {
-      return r.json().then(function (d) { if (!r.ok) throw new Error(d.error || 'the layout was not saved'); return d; });
+      return r.json().then(function (d) { if (!r.ok) throw new Error(_tError(d, _t('the layout was not saved'))); return d; });
     });
   }
   function say(text) {
@@ -287,21 +293,21 @@
       if (!saved.length) {
         var none = document.createElement('div');
         none.className = 'recent-files-empty';
-        none.textContent = 'No saved layouts';
+        none.textContent = _t('No saved layouts');
         box.appendChild(none);
       }
       saved.forEach(function (item) {
         var current = canon(item.layout) === now;
         box.appendChild(option(item.name, function () {
-          if (layout().restore(item.layout)) say('Layout "' + item.name + '"');
-          else say('Layout "' + item.name + '" could not be opened on this screen');
+          if (layout().restore(item.layout)) say(_t('Layout "{name}"', { name: item.name }));
+          else say(_t('Layout "{name}" could not be opened on this screen', { name: item.name }));
         }, { name: item.name, current: current }));
       });
       box.appendChild(divider());
-      box.appendChild(option('Save Current Layout…', function () { saveDialog(); }, { act: 'save' }));
-      box.appendChild(option('Delete Layout…', function () { deleteDialog(); }, { act: 'delete', disabled: !saved.length }));
+      box.appendChild(option(_t('Save Current Layout…'), function () { saveDialog(); }, { act: 'save' }));
+      box.appendChild(option(_t('Delete Layout…'), function () { deleteDialog(); }, { act: 'delete', disabled: !saved.length }));
       box.appendChild(divider());
-      box.appendChild(option('Reset Layout', function () { layout().reset(); }, { act: 'reset', disabled: layout().isDefault() }));
+      box.appendChild(option(_t('Reset Layout'), function () { layout().reset(); }, { act: 'reset', disabled: layout().isDefault() }));
     });
   }
 
@@ -337,12 +343,12 @@
   }
 
   function saveDialog() {
-    var d = dialog('Save Current Layout');
+    var d = dialog(_t('Save Current Layout'));
     var input = document.createElement('input');
     input.type = 'text';
     input.id = 'lrd-layout-name';
     input.maxLength = 60;
-    input.placeholder = 'e.g. Show day';
+    input.placeholder = _t('e.g. Show day');
     var now = canon(layout().snapshot());
     var match = saved.filter(function (s) { return canon(s.layout) === now; })[0];
     input.value = match ? match.name : '';
@@ -353,8 +359,8 @@
     function noteFor() {
       var v = input.value.trim().toLowerCase();
       var hit = saved.filter(function (s) { return s.name.toLowerCase() === v; })[0];
-      note.textContent = hit ? 'Saving replaces the layout "' + hit.name + '".'
-                             : 'Saved layouts are shared with every screen connected to this app.';
+      note.textContent = hit ? _t('Saving replaces the layout "{name}".', { name: hit.name })
+                             : _t('Saved layouts are shared with every screen connected to this app.');
     }
     function save() {
       var name = input.value.trim();
@@ -362,7 +368,7 @@
       api('PUT', { name: name, layout: layout().snapshot() }).then(function (r) {
         saved = r.layouts || saved;
         d.close();
-        say('Layout "' + name + '" saved');
+        say(_t('Layout "{name}" saved', { name: name }));
       }, function (e) { err.textContent = e.message; });
     }
     input.addEventListener('input', noteFor);
@@ -371,8 +377,8 @@
     });
     var row = document.createElement('div');
     row.className = 'lrd-layout-buttons';
-    row.appendChild(button('Cancel', false, d.close));
-    row.appendChild(button('Save', true, save));
+    row.appendChild(button(_t('Cancel'), false, d.close));
+    row.appendChild(button(_t('Save'), true, save));
     d.box.appendChild(input);
     d.box.appendChild(note);
     d.box.appendChild(err);
@@ -383,24 +389,24 @@
   }
 
   function deleteDialog() {
-    var d = dialog('Delete Layout');
+    var d = dialog(_t('Delete Layout'));
     var list = document.createElement('div');
     list.className = 'lrd-layout-list';
     var err = document.createElement('p');
     err.className = 'lrd-layout-error';
     function render() {
       list.innerHTML = '';
-      if (!saved.length) { list.textContent = 'No saved layouts.'; return; }
+      if (!saved.length) { list.textContent = _t('No saved layouts.'); return; }
       saved.forEach(function (item) {
         var row = document.createElement('div');
         row.className = 'lrd-layout-row';
         var name = document.createElement('span');
         name.textContent = item.name;
         row.appendChild(name);
-        row.appendChild(button('Delete', false, function () {
+        row.appendChild(button(_t('Delete'), false, function () {
           api('DELETE', { name: item.name }).then(function (r) {
             saved = r.layouts || [];
-            say('Layout "' + item.name + '" deleted');
+            say(_t('Layout "{name}" deleted', { name: item.name }));
             render();
           }, function (e) { err.textContent = e.message; });
         }));
@@ -410,7 +416,7 @@
     render();
     var row = document.createElement('div');
     row.className = 'lrd-layout-buttons';
-    row.appendChild(button('Done', true, d.close));
+    row.appendChild(button(_t('Done'), true, d.close));
     d.box.appendChild(list);
     d.box.appendChild(err);
     d.box.appendChild(row);
@@ -420,9 +426,7 @@
     if (!layout()) return;
     var parent = document.querySelector('#menu-view .menu-has-submenu[data-action="layouts"]');
     if (parent) parent.addEventListener('mouseenter', fillLayouts);
-    var viewItem = Array.prototype.filter.call(document.querySelectorAll('#menu-bar .menu-item'), function (m) {
-      return m.textContent.trim() === 'View';
-    })[0];
+    var viewItem = document.querySelector('#menu-bar .menu-item[data-menu="view"]');
     if (viewItem) viewItem.addEventListener('click', fillLayouts);
     document.addEventListener('pointerdown', function (e) {
       if (e.button !== 0 || drag) return;

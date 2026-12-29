@@ -450,32 +450,21 @@
     // The Curve's Builds readout as the Header/Footer tab shows it:
     // "27.4° of arc, 7.6%", or '' when it shows none.
     function sweepShown() {
-        var rows = document.querySelectorAll('#rigging-curve-readouts > div');
-        for (var i = 0; i < rows.length; i++) {
-            var cells = rows[i].children;
-            if (cells.length === 2 && cells[0].textContent === 'Builds') return cells[1].textContent;
-        }
-        return '';
+        var row = $('#rigging-curve-readouts > [data-row="builds"]');
+        return row ? row.children[1].textContent : '';
     }
     // Each side's Builds on a screen with corners, as the tab shows it:
-    // ['left side 10° of arc, 2.8%', ...], or [] without sides.
+    // [{ side: 'left side', builds: '10° of arc, 2.8%' }, ...], or []
+    // without sides.
     function sideSweepsShown() {
-        var rows = document.querySelectorAll('#rigging-curve-readouts > div');
-        var out = [], side = '';
-        for (var i = 0; i < rows.length; i++) {
-            var cells = rows[i].children;
-            if (cells.length !== 2) continue;
-            var k = cells[0].textContent;
-            var named = /^((?:Left|Right) side|Side \d+), /.exec(k);
-            if (named) side = named[1].toLowerCase();
-            else if (k === 'Builds' && side) out.push(side + ' ' + cells[1].textContent);
-        }
-        return out;
+        return $$('#rigging-curve-readouts > [data-row="builds"]')
+            .filter(function (row) { return row.dataset.side; })
+            .map(function (row) { return { side: row.dataset.side, builds: row.children[1].textContent }; });
     }
     // Those in words: "the left side builds 10°, 2.8% of a circle and the
     // right side 10°, 2.8% of a circle".
     function sideSweepsSaid(sides) {
-        var said = sides.map(function (s, i) { return 'the ' + (i ? s : s.replace(/^(\w+ side|side \d+) /, '$1 builds ')); });
+        var said = sides.map(function (s, i) { return 'the ' + s.side + (i ? ' ' : ' builds ') + s.builds; });
         return said.length < 2 ? said.join('') : said.slice(0, -1).join(', ') + ' and ' + said[said.length - 1];
     }
     // The Header/Footer tab's Curve with nothing to warn of: laid and drawn
@@ -503,21 +492,11 @@
         if (!out || out.errors.length || !a._curveLaidMatches(w, out)) return false;
         var err = $('#rigging-curve-errors');
         if (err && err.style.display !== 'none' && err.textContent.trim()) return false;
-        var warn = $('#rigging-curve-warnings');
-        var said = (warn && warn.style.display !== 'none' && warn.textContent) || '';
-        if (/Out of range|Off the drawing/.test(said)) return false;
         // each row of Ways to build it (app-curve.js _curveDrawWays) is
-        // marked with its build's id (dataset.way)
-        var host = $('#rigging-curve-ways');
-        var ways = host ? Array.prototype.filter.call(host.querySelectorAll('div'), function (e) { return e.dataset.way != null; }) : [];
-        if (!ways.length) return false;
-        for (var i = 0; i < ways.length; i++) {
-            var lines = ways[i].firstElementChild ? ways[i].firstElementChild.children : [];
-            var top = lines[0] ? lines[0].textContent : '';
-            var bottom = lines[1] ? lines[1].textContent : '';
-            if (/, in use$/.test(top) && /, over$/.test(bottom)) return false;
-        }
-        return true;
+        // marked with its build's id (dataset.way), and with inUse and
+        // over: a build in use that is over is what both warnings tell of
+        var ways = $$('#rigging-curve-ways *').filter(function (e) { return e.dataset.way; });
+        return ways.length > 0 && !ways.some(function (e) { return e.dataset.inUse && e.dataset.over; });
     }
     function portsNeeded() {
         var w = wall();
@@ -553,7 +532,8 @@
             var face = $('[data-hwdock="' + prefix + nums[i] + '"]');
             var tile = face && face.closest('.lrd-tile');
             if (tile && (tile.classList.contains('lrd-tile-occupied') || tile.classList.contains('lrd-tile-gold'))) continue;
-            if (/backs up/.test((face && face.textContent) || '')) continue;
+            var port = A()._dockResolvedPort(c.id, nums[i]);
+            if (port && port.backsUp) continue;
             return nums[i];
         }
         return 20;
@@ -4722,7 +4702,7 @@
             },
             check: function () {
                 var n = $('#start-page-new'), o = $('#start-page-open');
-                return startPageUp() && n && o && n.textContent === 'New project'
+                return startPageUp() && n && o && n.textContent === _t('New project')
                     ? 'New project opens the panel library, Open file… is File > Open, and Recent lists the shows you saved or opened, newest first.' : null;
             },
             after: function () { var a = A(); if (a && a.closeStartPage) a.closeStartPage(); }
@@ -4752,7 +4732,7 @@
             },
             check: function () {
                 var title = $('#preset-picker-title');
-                return pickerOpen() && A()._pickerMode === 'startup' && title && title.textContent === 'Choose a panel'
+                return pickerOpen() && A()._pickerMode === 'startup' && title && title.textContent === _t('Choose a panel')
                     ? 'File > New opens this: pick a panel, and Use Panel makes Screen1 of it.' : null;
             },
             after: function () { closePicker(); }
@@ -4773,7 +4753,7 @@
                 return openAddPicker(t).then(function () {
                     return t.wait(function () {
                         var s = $('#preset-picker-summary');
-                        return pickerOpen() && s && /will use/.test(s.textContent) ? s : null;
+                        return pickerOpen() && s && s.dataset.copies === 'last' ? s : null;
                     }, 6000);
                 }).then(function (s) {
                     if (!s) throw new Error('Add Screen did not offer the last screen panel');
@@ -4782,8 +4762,8 @@
             },
             check: function () {
                 var s = pickerOpen() ? $('#preset-picker-summary') : null;
-                var m = s && /will use (.+)'s panel \((.+)\)/.exec(s.textContent);
-                return m ? 'With nothing picked, the new screen hangs ' + m[2] + ', the panel on ' + m[1] + '.' : null;
+                var last = s && s.dataset.copies === 'last' ? A()._lastScreenLayer() : null;
+                return last ? 'With nothing picked, the new screen hangs ' + A()._lastScreenPanelText(last) + ', the panel on ' + (last.name || 'the last screen') + '.' : null;
             },
             after: function () { closePicker(); }
         },
@@ -5644,7 +5624,7 @@
                     if (!cs) throw new Error('card 2 did not take card 1');
                     // The chip the card's face calls OPT Split.
                     var split = $$('[data-lrd-field="processor-card-shape-' + cs[2].id + '"] [data-mode]')
-                        .filter(function (c) { return /Split$/.test(c.textContent); })[0];
+                        .filter(function (c) { return c.textContent === window.app._portShapeSplitLabel(cs[2]); })[0];
                     if (!split) throw new Error('no Split chip on card 3');
                     t.mem.split = split.dataset.mode;
                     return t.click(split, { hover: 400, rest: 1200 });
@@ -6423,7 +6403,7 @@
                 var back = ['15', '16', '20'].indexOf(t.mem.start) >= 0 ? t.mem.start : '20';
                 var over = function () {
                     var el = $('#power-amperage-over');
-                    return el && el.style.display !== 'none' && /breaker on TRUE1/.test(el.textContent) ? el : null;
+                    return el && el.style.display !== 'none' && el.textContent.trim() ? el : null;
                 };
                 return t.select('#power-amperage-select', 'custom').then(function () {
                     return t.type('#power-amperage-custom', '30', { enter: true });
@@ -7308,7 +7288,7 @@
                 }).then(function () {
                     var item = $('#context-menu [data-action="hw-batch-n0"]');
                     t.mem.label = item ? item.textContent.trim() : '';
-                    if (!/^2fer them/.test(t.mem.label)) throw new Error('the menu offers no 2fer them');
+                    if (!/^\D*2/.test(t.mem.label)) throw new Error('the menu offers no 2fer them');
                     return t.pickMenu('hw-batch-n0');
                 }).then(function () {
                     return t.wait(function () {
@@ -7903,7 +7883,7 @@
                 var totals = String((list && list.textContent) || '').replace(/\n/g, ', ');
                 var bars = headerBars();
                 var sides = sideSweepsShown();
-                if (laid.length !== 1 || !part || !bars || !/Corner \(\d panel\): 1/.test(totals)) return null;
+                if (laid.length !== 1 || !part || !bars || totals.indexOf(RiggingMath.cornerWord(laid[0].size) + ': 1') < 0) return null;
                 if (sides.length !== 2 || !curveTabClean()) return null;
                 var said = sideSweepsSaid(sides);
                 return 'Auto split DEMO WALL at its corner: ' + bars.split(',').join(' + ') + ' and a ' + part + '. The totals read ' + totals
@@ -8294,7 +8274,7 @@
                     : 'from ' + (f.service ? f.service.name || 'the service' : 'the service');
                 // said once, lower case mid-sentence: "SL's power in: 150'",
                 // never "SL's power in: Power in 150'" (the binder's rule)
-                var text = String(a.feederText(d)).replace(/^Power in(?:,\s*|\s+)(?=\S)/, '')
+                var text = String(lrdI18n.english(function () { return a.feederText(d, true); })).replace(/^Power in(?:,\s*|\s+)(?=\S)/, '')
                     .replace(/^(\S.*?) power in(?=,? |$)/, '$1');
                 return (d.name || 'The distro') + '\'s power in: ' + text + ', powered ' + from
                     + '. The pull sheet lists it where the distro sits.';
@@ -9368,7 +9348,7 @@
                     if (i < 0) throw new Error('the binder planned no map sheet');
                     var r = a.renderBinderPage(opts, i);
                     if (!r.viewBand || r.viewBand.side !== 'rear' || !r.stage) throw new Error('the map sheet wore no rear band');
-                    t.mem.rear = { number: plan[i].number, words: r.viewBand.words,
+                    t.mem.rear = { number: plan[i].number, side: r.viewBand.side, words: r.viewBand.words,
                                    left: r.stage.left.text, right: r.stage.right.text };
                     return t.pause(PACE.acted);
                 }).then(function () {
@@ -9380,7 +9360,7 @@
             check: function (mem) {
                 var front = $('#export-binder-view-front'), b = mem.rear;
                 if (!exportOpen() || !front || !front.checked || A().getBinderInfo().view !== 'front') return null;
-                if (!b || !/REAR VIEW/.test(b.words || '')) return null;
+                if (!b || b.side !== 'rear' || !b.words) return null;
                 return 'On Rear, sheet ' + b.number + ' reads ' + b.words + ' over its drawing, with '
                     + b.left + ' and ' + b.right + ' under it. Front is picked again.';
             },
@@ -9567,7 +9547,7 @@
                     a.openExportModal('binder');
                     return t.wait(function () {
                         var l = $('#export-binder-fiber-label');
-                        return exportOpen() && l && l.style.display !== 'none' && /Cat snake/.test(l.textContent) ? l : null;
+                        return exportOpen() && l && l.style.display !== 'none' && l.textContent.indexOf(_t('Cat snake')) >= 0 ? l : null;
                     });
                 }).then(function (l) {
                     if (!l) throw new Error('the checkbox does not read Cat snake');
@@ -9595,7 +9575,7 @@
             check: function (mem) {
                 var box = $('#export-binder-fiber'), l = $('#export-binder-fiber-label');
                 if (!exportOpen() || !box || !box.checked || mem.mid || !mem.pages) return null;
-                if (!l || !/Cat snake/.test(l.textContent)) return null;
+                if (!l || l.textContent.indexOf(_t('Cat snake')) < 0) return null;
                 return 'The checkbox reads ' + l.textContent.trim() + ', and the Cat snake page prints as sheet ' + mem.pages.snake
                     + (mem.pages.fiber ? ', right after the Fiber pages, ' + mem.pages.fiber + ' on.' : '.');
             },
@@ -9798,7 +9778,7 @@
                     // painted once the count says how many pages
                     return t.wait(function () {
                         var c = $('#paperwork-count');
-                        return paperworkOpen() && c && c.textContent && !/painting/.test(c.textContent) ? c : null;
+                        return paperworkOpen() && c && c.textContent && c.dataset.painting !== '1' ? c : null;
                     }, 30000);
                 }).then(function (c) {
                     if (!c) throw new Error('the paperwork was not painted');
@@ -9832,7 +9812,7 @@
             act: function (t) {
                 var painted = function () {
                     var m = $('#paperwork-modal'), c = $('#paperwork-count');
-                    return paperworkOpen() && m && m.dataset.busy === '0' && c && !/painting/.test(c.textContent) ? c : null;
+                    return paperworkOpen() && m && m.dataset.busy === '0' && c && c.dataset.painting !== '1' ? c : null;
                 };
                 var drawings = function () {
                     return $$('#paperwork-grid .paperwork-unit').filter(function (el) {
@@ -12377,7 +12357,7 @@
             },
             check: function () {
                 var bl = boxLink();
-                if (!bl || !idmPhoneOpen() || $('#idm-phone-title').textContent !== 'Patch on a phone') return null;
+                if (!bl || !idmPhoneOpen() || $('#idm-phone-title').textContent !== _t('Patch on a phone')) return null;
                 var url = $('#idm-phone-url'), note = $('#idm-phone-note');
                 if (url && url.textContent) return 'The code opens ' + (bl.cable.name || 'TAC A') + ' on a phone, at ' + url.textContent + '.';
                 return note && !note.hidden && note.textContent ? note.textContent : null;

@@ -77,7 +77,7 @@ function gcd(a, b) {
 
 /** Primary length readout in the chosen system. */
 export function formatLength(m, system) {
-  if (!Number.isFinite(m)) return 'straight';
+  if (!Number.isFinite(m)) return _t('straight');
   if (system === 'imperial') return feetInches(m);
   return `${m.toFixed(m < 10 ? 3 : 2)} m`;
 }
@@ -121,7 +121,7 @@ export const toSmallDisplay = (m, system) =>
   system === 'imperial' ? m / M_PER_IN : m * 1000;
 export const fromSmallDisplay = (v, system) =>
   system === 'imperial' ? v * M_PER_IN : v / 1000;
-export const smallUnitLabel = (system) => (system === 'imperial' ? 'inches' : 'mm');
+export const smallUnitLabel = (system) => (system === 'imperial' ? _t('inches') : 'mm');
 
 /**
  * The Curve's Close enough box, from its millimeters: mm to a tenth, or
@@ -248,9 +248,9 @@ export function snapDatum(position, panelCount) {
 
 /** "panel 5", or "between panels 8 and 9" for a joint. */
 export function datumLabel(at) {
-  if (Number.isInteger(at)) return `panel ${at}`;
+  if (Number.isInteger(at)) return _t('panel {n}', { n: at });
   const k = at - 0.5;
-  return `between panels ${k} and ${k + 1}`;
+  return _t('between panels {a} and {b}', { a: k, b: k + 1 });
 }
 
 /**
@@ -1333,8 +1333,7 @@ export function describeFooters(footers, fmt) {
 /** The sizes on hand, listed: "0.5 m and 1 m". */
 export function describeStock(config, fmt) {
   const sizes = [...new Set(config.hardware.footer_widths_m)].sort((a, b) => a - b).map(fmt);
-  if (sizes.length <= 1) return sizes.join('');
-  return `${sizes.slice(0, -1).join(', ')} and ${sizes[sizes.length - 1]}`;
+  return _tList(sizes);
 }
 
 /**
@@ -1622,9 +1621,9 @@ export function rankOptions(options, goal = 'simplest') {
 }
 
 export function describeAngles(o) {
-  if (!o.used_angles_deg.length) return 'no curved joints';
-  const list = o.used_angles_deg.map((a) => formatAngle(a, 2)).join(' and ');
-  return o.used_angles_deg.length === 1 ? `one angle (${list})` : `${o.used_angles_deg.length} angles (${list})`;
+  if (!o.used_angles_deg.length) return _t('no curved joints');
+  const list = o.used_angles_deg.map((a) => formatAngle(a, 2)).reduce((a, b) => _t('{a} and {b}', { a, b }));
+  return _tn('one angle ({list})', '{n} angles ({list})', o.used_angles_deg.length, { list });
 }
 
 export function explainChoice(
@@ -1640,59 +1639,63 @@ export function explainChoice(
   if (manual && chosen.id !== recommended.id) {
     // Say how far off the pick itself is, a pick 22 times over tolerance used
     // to be described only by what the app would have done instead.
+    const lands = formatSmall(chosen.deviation_m, system);
     const own = chosen.within_tolerance
-      ? `lands ${formatSmall(chosen.deviation_m, system)} off the drawing`
-      : `lands ${formatSmall(chosen.deviation_m, system)} off the drawing, over your ${tol} limit`;
-    return `Your pick ${own}. On its own the app would use ${describeAngles(recommended)}, ${formatSmall(recommended.deviation_m, system)} off.`;
+      ? _t('Your pick lands {off} off the drawing.', { off: lands })
+      : _t('Your pick lands {off} off the drawing, over your {limit} limit.', { off: lands, limit: tol });
+    return `${own} ${_t('On its own the app would use {angles}, {off} off.', {
+      angles: describeAngles(recommended), off: formatSmall(recommended.deviation_m, system),
+    })}`;
   }
 
   if (!chosen.used_angles_deg.length && chosen.within_tolerance) {
-    return 'A straight wall: every joint flat.';
+    return _t('A straight wall: every joint flat.');
   }
 
   if (goal === 'tightest') {
-    return `Closest fit: uses ${describeAngles(chosen)} to land ${formatSmall(chosen.deviation_m, system)} off the drawing, the closest these angles can get.`;
+    return _t('Closest fit: uses {angles} to land {off} off the drawing, the closest these angles can get.',
+      { angles: describeAngles(chosen), off: formatSmall(chosen.deviation_m, system) });
   }
 
   if (goal === 'even') {
     const closest = [...ranked].sort(byAccuracy)[0];
     if (!chosen.even) {
-      return `No even build is possible with these angles: none of them bends every joint the same. This is the closest instead, ${formatSmall(chosen.deviation_m, system)} off the drawing.`;
+      return _t('No even build is possible with these angles: none of them bends every joint the same. This is the closest instead, {off} off the drawing.',
+        { off: formatSmall(chosen.deviation_m, system) });
     }
     const run = evenRun(chosen.joints);
+    const built = { angle: formatAngle(chosen.max_angle_deg, 2), percent: chosen.percent_circle.toFixed(1), run };
     const spacing =
       !chosen.used_angles_deg.length || run === null
-        ? 'a straight wall'
+        ? _t('Same spacing: a straight wall, which builds {percent}%.', built)
         : run === 1
-          ? `${formatAngle(chosen.max_angle_deg, 2)} at every joint`
-          : `a ${formatAngle(chosen.max_angle_deg, 2)} bend after every ${run} panels`;
-    return (
-      `Same spacing: ${spacing}, which builds ${chosen.percent_circle.toFixed(1)}%. ` +
-      (closest.id !== chosen.id
-        ? `Leaving some joints flat would land closer to the drawing (${formatSmall(closest.deviation_m, system)} against ${formatSmall(chosen.deviation_m, system)}), but the curve would not be even.`
-        : `It is also the closest fit, ${formatSmall(chosen.deviation_m, system)} off the drawing.`)
-);
+          ? _t('Same spacing: {angle} at every joint, which builds {percent}%.', built)
+          : _t('Same spacing: a {angle} bend after every {run} panels, which builds {percent}%.', built);
+    const land = { closest: formatSmall(closest.deviation_m, system), off: formatSmall(chosen.deviation_m, system) };
+    return `${spacing} ${closest.id !== chosen.id
+      ? _t('Leaving some joints flat would land closer to the drawing ({closest} against {off}), but the curve would not be even.', land)
+      : _t('It is also the closest fit, {off} off the drawing.', land)}`;
   }
 
   if (!chosen.within_tolerance) {
-    return `Nothing these angles can build gets within ${tol} of the drawing, so this is the closest the hardware can get.`;
+    return _t('Nothing these angles can build gets within {limit} of the drawing, so this is the closest the hardware can get.', { limit: tol });
   }
 
   const closest = [...ranked].sort(byAccuracy)[0];
   const off = formatSmall(chosen.deviation_m, system);
   if (closest.id === chosen.id) {
-    return `Uses ${describeAngles(chosen)} and is the closest fit to the drawing (${off} off). Nothing simpler gets within ${tol}.`;
+    return _t('Uses {angles} and is the closest fit to the drawing ({off} off). Nothing simpler gets within {limit}.',
+      { angles: describeAngles(chosen), off, limit: tol });
   }
   // The closer fit costs either more angles or a sharper one, say which, or a
   // one-angle pick reads as if it were passed over for another one-angle build.
+  const least = formatSmall(closest.deviation_m, system);
   const cost =
     closest.used_angles_deg.length > chosen.used_angles_deg.length
-      ? `needs ${describeAngles(closest)}`
-      : `needs a sharper angle (${formatAngle(closest.max_angle_deg, 2)})`;
-  return (
-    `Uses ${describeAngles(chosen)} and stays within ${off} of the drawing. ` +
-    `The closest possible fit is ${formatSmall(closest.deviation_m, system)} off but ${cost}.`
-);
+      ? _t('The closest possible fit is {off} off but needs {angles}.', { off: least, angles: describeAngles(closest) })
+      : _t('The closest possible fit is {off} off but needs a sharper angle ({angle}).',
+        { off: least, angle: formatAngle(closest.max_angle_deg, 2) });
+  return `${_t('Uses {angles} and stays within {off} of the drawing.', { angles: describeAngles(chosen), off })} ${cost}`;
 }
 
 // ---- Errors and warnings ---------------------------------------------------
@@ -1713,35 +1716,35 @@ export function inputErrors(config, system = 'metric') {
   const errors = [];
   const { panel, hardware, target } = config;
 
-  if (!(panel.width_m > 0)) errors.push('Panel width must be greater than zero.');
-  if (!(panel.height_m > 0)) errors.push('Panel height must be greater than zero.');
-  if (!(panel.depth_m >= 0)) errors.push('Panel depth must be 0 or more.');
-  if (!Number.isInteger(panel.count)) errors.push('Panels across must be a whole number.');
-  else if (panel.count < 2) errors.push('A curve needs at least 2 panels across.');
-  else if (panel.count > MAX_PANELS) errors.push(`Up to ${MAX_PANELS} panels across.`);
+  if (!(panel.width_m > 0)) errors.push(_t('Panel width must be greater than zero.'));
+  if (!(panel.height_m > 0)) errors.push(_t('Panel height must be greater than zero.'));
+  if (!(panel.depth_m >= 0)) errors.push(_t('Panel depth must be 0 or more.'));
+  if (!Number.isInteger(panel.count)) errors.push(_t('Panels across must be a whole number.'));
+  else if (panel.count < 2) errors.push(_t('A curve needs at least 2 panels across.'));
+  else if (panel.count > MAX_PANELS) errors.push(_t('Up to {n} panels across.', { n: MAX_PANELS }));
   if (!Number.isInteger(panel.rows) || panel.rows < 1)
-    errors.push('Panels tall must be a whole number, 1 or more.');
-  if (hardware.pivot_offset_m < 0) errors.push('Hinge offset cannot be negative.');
-  if (!(config.tolerance_m >= 0)) errors.push('Close enough to the drawing must be a number, 0 or more.');
+    errors.push(_t('Panels tall must be a whole number, 1 or more.'));
+  if (hardware.pivot_offset_m < 0) errors.push(_t('Hinge offset cannot be negative.'));
+  if (!(config.tolerance_m >= 0)) errors.push(_t('Close enough to the drawing must be a number, 0 or more.'));
 
   // Footers. A footer narrower than a panel cannot hold it; one that is not a
   // whole number of panels wide would straddle a joint by a fraction, which no
   // rigging does and the math cannot represent.
   const run = hardware.footer_widths_m;
-  if (!run.length) errors.push('Light at least one bar size.');
-  if (run.some((w) => !(w > 0))) errors.push('Bar widths must be greater than zero.');
+  if (!run.length) errors.push(_t('Light at least one bar size.'));
+  if (run.some((w) => !(w > 0))) errors.push(_t('Bar widths must be greater than zero.'));
   else if (panel.width_m > 0) {
     for (const w of run) {
       const per = w / panel.width_m;
       if (per < 1 - 1e-9) {
         errors.push(
-          `A bar cannot be narrower than a panel: ${formatLength(w, system)} against ${formatLength(panel.width_m, system)}.`,
+          _t('A bar cannot be narrower than a panel: {bar} against {panel}.', { bar: formatLength(w, system), panel: formatLength(panel.width_m, system) }),
 );
         break;
       }
       if (Math.abs(per - Math.round(per)) > 1e-6) {
         errors.push(
-          `A bar has to be a whole number of panels wide. ${formatLength(w, system)} is ${per.toFixed(2)} panels.`,
+          _t('A bar has to be a whole number of panels wide. {bar} is {n} panels.', { bar: formatLength(w, system), n: per.toFixed(2) }),
 );
         break;
       }
@@ -1750,52 +1753,52 @@ export function inputErrors(config, system = 'metric') {
 
   // Footer angles.
   const listed = hardware.detents_deg.filter((d) => Number.isFinite(d) && Math.abs(d) > 0);
-  if (!listed.length) errors.push('Add at least one angle the hardware can lock to.');
-  if (listed.some((d) => Math.abs(d) >= 90)) errors.push('Lock angles must be under 90°.');
-  for (const [limit, side] of [
-    [hardware.max_concave_deg, 'concave'],
-    [hardware.max_convex_deg, 'convex'],
+  if (!listed.length) errors.push(_t('Add at least one angle the hardware can lock to.'));
+  if (listed.some((d) => Math.abs(d) >= 90)) errors.push(_t('Lock angles must be under 90°.'));
+  for (const [limit, said] of [
+    [hardware.max_concave_deg, _tk('The concave limit must be a number, 0 or more.')],
+    [hardware.max_convex_deg, _tk('The convex limit must be a number, 0 or more.')],
 ]) {
-    if (limit !== null && !(limit >= 0)) errors.push(`The ${side} limit must be a number, 0 or more.`);
+    if (limit !== null && !(limit >= 0)) errors.push(_t(said));
   }
   if (listed.length && !errors.length && !usableDetents(hardware, config.direction).some((d) => d > 0)) {
-    const limit = config.direction === 'concave' ? hardware.max_concave_deg : hardware.max_convex_deg;
-    errors.push(
-      `No angle on your list is within the ${formatAngle(limit ?? 0)} ${config.direction} limit, so nothing can curve.`,
-);
+    errors.push(config.direction === 'concave'
+      ? _t('No angle on your list is within the {limit} concave limit, so nothing can curve.', { limit: formatAngle(hardware.max_concave_deg ?? 0) })
+      : _t('No angle on your list is within the {limit} convex limit, so nothing can curve.', { limit: formatAngle(hardware.max_convex_deg ?? 0) }));
   }
 
   const v = target.value;
-  if (!Number.isFinite(v)) errors.push('Curve target must be a number.');
+  if (!Number.isFinite(v)) errors.push(_t('Curve target must be a number.'));
   else
     switch (target.mode) {
       case 'percent_circle':
-        if (v < 0 || v > 100) errors.push('Percent of a circle must be between 0 and 100.');
+        if (v < 0 || v > 100) errors.push(_t('Percent of a circle must be between 0 and 100.'));
         break;
       case 'sweep_deg':
-        if (v < 0 || v > 360) errors.push('Total sweep must be between 0° and 360°.');
+        if (v < 0 || v > 360) errors.push(_t('Total sweep must be between 0° and 360°.'));
         break;
       case 'radius':
-        if (!(v > 0)) errors.push('Radius must be greater than zero.');
+        if (!(v > 0)) errors.push(_t('Radius must be greater than zero.'));
         break;
       case 'depth_ratio':
-        if (v < 0) errors.push('Depth as a percent of width cannot be negative.');
+        if (v < 0) errors.push(_t('Depth as a percent of width cannot be negative.'));
         break;
       case 'depth':
-        if (v < 0) errors.push('Depth cannot be negative.');
+        if (v < 0) errors.push(_t('Depth cannot be negative.'));
         break;
       case 'chord':
-        if (!(v > 0)) errors.push('Straight-line width must be greater than zero.');
+        if (!(v > 0)) errors.push(_t('Straight-line width must be greater than zero.'));
         else if (v > panel.width_m * panel.count + 1e-9)
           errors.push(
-            `A straight wall of ${panel.count} panels is only ${(panel.width_m * panel.count).toFixed(2)} m wide, and curving it can only make it narrower.`,
+            _t('A straight wall of {n} panels is only {width} m wide, and curving it can only make it narrower.',
+              { n: panel.count, width: (panel.width_m * panel.count).toFixed(2) }),
 );
         break;
       case 'angle_per_joint':
-        if (v < 0 || v > 90) errors.push('Angle per joint must be between 0° and 90°.');
+        if (v < 0 || v > 90) errors.push(_t('Angle per joint must be between 0° and 90°.'));
         break;
       case 'percent_max_angle':
-        if (v < 0 || v > 100) errors.push('Percent of hardware maximum must be between 0 and 100.');
+        if (v < 0 || v > 100) errors.push(_t('Percent of hardware maximum must be between 0 and 100.'));
         break;
     }
 
@@ -1810,10 +1813,9 @@ export function inputErrors(config, system = 'metric') {
  */
 /** "panels 2, 4 and 5", or "panels 2, 4, 5 and 8 more" once the list gets long. */
 function listJoints(panels) {
-  const shown = panels.slice(0, 4).map((n) => `panel ${n}`);
+  const shown = panels.slice(0, 4).map((n) => _t('panel {n}', { n }));
   const rest = panels.length - shown.length;
-  const list = shown.join(', ');
-  return rest > 0 ? `${list} and ${rest} more` : list.replace(/, ([^,]*)$/, ' and $1');
+  return rest > 0 ? _t('{list} and {n} more', { list: shown.join(', '), n: rest }) : _tList(shown);
 }
 
 /** "second", "third", "fourth"… for how often a joint can bend. */
@@ -1824,8 +1826,10 @@ export function ordinal(n) {
 );
 }
 
+/** { all: every warning, bars: the one about the bars, '' without }. */
 export function warnings(ctx) {
   const out = [];
+  let barsSaid = '';
   const { config, idealAngleDeg, maxHardwareAngleDeg, achieved, target, chosen, system } = ctx;
   const { panel } = config;
   const joints = chosen.joints;
@@ -1842,13 +1846,14 @@ export function warnings(ctx) {
     // radius is twice what a 500 mm panel would suggest.
     const tightest = faceRadiusForAngle(panel.width_m * ctx.plan.maxPanels, maxHardwareAngleDeg);
     const allAtMax = joints.every((a) => Math.abs(a - maxHardwareAngleDeg) < 1e-9);
-    out.push(
-      `Out of range: this curve wants ${formatAngle(idealAngleDeg)} per joint and the hardware tops out at ${formatAngle(maxHardwareAngleDeg)}. ` +
-        `The tightest radius these panels can reach is ${formatLength(tightest, system)} to the front face. ` +
-        (allAtMax
-          ? `Every joint is at ${formatAngle(maxHardwareAngleDeg)} and the wall still falls short of the drawing.`
-          : 'The wall will fall short of the drawing.'),
-);
+    const most = formatAngle(maxHardwareAngleDeg);
+    out.push([
+      _t('Out of range: this curve wants {angle} per joint and the hardware tops out at {most}.', { angle: formatAngle(idealAngleDeg), most }),
+      _t('The tightest radius these panels can reach is {radius} to the front face.', { radius: formatLength(tightest, system) }),
+      allAtMax
+        ? _t('Every joint is at {most} and the wall still falls short of the drawing.', { most })
+        : _t('The wall will fall short of the drawing.'),
+    ].join(' '));
   }
 
   // 2. Off the drawing: only when the chosen build is over the user's limit.
@@ -1857,13 +1862,16 @@ export function warnings(ctx) {
   if (!chosen.within_tolerance) {
     const closest = ctx.options.reduce((b, o) => (o.deviation_m < b.deviation_m ? o : b), chosen);
     const isClosest = closest.id === chosen.id;
-    out.push(
-      `Off the drawing: this build lands up to ${formatSmall(chosen.deviation_m, system)} from the drawn arc, over your ${tol} limit. ` +
-        `It builds ${formatPercent(achieved.percent_circle)} against ${formatPercent(target.percent_circle)} asked for.` +
-        (isClosest
-          ? ' This is the closest these angles can get.'
-          : ` The closest build uses ${describeAngles(closest)} and gets to ${formatSmall(closest.deviation_m, system)}.`),
-);
+    out.push([
+      _t('Off the drawing: this build lands up to {off} from the drawn arc, over your {limit} limit.',
+        { off: formatSmall(chosen.deviation_m, system), limit: tol }),
+      _t('It builds {built} against {asked} asked for.',
+        { built: formatPercent(achieved.percent_circle), asked: formatPercent(target.percent_circle) }),
+      isClosest
+        ? _t('This is the closest these angles can get.')
+        : _t('The closest build uses {angles} and gets to {off}.',
+          { angles: describeAngles(closest), off: formatSmall(closest.deviation_m, system) }),
+    ].join(' '));
   }
 
   // 3. Footers wider than a panel: fewer joints, each doing more work.
@@ -1871,14 +1879,17 @@ export function warnings(ctx) {
   const fmt = (m) => formatLength(m, system);
   if (plan.maxPanels > 1) {
     const part = plan.footers.find((f) => f.part);
-    out.push(
-      `Bars: ${describeFooters(plan.footers, fmt)}, laid out in the build sheet. ` +
-        `They span up to ${plan.maxPanels} panels, so the wall bends at ${plan.free.size} of its ${joints.length} joints, after ${listJoints([...plan.free].map((i) => i + 1))}. ` +
-        `The joints inside a bar stay straight, so where the wider bars go decides where the wall can bend.` +
-        (part
-          ? ` The wall runs out before the last bar is full: it carries ${part.panels} of its ${panelsUnder(part.width_m, panel.width_m)} panels.`
-          : ''),
-);
+    barsSaid = [
+      _t('Bars: {bars}, laid out in the build sheet.', { bars: describeFooters(plan.footers, fmt) }),
+      _t('They span up to {most} panels, so the wall bends at {n} of its {total} joints, after {panels}.',
+        { most: plan.maxPanels, n: plan.free.size, total: joints.length, panels: listJoints([...plan.free].map((i) => i + 1)) }),
+      _t('The joints inside a bar stay straight, so where the wider bars go decides where the wall can bend.'),
+      ...(part
+        ? [_t('The wall runs out before the last bar is full: it carries {n} of its {total} panels.',
+          { n: part.panels, total: panelsUnder(part.width_m, panel.width_m) })]
+        : []),
+    ].join(' ');
+    out.push(barsSaid);
   }
 
   // 4. What the facets look like. Industry guidance: under 3° cabinet to
@@ -1888,43 +1899,45 @@ export function warnings(ctx) {
   const sharpest = curved.length ? Math.max(...curved) : 0;
   const atSharpest = curved.filter((a) => a === sharpest).length;
   const flats = joints.length - curved.length;
-  const flatNote = flats && curved.length ? ` ${flats} of ${joints.length} joints are flat, so the curve is carried by the kinks rather than spread evenly.` : '';
-  const counts = `(${atSharpest} of ${joints.length} joints)`;
+  const flatNote = flats && curved.length
+    ? [_t('{n} of {total} joints are flat, so the curve is carried by the kinks rather than spread evenly.', { n: flats, total: joints.length })] : [];
+  const counts = { angle: formatAngle(sharpest), n: atSharpest, total: joints.length };
   if (sharpest > 6) {
     const gentler = ctx.options.find(
       (o) => o.within_tolerance && o.max_angle_deg <= 6 && o.used_angles_deg.length > 0,
 );
-    out.push(
-      `The sharpest joints are ${formatAngle(sharpest)} ${counts}. Past about 6° the facets and off-axis color shift are visible. This is where a flexible or purpose-curved product is normally used.` +
-        flatNote +
-        (gentler
-          ? ` ${gentler.used_angles_deg.map((a) => formatAngle(a)).join(' + ')} also fits within ${tol} and keeps every joint at 6° or under.`
-          : ''),
-);
+    out.push([
+      _t('The sharpest joints are {angle} ({n} of {total} joints). Past about 6° the facets and off-axis color shift are visible. This is where a flexible or purpose-curved product is normally used.', counts),
+      ...flatNote,
+      ...(gentler
+        ? [_t('{angles} also fits within {limit} and keeps every joint at 6° or under.',
+          { angles: gentler.used_angles_deg.map((a) => formatAngle(a)).join(' + '), limit: tol })]
+        : []),
+    ].join(' '));
   } else if (sharpest > 3) {
-    out.push(
-      `The sharpest joints are ${formatAngle(sharpest)} ${counts}. Between 3° and 6° reads well on most content but can show on wide flat gradients and from steep angles.` +
-        flatNote,
-);
+    out.push([
+      _t('The sharpest joints are {angle} ({n} of {total} joints). Between 3° and 6° reads well on most content but can show on wide flat gradients and from steep angles.', counts),
+      ...flatNote,
+    ].join(' '));
   }
 
   // 5. Nothing curved at all, although a curve was asked for.
   if (!curved.length && target.sweep_deg > 0) {
     out.push(
-      `Every joint is left flat: at ${formatPercent(target.percent_circle)} the curve is too gentle for these angles to improve on a straight wall.`,
+      _t('Every joint is left flat: at {percent} the curve is too gentle for these angles to improve on a straight wall.', { percent: formatPercent(target.percent_circle) }),
 );
   }
 
   // 6. Shapes that stop being walls.
   if (achieved.sweep_deg >= 359) {
-    out.push('The wall closes into a full ring. Check the last joint physically lands on the first panel.');
+    out.push(_t('The wall closes into a full ring. Check the last joint physically lands on the first panel.'));
   } else if (achieved.sweep_deg > 180) {
     out.push(
-      `At ${formatAngle(achieved.sweep_deg, 1)} of sweep the wall wraps past a half round: the ends face each other and the footprint, not the width, is what has to fit the venue.`,
+      _t('At {angle} of sweep the wall wraps past a half round: the ends face each other and the footprint, not the width, is what has to fit the venue.', { angle: formatAngle(achieved.sweep_deg, 1) }),
 );
   }
 
-  return out;
+  return { all: out, bars: barsSaid };
 }
 
 // ---- The solver ------------------------------------------------------------
@@ -2290,7 +2303,7 @@ export function solveCurve(config, system = 'metric') {
 );
   // Nothing builds around the arms (the stock was checked first, so this is
   // a guard, not a case anyone meets).
-  if (!ranked.length) return zeroed(config, ['These bar sizes cannot be laid around the corners. Light another size.']);
+  if (!ranked.length) return zeroed(config, [_t('These bar sizes cannot be laid around the corners. Light another size.')]);
   if (seamJoints) ranked.forEach((o) => { o.flat_joints = seamJoints.size - o.curved_joints; });
   // Every build has its own id (review, 2026-11-24: with a joint set by
   // hand, the 5 degree build took the hand joint's 2.5 too and was named
@@ -2344,22 +2357,24 @@ export function solveCurve(config, system = 'metric') {
 
   const deviation = chosen.deviation_m;
   const uniform = angles.every((a) => Math.abs(a - angles[0]) < 1e-9);
+  const told = warnings({
+    config,
+    idealAngleDeg: idealPerSegment,
+    maxHardwareAngleDeg: maxHardware,
+    plan: chosenPlan,
+    achieved: built.measurements,
+    target: wanted.measurements,
+    chosen: seamJoints ? { ...chosen, joints: chosen.joints.filter((_, i) => seamJoints.has(i)) } : chosen,
+    options: ranked,
+    manual: Boolean(manualPick),
+    system,
+  });
 
   return {
     config,
     errors: [],
-    warnings: warnings({
-      config,
-      idealAngleDeg: idealPerSegment,
-      maxHardwareAngleDeg: maxHardware,
-      plan: chosenPlan,
-      achieved: built.measurements,
-      target: wanted.measurements,
-      chosen: seamJoints ? { ...chosen, joints: chosen.joints.filter((_, i) => seamJoints.has(i)) } : chosen,
-      options: ranked,
-      manual: Boolean(manualPick),
-      system,
-    }),
+    warnings: told.all,
+    bars_warning: told.bars,
     ideal_angle_deg: idealPerSegment,
     target_radius_m: radiusForAngle(panel.width_m, ideal),
     target: wanted.measurements,
@@ -2638,8 +2653,14 @@ function cleanPieces(n, pieces) {
 
 /** What a side is called: "left side" and "right side", or "side 2" of three. */
 export function sideName(index, count) {
-  if (count === 2) return index === 0 ? 'left side' : 'right side';
-  return `side ${index + 1}`;
+  if (count === 2) return index === 0 ? _t('left side') : _t('right side');
+  return _t('side {n}', { n: index + 1 });
+}
+
+/** The same at the head of a line: "Left side", "Side 2". */
+function sideTitle(index, count) {
+  if (count === 2) return index === 0 ? _t('Left side') : _t('Right side');
+  return _t('Side {n}', { n: index + 1 });
 }
 
 /**
@@ -2752,7 +2773,7 @@ export function formatLock(a) {
 }
 
 /** The message a screen whose panel has no lock positions shows. */
-export const NO_LOCKS_MESSAGE = 'This panel has no curve lock positions yet. Set them to curve this screen.';
+export const NO_LOCKS_MESSAGE = _tk('This panel has no curve lock positions yet. Set them to curve this screen.');
 
 /**
  * The calculator's answer for one screen.
@@ -2780,11 +2801,12 @@ export function screenCurve({ panels, panelWidthM, sizes, settings, system = 'me
   if (locks !== undefined) {
     // Only the panel's positions, the ones that bend this way.
     const list = cleanLocks(locks);
-    if (!hasLockPositions(list)) return refused([NO_LOCKS_MESSAGE]);
+    if (!hasLockPositions(list)) return { ...refused([_t(NO_LOCKS_MESSAGE)]), noLocks: true };
     const angles = locksForBend(list, s.bend);
     if (!angles.length) {
-      const other = s.bend === 'convex' ? 'Concave' : 'Convex';
-      return refused([`This panel has no ${s.bend} lock positions. Pick ${other}, or add ${s.bend} positions with Edit.`]);
+      return refused([s.bend === 'convex'
+        ? _t('This panel has no convex lock positions. Pick Concave, or add convex positions with Edit.')
+        : _t('This panel has no concave lock positions. Pick Convex, or add concave positions with Edit.')]);
     }
     s = { ...s, angles };
   }
@@ -2794,20 +2816,22 @@ export function screenCurve({ panels, panelWidthM, sizes, settings, system = 'me
   const handOut = (out) => (laid ? { ...out, hand: true } : out);
   if (!corners.length) {
     const pickKey = curvePickKey({ panels, panelWidthM, sizes, settings: s });
-    return handOut(solveWall(count, panelWidthM, sizes, s, system, s.pick, pickKey, `a ${count}-panel wall`, null,
+    return handOut(solveWall(count, panelWidthM, sizes, s, system, s.pick, pickKey, { panels: count }, null,
                              laid ? { bars: laid.bars, own: laid.bars, joints: laid.joints } : null));
   }
   // The hand's bars stay off the corners' panels.
   const onCorner = laid ? laid.bars.find((b) => corners.some((p) => b.start < p.start + p.size && p.start < b.start + b.size)) : null;
   if (onCorner) {
-    return refused([`The bar over panels ${onCorner.start + 1} to ${onCorner.start + onCorner.size} runs onto a corner's panels. Move it off the corner, or press Auto.`]);
+    return refused([_t("The bar over panels {a} to {b} runs onto a corner's panels. Move it off the corner, or press Auto.",
+      { a: onCorner.start + 1, b: onCorner.start + onCorner.size })]);
   }
   const runs = curveSides(count, corners);
   const sides = runs.map((side, index) => {
     const name = sideName(index, runs.length);
     const pickKey = curvePickKey({ panels: side.panels, panelWidthM, sizes, settings: s,
                                    side: { index, count: runs.length, ...side } });
-    const where = `${name.startsWith('side ') ? '' : 'the '}${name} (${side.panels} panel${side.panels === 1 ? '' : 's'})`;
+    const title = sideTitle(index, runs.length);
+    const where = { panels: side.panels, side: runs.length === 2 ? (index === 0 ? 'left' : 'right') : index + 1 };
     // A half-panel arm: the side is worked in half panels.
     const unit = Number.isInteger(side.armL) && Number.isInteger(side.armR) ? 1 : 0.5;
     const units = Math.round(side.panels / unit);
@@ -2844,25 +2868,28 @@ export function screenCurve({ panels, panelWidthM, sizes, settings, system = 'me
       }
       out = solveWall(units, panelWidthM, sizes, local, system, (s.sidePicks || [])[index] || null, pickKey, where, shape, own);
     }
-    return { name, ...side, seams: edges.map((x) => x - 1), out };
+    return { name, title, ...side, seams: edges.map((x) => x - 1), out };
   });
-  const cap = (t) => t.charAt(0).toUpperCase() + t.slice(1);
-  // An error every side has is said once; one side's says which side.
+  // An error every side has is said once; one side's says which side
+  // (`namesWall`: it does already).
   const errors = [...new Set(sides.flatMap((side) => side.out.errors.map((e) => (
-    e.includes(side.name) || sides.every((o) => o.out.errors.includes(e)) ? e : `${cap(side.name)}: ${e}`))))];
+    side.out.namesWall || sides.every((o) => o.out.errors.includes(e)) ? e : _t('{name}: {text}', { name: side.title, text: e })))))];
   if (errors.length) {
     return { errors, warnings: [], result: null, bars: [], joints: [], placed: [], sides, pickKey: null };
   }
   const placed = corners.map((p) => ({ start: p.start, size: p.size, corner: true }));
   const joints = new Array(Math.max(0, count - 1)).fill(0);
   const warnings = [];
+  let barsWarnings = [];
   for (const side of sides) {
     side.out.bars.forEach((size, i) => placed.push({ start: side.start + side.out.starts[i], size, corner: false }));
     side.seams.forEach((j, i) => { joints[j] = side.out.joints[i]; });
-    side.out.warnings.forEach((w) => warnings.push(`${cap(side.name)}: ${w}`));
+    const of = (w) => _t('{name}: {text}', { name: side.title, text: w });
+    warnings.push(...side.out.warnings.map(of));
+    barsWarnings = barsWarnings.concat((side.out.barsWarnings || []).map(of));
   }
   placed.sort((a, b) => a.start - b.start);
-  return handOut({ errors: [], warnings, result: null, bars: placed.map((b) => b.size), joints, placed, sides, pickKey: null,
+  return handOut({ errors: [], warnings, barsWarnings, result: null, bars: placed.map((b) => b.size), joints, placed, sides, pickKey: null,
            datum_at: datumPosition(s.from, count) });
 }
 
@@ -2885,16 +2912,19 @@ function handLaid(hand, count, s) {
   Object.keys(raw).map(Number).filter((j) => Number.isInteger(j) && j >= 0 && j <= count - 2).sort((a, b) => a - b).forEach((j) => {
     const a = Number(raw[j]);
     if (!Number.isFinite(a)) return;
-    const said = `The joint after panel ${j + 1} is set by hand to ${formatLock(a)}`;
+    const said = { panel: j + 1, angle: formatLock(a) };
     if (a !== 0) {
       const way = s.bend === 'convex' ? a < 0 : a > 0;
       if (!way || !s.angles.some((x) => Math.abs(x - Math.abs(a)) < 1e-6)) {
-        errors.push(`${said}, and this panel does not lock there for a ${s.bend} curve. Pick another angle for it, or press Auto.`);
+        errors.push(s.bend === 'convex'
+          ? _t('The joint after panel {panel} is set by hand to {angle}, and this panel does not lock there for a convex curve. Pick another angle for it, or press Auto.', said)
+          : _t('The joint after panel {panel} is set by hand to {angle}, and this panel does not lock there for a concave curve. Pick another angle for it, or press Auto.', said));
         return;
       }
       const over = bars.find((b) => b.start <= j && j + 1 < b.start + b.size);
       if (over) {
-        errors.push(`${said}, but the bar over panels ${over.start + 1} to ${over.start + over.size} holds it straight. Move the bar, or set the joint flat.`);
+        errors.push(_t('The joint after panel {panel} is set by hand to {angle}, but the bar over panels {a} to {b} holds it straight. Move the bar, or set the joint flat.',
+          { ...said, a: over.start + 1, b: over.start + over.size }));
         return;
       }
     }
@@ -2920,9 +2950,28 @@ function sideFrom(from, side, count, unit) {
   return (x - side.start) / unit + 0.5;
 }
 
+// The two refusals that name the wall, `where`: { panels, side }, the side
+// 'left', 'right' or its number, none for a wall with no corners.
+function uncoveredSaid(gap, where) {
+  const { panels, side } = where;
+  if (!side) return _tn('These bar sizes leave {n} panel uncovered on a {panels}-panel wall. Light another size.', 'These bar sizes leave {n} panels uncovered on a {panels}-panel wall. Light another size.', gap, { panels });
+  if (side === 'left') return _tn('These bar sizes leave {n} panel uncovered on the left side ({panels} panels). Light another size.', 'These bar sizes leave {n} panels uncovered on the left side ({panels} panels). Light another size.', gap, { panels });
+  if (side === 'right') return _tn('These bar sizes leave {n} panel uncovered on the right side ({panels} panels). Light another size.', 'These bar sizes leave {n} panels uncovered on the right side ({panels} panels). Light another size.', gap, { panels });
+  return _tn('These bar sizes leave {n} panel uncovered on side {side} ({panels} panels). Light another size.', 'These bar sizes leave {n} panels uncovered on side {side} ({panels} panels). Light another size.', gap, { panels, side });
+}
+
+function tooMuchSaid(angle, where) {
+  const { panels, side } = where;
+  const v = { angle, panels, side, most: CURVE_MAX_JOINT_DEG };
+  if (!side) return _t('This curve needs {angle} at each joint on a {panels}-panel wall, past the {most}° a curve lock takes.', v);
+  if (side === 'left') return _t('This curve needs {angle} at each joint on the left side ({panels} panels), past the {most}° a curve lock takes.', v);
+  if (side === 'right') return _t('This curve needs {angle} at each joint on the right side ({panels} panels), past the {most}° a curve lock takes.', v);
+  return _t('This curve needs {angle} at each joint on side {side} ({panels} panels), past the {most}° a curve lock takes.', v);
+}
+
 // One wall: `count` panels, settings `s`, a build picked by hand `pick`
 // that holds while its key is `pickKey`. `where` names the wall in the
-// leftover-stock refusal. One side of a screen with corners has a `shape`:
+// two refusals above. One side of a screen with corners has a `shape`:
 // { unit, fixed, inner, seams }, worked in steps of `unit` panels (the
 // count is in those steps), its corner bars' arms `fixed` bars at its
 // ends, `inner` the panels between them the stock covers, and `seams` the
@@ -2938,7 +2987,7 @@ function solveWall(count, panelWidthM, sizes, s, system, pick, pickKey, where, s
     const gap = cover - stockCovers(cover, lit);
     if (gap > 0) {
       return {
-        errors: [`These bar sizes leave ${gap} panel${gap === 1 ? '' : 's'} uncovered on ${where}. Light another size.`],
+        errors: [uncoveredSaid(gap, where)], namesWall: true,
         warnings: [], result: null, bars: [], starts: [], joints: [], pickKey,
       };
     }
@@ -2955,10 +3004,11 @@ function solveWall(count, panelWidthM, sizes, s, system, pick, pickKey, where, s
   if (panelsHere >= 2 && sweep / panelsHere > CURVE_MAX_JOINT_DEG + 1e-9) {
     const most = CURVE_MAX_JOINT_DEG * panelsHere;
     const tightest = faceRadiusForAngle(finiteOr(panelWidthM, 0), CURVE_MAX_JOINT_DEG);
-    const ask = s.entry === 'radius' ? `a radius of ${formatLength(Math.ceil(tightest * 1000) / 1000, system)} or more`
-      : `${s.entry === 'degrees' ? formatAngle(Math.floor(most * 10) / 10) : `${Math.floor(most / 3.6 * 10) / 10}%`} or less`;
+    const ask = s.entry === 'radius'
+      ? _t('Ask for a radius of {radius} or more.', { radius: formatLength(Math.ceil(tightest * 1000) / 1000, system) })
+      : _t('Ask for {limit} or less.', { limit: s.entry === 'degrees' ? formatAngle(Math.floor(most * 10) / 10) : `${Math.floor(most / 3.6 * 10) / 10}%` });
     return {
-      errors: [`This curve needs ${formatAngle(sweep / panelsHere)} at each joint on ${where}, past the ${CURVE_MAX_JOINT_DEG}° a curve lock takes. Ask for ${ask}.`],
+      errors: [`${tooMuchSaid(formatAngle(sweep / panelsHere), where)} ${ask}`], namesWall: true,
       warnings: [], result: null, bars: [], starts: [], joints: [], pickKey,
     };
   }
@@ -2999,6 +3049,6 @@ function solveWall(count, panelWidthM, sizes, s, system, pick, pickKey, where, s
   const joints = shape && shape.seams ? shape.seams.map((i) => signed[i]) : signed;
   // Worked in half panels, the bars line counts halves: the build sheet
   // strip says it in panels instead.
-  const said = shape && shape.seams ? result.warnings.filter((w) => !/^Bars:/.test(w)) : result.warnings;
-  return { errors: [], warnings: said, result, bars, starts, joints, pickKey };
+  const said = shape && shape.seams ? result.warnings.filter((w) => w !== result.bars_warning) : result.warnings;
+  return { errors: [], warnings: said, barsWarnings: said.filter((w) => w === result.bars_warning), result, bars, starts, joints, pickKey };
 }

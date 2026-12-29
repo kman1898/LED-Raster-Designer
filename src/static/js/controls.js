@@ -19,8 +19,12 @@
 //                actions: { <mouse action>: { button, mod } } } }
 // An action not in `keys` has its shipped keys; an empty list is an
 // action with no key at all.
+//
+// The labels are English, marked with _tk (i18n.js); whoever shows one
+// asks _t for it. format() is the English chord, for the caller's _tKeys;
+// refusal(), formatList() and mouseName() are ready to show.
 const Controls = (() => {
-    const AREAS = ['General', 'Pixel Map', 'Data', 'Power', 'Header/Footer', '3D', 'IDM Locator'];
+    const AREAS = [_tk('General'), _tk('Pixel Map'), _tk('Data'), _tk('Power'), _tk('Header/Footer'), _tk('3D'), _tk('IDM Locator')];
 
     // Where an area's keys act: 'all' on every tab, else the one view
     // (canvasRenderer.viewMode, or '3d'). Two actions can share a key
@@ -35,56 +39,56 @@ const Controls = (() => {
     // answered to both); `byKey`: the letter or digit typed counts as well
     // as the physical key (the 3D keys always read the typed letter).
     const ACTIONS = [
-        { id: 'undo', area: 'General', label: 'Undo', keys: ['mod+KeyZ'], loose: true },
-        { id: 'redo', area: 'General', label: 'Redo', keys: ['mod+shift+KeyZ'], loose: true },
-        { id: 'copy', area: 'General', label: 'Copy', keys: ['mod+KeyC'], loose: true },
-        { id: 'paste', area: 'General', label: 'Paste', keys: ['mod+KeyV'], loose: true },
-        { id: 'duplicate', area: 'General', label: 'Duplicate', keys: ['mod+KeyJ'], loose: true },
-        { id: 'selectAll', area: 'General', label: 'Select all', keys: ['mod+KeyA'] },
-        { id: 'preferences', area: 'General', label: 'Open Preferences', keys: ['mod+Comma'], loose: true },
-        { id: 'open', area: 'General', label: 'Open a project file', keys: ['mod+KeyO'] },
-        { id: 'save', area: 'General', label: 'Save the project', keys: ['mod+KeyS'] },
-        { id: 'exportPng', area: 'General', label: 'Export PNG', keys: ['alt+KeyS'] },
-        { id: 'exportPsd', area: 'General', label: 'Export PSD', keys: ['mod+alt+KeyS'] },
-        { id: 'fitToView', area: 'General', label: 'Fit to view', keys: ['mod+shift+Digit1'], loose: true },
-        { id: 'zoomToSelection', area: 'General', label: 'Zoom to selection (1:1)', keys: ['mod+shift+Digit2'], loose: true },
-        { id: 'toggleSnap', area: 'General', label: 'Toggle snap', keys: ['mod+shift+Quote'], loose: true },
+        { id: 'undo', area: 'General', label: _tk('Undo'), keys: ['mod+KeyZ'], loose: true },
+        { id: 'redo', area: 'General', label: _tk('Redo'), keys: ['mod+shift+KeyZ'], loose: true },
+        { id: 'copy', area: 'General', label: _tk('Copy'), keys: ['mod+KeyC'], loose: true },
+        { id: 'paste', area: 'General', label: _tk('Paste'), keys: ['mod+KeyV'], loose: true },
+        { id: 'duplicate', area: 'General', label: _tk('Duplicate'), keys: ['mod+KeyJ'], loose: true },
+        { id: 'selectAll', area: 'General', label: _tk('Select all'), keys: ['mod+KeyA'] },
+        { id: 'preferences', area: 'General', label: _tk('Open Preferences'), keys: ['mod+Comma'], loose: true },
+        { id: 'open', area: 'General', label: _tk('Open a project file'), keys: ['mod+KeyO'] },
+        { id: 'save', area: 'General', label: _tk('Save the project'), keys: ['mod+KeyS'] },
+        { id: 'exportPng', area: 'General', label: _tk('Export PNG'), keys: ['alt+KeyS'] },
+        { id: 'exportPsd', area: 'General', label: _tk('Export PSD'), keys: ['mod+alt+KeyS'] },
+        { id: 'fitToView', area: 'General', label: _tk('Fit to view'), keys: ['mod+shift+Digit1'], loose: true },
+        { id: 'zoomToSelection', area: 'General', label: _tk('Zoom to selection (1:1)'), keys: ['mod+shift+Digit2'], loose: true },
+        { id: 'toggleSnap', area: 'General', label: _tk('Toggle snap'), keys: ['mod+shift+Quote'], loose: true },
         // `anyMods`: Delete or Backspace set with no modifier answers with
         // any held, as Delete always did on these three tabs (any other key
         // set here matches exactly).
-        { id: 'deleteScreen', area: 'Pixel Map', label: 'Delete the selected screen', keys: ['Delete', 'Backspace'], anyMods: true },
-        { id: 'nextPort', area: 'Data', label: 'Next port in custom mode', keys: ['Tab', 'BracketRight'] },
-        { id: 'prevPort', area: 'Data', label: 'Previous port in custom mode', keys: ['shift+Tab', 'BracketLeft'] },
-        { id: 'snakePorts', area: 'Data', label: 'Snake the lit ports', keys: ['alt+Enter'] },
-        { id: 'nextCircuit', area: 'Power', label: 'Next circuit in custom mode', keys: ['Tab', 'BracketRight'] },
-        { id: 'prevCircuit', area: 'Power', label: 'Previous circuit in custom mode', keys: ['shift+Tab', 'BracketLeft'] },
-        { id: 'removeBars', area: 'Header/Footer', label: 'Take off the clicked or selected bars', keys: ['Delete', 'Backspace'], anyMods: true },
-        { id: 'frame3d', area: '3D', label: 'Frame the selected screens', keys: ['KeyF'], byKey: true },
-        { id: 'home3d', area: '3D', label: 'Go back to the starting view', keys: ['Home'] },
-        { id: 'viewFront', area: '3D', label: 'Front view', keys: ['Digit1'], byKey: true },
-        { id: 'viewBack', area: '3D', label: 'Back view', keys: ['Digit2'], byKey: true },
-        { id: 'viewLeft', area: '3D', label: 'Left view', keys: ['Digit3'], byKey: true },
-        { id: 'viewRight', area: '3D', label: 'Right view', keys: ['Digit4'], byKey: true },
-        { id: 'viewTop', area: '3D', label: 'Top view', keys: ['Digit5'], byKey: true },
-        { id: 'viewIso', area: '3D', label: 'Iso view', keys: ['Digit6'], byKey: true },
-        { id: 'moveHandles', area: '3D', label: 'Move handles', keys: ['KeyW'], byKey: true },
-        { id: 'rotateHandles', area: '3D', label: 'Rotate handles', keys: ['KeyE'], byKey: true },
-        { id: 'grab3d', area: '3D', label: 'Move the selection with the mouse', keys: ['KeyG'], byKey: true },
-        { id: 'turn3d', area: '3D', label: 'Turn the selection with the mouse', keys: ['KeyR'], byKey: true },
-        { id: 'clearMark', area: 'IDM Locator', label: 'Clear the mark', keys: ['Delete', 'Backspace'], anyMods: true },
+        { id: 'deleteScreen', area: 'Pixel Map', label: _tk('Delete the selected screen'), keys: ['Delete', 'Backspace'], anyMods: true },
+        { id: 'nextPort', area: 'Data', label: _tk('Next port in custom mode'), keys: ['Tab', 'BracketRight'] },
+        { id: 'prevPort', area: 'Data', label: _tk('Previous port in custom mode'), keys: ['shift+Tab', 'BracketLeft'] },
+        { id: 'snakePorts', area: 'Data', label: _tk('Snake the lit ports'), keys: ['alt+Enter'] },
+        { id: 'nextCircuit', area: 'Power', label: _tk('Next circuit in custom mode'), keys: ['Tab', 'BracketRight'] },
+        { id: 'prevCircuit', area: 'Power', label: _tk('Previous circuit in custom mode'), keys: ['shift+Tab', 'BracketLeft'] },
+        { id: 'removeBars', area: 'Header/Footer', label: _tk('Take off the clicked or selected bars'), keys: ['Delete', 'Backspace'], anyMods: true },
+        { id: 'frame3d', area: '3D', label: _tk('Frame the selected screens'), keys: ['KeyF'], byKey: true },
+        { id: 'home3d', area: '3D', label: _tk('Go back to the starting view'), keys: ['Home'] },
+        { id: 'viewFront', area: '3D', label: _tk('Front view'), keys: ['Digit1'], byKey: true },
+        { id: 'viewBack', area: '3D', label: _tk('Back view'), keys: ['Digit2'], byKey: true },
+        { id: 'viewLeft', area: '3D', label: _tk('Left view'), keys: ['Digit3'], byKey: true },
+        { id: 'viewRight', area: '3D', label: _tk('Right view'), keys: ['Digit4'], byKey: true },
+        { id: 'viewTop', area: '3D', label: _tk('Top view'), keys: ['Digit5'], byKey: true },
+        { id: 'viewIso', area: '3D', label: _tk('Iso view'), keys: ['Digit6'], byKey: true },
+        { id: 'moveHandles', area: '3D', label: _tk('Move handles'), keys: ['KeyW'], byKey: true },
+        { id: 'rotateHandles', area: '3D', label: _tk('Rotate handles'), keys: ['KeyE'], byKey: true },
+        { id: 'grab3d', area: '3D', label: _tk('Move the selection with the mouse'), keys: ['KeyG'], byKey: true },
+        { id: 'turn3d', area: '3D', label: _tk('Turn the selection with the mouse'), keys: ['KeyR'], byKey: true },
+        { id: 'clearMark', area: 'IDM Locator', label: _tk('Clear the mark'), keys: ['Delete', 'Backspace'], anyMods: true },
     ];
     const BY_ID = new Map(ACTIONS.map(a => [a.id, a]));
 
     // The keys that work the same everywhere and are never rebound: listed
     // on the Controls tab so nobody looks for them in vain.
     const FIXED = [
-        { keys: 'Enter', what: 'Ends the edit in a field, keeps a redraw, next guide step' },
-        { keys: 'Esc', what: 'Closes what is on top, cancels a drag or a recording' },
-        { keys: 'Space', what: 'Hold to pan; on the IDM Locator a tap marks the module' },
-        { keys: 'Arrow keys, Page Up, Page Down', what: 'Move in their own direction: draw a custom run, nudge in 3D, step the IDM highlight' },
-        { keys: 'Tab in a field', what: 'Moves to the next field' },
-        { keys: 'Hold Alt', what: 'Lights the run under the cursor in Data and Power' },
-        { keys: 'X, Y, Z while moving with G or R', what: 'Lock to that axis' },
+        { keys: _tk('Enter'), what: _tk('Ends the edit in a field, keeps a redraw, next guide step') },
+        { keys: _tk('Esc'), what: _tk('Closes what is on top, cancels a drag or a recording') },
+        { keys: _tk('Space'), what: _tk('Hold to pan; on the IDM Locator a tap marks the module') },
+        { keys: _tk('Arrow keys, Page Up, Page Down'), what: _tk('Move in their own direction: draw a custom run, nudge in 3D, step the IDM highlight') },
+        { keys: _tk('Tab in a field'), what: _tk('Moves to the next field') },
+        { keys: _tk('Hold Alt'), what: _tk('Lights the run under the cursor in Data and Power') },
+        { keys: _tk('X, Y, Z while moving with G or R'), what: _tk('Lock to that axis') },
     ];
 
     const MODIFIER_CODES = new Set(['ShiftLeft', 'ShiftRight', 'ControlLeft', 'ControlRight',
@@ -294,19 +298,19 @@ const Controls = (() => {
     // '' when `chord` can be used; else the reason, in a few plain words.
     function refusal(chord, isMac) {
         const n = normalize(chord);
-        if (!n) return 'That key cannot be used.';
+        if (!n) return _t('That key cannot be used.');
         const c = parse(n);
-        const name = format(n, isMac);
+        const key = _tKeys(format(n, isMac));
         const onlyShift = !c.mod && !c.ctrl && !c.meta && !c.alt;
-        if (c.code === 'Escape') return 'Esc is fixed: it closes what is on top and cancels.';
-        if (c.code === 'Enter' && onlyShift) return 'Enter is fixed: it ends an edit.';
-        if (c.code === 'Space' && onlyShift) return 'Space is fixed: hold it to pan.';
+        if (c.code === 'Escape') return _t('Esc is fixed: it closes what is on top and cancels.');
+        if (c.code === 'Enter' && onlyShift) return _t('Enter is fixed: it ends an edit.');
+        if (c.code === 'Space' && onlyShift) return _t('Space is fixed: hold it to pan.');
         if (/^(Arrow(Up|Down|Left|Right)|PageUp|PageDown)$/.test(c.code) && onlyShift) {
-            return 'The arrow keys are fixed: they move in their own direction.';
+            return _t('The arrow keys are fixed: they move in their own direction.');
         }
-        if (c.meta) return `${name} belongs to Windows, so the app can't use it.`;
+        if (c.meta) return _t("{key} belongs to Windows, so the app can't use it.", { key });
         const reserved = RESERVED_ALL.concat(isMac ? RESERVED_MAC : RESERVED_WIN);
-        if (reserved.includes(n)) return `${name} belongs to the browser or the system, so the app can't use it.`;
+        if (reserved.includes(n)) return _t("{key} belongs to the browser or the system, so the app can't use it.", { key });
         return '';
     }
 
@@ -335,18 +339,18 @@ const Controls = (() => {
     }
 
     function formatList(chords, isMac) {
-        return chords.map(k => format(k, isMac)).join(', ');
+        return chords.map(k => _tKeys(format(k, isMac))).join(', ');
     }
 
     // ── the 3D mouse and trackpad ─────────────────────────────────────────
 
     const MOUSE_ACTIONS = [
-        { id: 'orbit', label: 'Orbit' },
-        { id: 'pan', label: 'Pan' },
-        { id: 'zoom', label: 'Zoom' },
-        { id: 'select', label: 'Select (click)' },
-        { id: 'box', label: 'Box select' },
-        { id: 'move', label: 'Move a selected screen' },
+        { id: 'orbit', label: _tk('Orbit') },
+        { id: 'pan', label: _tk('Pan') },
+        { id: 'zoom', label: _tk('Zoom') },
+        { id: 'select', label: _tk('Select (click)') },
+        { id: 'box', label: _tk('Box select') },
+        { id: 'move', label: _tk('Move a selected screen') },
     ];
     const MOUSE_IDS = MOUSE_ACTIONS.map(a => a.id);
     const CAMERA = ['orbit', 'pan', 'zoom'];
@@ -362,7 +366,7 @@ const Controls = (() => {
         // The 11-08 ruling: left selects, box-selects or moves; middle
         // orbits; right pans; the wheel zooms.
         standard: {
-            label: 'Standard',
+            label: _tk('Standard'),
             actions: { orbit: b('middle'), pan: b('right'), zoom: b('wheel'),
                 select: b('left'), box: b('left'), move: b('left') },
             extras: [
@@ -375,7 +379,7 @@ const Controls = (() => {
         // Shift (or Cmd / Ctrl) + drag draws the box; a drag on a selected
         // screen still moves it.
         orbitFirst: {
-            label: 'Orbit first',
+            label: _tk('Orbit first'),
             actions: { orbit: b('left'), pan: b('right'), zoom: b('wheel'),
                 select: b('left'), box: b('left', 'shift'), move: b('left') },
             extras: [
@@ -492,15 +496,18 @@ const Controls = (() => {
 
     function mouseName(binding, isMac, kind) {
         const v = binding || {};
-        if (v.button === 'none') return 'Not set';
-        if (v.button === 'wheel') return 'Wheel';
-        const names = modNames(isMac);
-        const pre = v.mod && v.mod !== 'none' ? names[v.mod] + '+' : '';
+        if (v.button === 'none') return _t('Not set');
+        if (v.button === 'wheel') return _t('Wheel');
         const click = kind === 'click';
-        const what = v.button === 'left' ? (click ? 'click' : 'drag')
-            : `${v.button}-${click ? 'click' : 'drag'}`;
-        const text = pre + what;
-        return text.charAt(0).toUpperCase() + text.slice(1);
+        if (v.mod && v.mod !== 'none') {
+            const key = _tKeys(modNames(isMac)[v.mod]);
+            if (v.button === 'middle') return click ? _t('{key}+middle-click', { key }) : _t('{key}+middle-drag', { key });
+            if (v.button === 'right') return click ? _t('{key}+right-click', { key }) : _t('{key}+right-drag', { key });
+            return click ? _t('{key}+click', { key }) : _t('{key}+drag', { key });
+        }
+        if (v.button === 'middle') return click ? _t('Middle-click') : _t('Middle-drag');
+        if (v.button === 'right') return click ? _t('Right-click') : _t('Right-drag');
+        return click ? _t('Click') : _t('Drag');
     }
 
     // ── odds and ends ─────────────────────────────────────────────────────

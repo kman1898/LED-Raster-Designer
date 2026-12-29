@@ -501,10 +501,10 @@ def test_messages_are_plain():
     msgs = [updater.MSG_NETWORK, updater.MSG_NO_CHECKSUM, updater.MSG_BAD_CHECKSUM,
             updater.MSG_CANNOT_INSTALL, updater.MSG_NO_UPDATE, updater.MSG_NOT_READY]
     js = open(os.path.join(ROOT, 'src', 'static', 'js', 'updater.js'), encoding='utf-8').read()
-    for text in msgs + ["'Install and restart'", "'Update'", "'Downloading '"]:
+    for text in msgs + ["'Install and restart'", "'Update'", "'Downloading {percent}%'"]:
         for bad in ('\u2014', '\u2013', ' - '):
             assert bad not in text, text
-    for word in ("'Update'", "'Install and restart'", "'Downloading '"):
+    for word in ("'Update'", "'Install and restart'", "'Downloading {percent}%'"):
         assert word in js
 
 

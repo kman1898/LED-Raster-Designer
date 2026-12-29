@@ -16,6 +16,8 @@ import subprocess
 
 import pytest
 
+from conftest import NODE
+
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 JS_TESTS = sorted(glob.glob(os.path.join(ROOT, 'tests', 'js', '*.test.mjs')))
 
@@ -35,7 +37,7 @@ def test_the_js_tests_are_found():
 @needs_node
 @pytest.mark.parametrize('path', JS_TESTS, ids=[os.path.basename(p) for p in JS_TESTS])
 def test_js_file_passes(path):
-    out = subprocess.run(['node', path], capture_output=True, text=True, timeout=600,
+    out = subprocess.run([*NODE, path], capture_output=True, text=True, timeout=600,
                          encoding='utf-8', cwd=ROOT)
     assert out.returncode == 0, out.stderr[-4000:]
     lines = [l for l in out.stdout.splitlines() if l.startswith('{')]

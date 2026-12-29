@@ -40,14 +40,14 @@ class _ModelSwap {
         row.style.margin = '0 0 8px 0';
         const cap = document.createElement('span');
         cap.className = 'hw-pop-red-cap';
-        cap.textContent = 'MODEL';
+        cap.textContent = _t('MODEL');
         cap.title = cvt
-            ? 'Change this box to another model. Its name, ports, links and '
+            ? _t('Change this box to another model. Its name, ports, links and '
               + 'cables stay; what the new model cannot take is unplugged. '
-              + 'The boxes after it close up or make room.'
-            : 'Change this processor to another model. Its name, screens, '
+              + 'The boxes after it close up or make room.')
+            : _t('Change this processor to another model. Its name, screens, '
               + 'boxes, links and IP stay; what the new model cannot take '
-              + 'is unplugged.';
+              + 'is unplugged.');
         row.appendChild(cap);
         const select = document.createElement('select');
         select.style.flex = '1';
@@ -97,7 +97,7 @@ class _ModelSwap {
     // (nothing changes, the list shows the model it has). A check that
     // cannot be read leaves the PUT to say what it always said.
     async _modelSwapPick(select, url, deviceId, current, info) {
-        let over = [];
+        let over = [], said = [];
         let to = deviceId;
         try {
             const screens = typeof this._assignmentScreens === 'function'
@@ -110,6 +110,7 @@ class _ModelSwap {
             const data = await r.json();
             if (r.ok && data) {
                 if (Array.isArray(data.over)) over = data.over;
+                said = _tErrors(data, 'over');
                 if (data.to) to = data.to;
             }
         } catch (err) {
@@ -117,12 +118,12 @@ class _ModelSwap {
         }
         if (over.length) {
             const yes = await this.appConfirm(
-                `${over.join('\n')}\n\nAllow to swap it anyway, or Cancel to `
-                + `keep the ${info.from}.`, {
+                `${said.join('\n')}\n\n`
+                + _t('Allow to swap it anyway, or Cancel to keep the {model}.', { model: info.from }), {
                     id: 'model-swap-limits-modal',
-                    title: 'This model is over its limits',
-                    okLabel: 'Allow',
-                    cancelLabel: 'Cancel',
+                    title: _t('This model is over its limits'),
+                    okLabel: _t('Allow'),
+                    cancelLabel: _t('Cancel'),
                 });
             const choice = yes ? 'allowed' : 'cancelled';
             sendClientLog('model_swap_warned', {
@@ -148,14 +149,15 @@ class _ModelSwap {
         models.forEach(m => { if (!vendors.includes(m.vendor)) vendors.push(m.vendor); });
         vendors.forEach(vendor => {
             const group = document.createElement('optgroup');
-            group.label = vendor || 'Other';
+            group.label = vendor || _t('Other');
             models.filter(m => m.vendor === vendor).forEach(m => {
                 const opt = document.createElement('option');
                 opt.value = m.id;
-                opt.textContent = m.reason ? `${m.name} · ${m.reason}` : m.name;
-                if (m.reason) {
+                const reason = _tError(m, '', 'reason');
+                opt.textContent = reason ? `${m.name} · ${reason}` : m.name;
+                if (reason) {
                     opt.disabled = true;
-                    opt.title = m.detail || m.reason;
+                    opt.title = _tError(m, reason, 'detail');
                 }
                 if (m.id === current) opt.selected = true;
                 group.appendChild(opt);

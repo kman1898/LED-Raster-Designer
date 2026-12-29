@@ -185,9 +185,10 @@ class _ClearRuns {
         const s = nums.slice().sort((a, b) => a - b);
         const names = s.map(n => this._portNumberText(n));
         const consecutive = s.every((n, i) => i === 0 || n === s[i - 1] + 1);
-        if (consecutive && s.length > 2) return `${names[0]} to ${names[names.length - 1]}`;
-        if (names.length < 2) return names[0] || '';
-        return `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}`;
+        if (consecutive && s.length > 2) {
+            return _t('{first} to {last}', { first: names[0], last: names[names.length - 1] });
+        }
+        return _tList(names);
     }
 
     _clearRunsText(owner, kind, nums, labels = null) {
@@ -215,19 +216,28 @@ class _ClearRuns {
         if (kind === 'power' ? this.isCustomPower(owner) : this.isCustomFlow(owner)) return null;
         const picked = kind === 'power' ? this.circuitPicksFor(owner) : this.portPicksFor(owner, 'data');
         const nums = picked.length >= 2 ? picked : [run.num];
-        const several = nums.length > 1;
         const list = this._clearRunsText(owner, kind, nums);
-        const label = kind === 'power'
-            ? `Clear circuit${several ? 's' : ''} ${list}`
-            : `Clear panels of port${several ? 's' : ''} ${list}`;
+        const power = kind === 'power';
+        const label = power
+            ? _tn('Clear circuit {list}', 'Clear circuits {list}', nums.length, { list })
+            : _tn('Clear panels of port {list}', 'Clear panels of ports {list}', nums.length, { list });
         const first = kind === 'power' ? this.getPowerCircuitLabel(owner, nums[0])
             : this._portNumberText(nums[0]);
         return {
             kind, label,
-            title: `Take the panels off ${several ? 'these' : 'this'} ${kind === 'power' ? 'circuit' : 'port'}`
-                + `${several ? 's' : ''} and leave them unwired; every other one stays as it is. `
-                + `Then click the cleared panels to draw ${first} again in your own shape, and `
-                + 'press Enter for the next one. Undo puts it all back.',
+            title: power
+                ? _tn('Take the panels off this circuit and leave them unwired; every other one stays as it is. '
+                        + 'Then click the cleared panels to draw {name} again in your own shape, and '
+                        + 'press Enter for the next one. Undo puts it all back.',
+                    'Take the panels off these circuits and leave them unwired; every other one stays as it is. '
+                        + 'Then click the cleared panels to draw {name} again in your own shape, and '
+                        + 'press Enter for the next one. Undo puts it all back.', nums.length, { name: first })
+                : _tn('Take the panels off this port and leave them unwired; every other one stays as it is. '
+                        + 'Then click the cleared panels to draw {name} again in your own shape, and '
+                        + 'press Enter for the next one. Undo puts it all back.',
+                    'Take the panels off these ports and leave them unwired; every other one stays as it is. '
+                        + 'Then click the cleared panels to draw {name} again in your own shape, and '
+                        + 'press Enter for the next one. Undo puts it all back.', nums.length, { name: first }),
             run: () => this.clearRuns(owner, kind, nums),
         };
     }
@@ -380,26 +390,26 @@ class _ClearRuns {
         // The first cleared number opens for drawing, in the same step.
         const first = this._clearedOpenNums(owner, kind)[0] || want[0];
         this._openClearedRun(owner, kind, first, what);
-        const noun = kind === 'power' ? 'Circuit' : 'Port';
-        const one = want.length === 1;
-        const said = [`${noun}${one ? '' : 's'} ${list} ${one ? 'is' : 'are'} cleared: `
-            + `${this._clearedPanelsText(unwired)} unwired.`];
+        const about = { list, unwired: this._clearedUnwiredText(unwired) };
+        const said = [kind === 'power'
+            ? _tn('Circuit {list} is cleared: {unwired}', 'Circuits {list} are cleared: {unwired}', want.length, about)
+            : _tn('Port {list} is cleared: {unwired}', 'Ports {list} are cleared: {unwired}', want.length, about)];
         said.push(this._clearedNextText(owner, kind, first));
         if (typeof this._toast === 'function') this._toast(said.join(' '), false, 9000);
         return true;
     }
 
     // "21 panels are", "1 panel is".
-    _clearedPanelsText(n) {
-        return `${n} panel${n === 1 ? '' : 's'} ${n === 1 ? 'is' : 'are'}`;
+    _clearedUnwiredText(n) {
+        return _tn('{n} panel is unwired.', '{n} panels are unwired.', n);
     }
 
     // What to do next, said plainly: "Draw S3-4 on the cleared panels:
     // click them in order. Enter ends it and starts the next."
     _clearedNextText(owner, kind, num) {
         const name = kind === 'power' ? this.getPowerCircuitLabel(owner, num) : this._portNumberText(num);
-        return `Draw ${name} on the cleared panels: click them in order. `
-            + 'Enter ends it and starts the next, Esc stops.';
+        return _t('Draw {name} on the cleared panels: click them in order. '
+            + 'Enter ends it and starts the next, Esc stops.', { name });
     }
 
     // Open cleared number `num` of `owner` for drawing: taken over with
@@ -569,7 +579,7 @@ class _ClearRuns {
         }
         const left = this.clearedUnwiredHits(owner, kind).length;
         if (typeof this._toast === 'function' && left) {
-            this._toast(`${this._clearedPanelsText(left)} unwired. ${this._clearedNextText(owner, kind, num)}`,
+            this._toast(`${this._clearedUnwiredText(left)} ${this._clearedNextText(owner, kind, num)}`,
                 false, 6000);
         }
         return true;
@@ -611,9 +621,12 @@ class _ClearRuns {
         const left = this.clearedUnwiredHits(owner, ended.kind).length;
         if (!left || typeof this._toast !== 'function') return;
         const next = this._clearedOpenNums(owner, ended.kind)[0];
-        const name = next === undefined ? `the next ${ended.kind === 'power' ? 'circuit' : 'port'}`
-            : (ended.kind === 'power' ? this.getPowerCircuitLabel(owner, next) : this._portNumberText(next));
-        this._toast(`${this._clearedPanelsText(left)} unwired. Alt+click a cleared panel to draw ${name}.`,
+        const how = next !== undefined
+            ? _t('Alt+click a cleared panel to draw {name}.', {
+                name: ended.kind === 'power' ? this.getPowerCircuitLabel(owner, next) : this._portNumberText(next) })
+            : ended.kind === 'power' ? _t('Alt+click a cleared panel to draw the next circuit.')
+                : _t('Alt+click a cleared panel to draw the next port.');
+        this._toast(`${this._clearedUnwiredText(left)} ${how}`,
             false, 6000);
     }
 
@@ -686,11 +699,13 @@ class _ClearRuns {
             this.updateCustomFlowUI();
         }
         if (typeof this._toast === 'function') {
-            const one = unused.length === 1;
-            this._toast('Every cleared panel is drawn.' + (unused.length
-                ? ` ${one ? 'Number' : 'Numbers'} ${labels.join(', ')} ${one ? 'was' : 'were'} not used, `
-                    + `so the ${kind === 'power' ? 'circuits' : 'ports'} after ${one ? 'it' : 'them'} moved down.`
-                : ''), false, 6000);
+            const about = { list: labels.join(', ') };
+            const done = _t('Every cleared panel is drawn.');
+            this._toast(!unused.length ? done : `${done} ${kind === 'power'
+                ? _tn('Number {list} was not used, so the circuits after it moved down.',
+                    'Numbers {list} were not used, so the circuits after them moved down.', unused.length, about)
+                : _tn('Number {list} was not used, so the ports after it moved down.',
+                    'Numbers {list} were not used, so the ports after them moved down.', unused.length, about)}`, false, 6000);
         }
         if (window.canvasRenderer) window.canvasRenderer.render();
         return true;
@@ -1123,9 +1138,11 @@ class _ClearRuns {
             });
         });
         if (!n) return [];
-        return [`${n} panel${n === 1 ? '' : 's'} cleared from ${kind === 'power' ? 'circuits' : 'ports'} `
-            + `${n === 1 ? 'is' : 'are'} not drawn yet, so ${n === 1 ? 'it carries' : 'they carry'} `
-            + `no ${kind === 'power' ? 'power' : 'data'}.`];
+        return [kind === 'power'
+            ? _tn('{n} panel cleared from circuits is not drawn yet, so it carries no power.',
+                '{n} panels cleared from circuits are not drawn yet, so they carry no power.', n)
+            : _tn('{n} panel cleared from ports is not drawn yet, so it carries no data.',
+                '{n} panels cleared from ports are not drawn yet, so they carry no data.', n)];
     }
 }
 

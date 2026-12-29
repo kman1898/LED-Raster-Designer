@@ -2706,9 +2706,8 @@ def test_the_gear_states_the_pairing_and_offers_no_control_for_it():
     lrd-field: a fact, not a setting."""
     source = js_source('app-processors.js')
     assert 'proc.redundancyPairing' in source
-    assert 'pairing.statement' in source or \
-        'redundancyPairing.statement' in source
-    assert 'backs up ${who}' in source
+    assert "_tError(proc.redundancyPairing, '', 'statement')" in source
+    assert "_t('backs up {main}'" in source
     # The statement lives in the PROCESSOR gear's redundancy block, under
     # the switch: _buildProcGearContent hands off to
     # _buildProcRedundancyBlock, and the statement is the first thing that
@@ -2719,7 +2718,7 @@ def test_the_gear_states_the_pairing_and_offers_no_control_for_it():
         'the processor gear no longer builds its redundancy block')
     block = source[source.index('_buildProcRedundancyBlock(proc) {'):]
     block = block[:block.index('_buildRedundancyStrip(proc, segments, shown) {')]
-    assert 'redundancyPairing.statement' in block, (
+    assert "_tError(proc.redundancyPairing, '', 'statement')" in block, (
         'the pairing statement left the processor gear popover')
     card_gear = source[source.index('_buildCardGearContent(proc, card) {'):
                        source.index('_buildBoxGearContent(proc, card, cvt) {')]

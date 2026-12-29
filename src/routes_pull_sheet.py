@@ -17,6 +17,7 @@ import json
 from flask import Blueprint, request, jsonify, send_file
 
 import app
+import i18n
 import pull_sheet
 from app import log_event
 
@@ -38,7 +39,7 @@ def pull_sheet_gear_list():
     try:
         return jsonify(dict(pull_sheet.gear_list(), meter_lengths=pull_sheet.meter_gear_lengths()))
     except FileNotFoundError:
-        return jsonify({'error': 'The pull-sheet template is missing from this install'}), 500
+        return jsonify({'error': i18n.say('The pull-sheet template is missing from this install')}), 500
 
 
 @pull_sheet_bp.route('/api/export/pull-sheet', methods=['POST'])
@@ -46,7 +47,7 @@ def export_pull_sheet():
     try:
         import openpyxl  # noqa: F401
     except ImportError:
-        return jsonify({'error': 'Pull sheet export requires the openpyxl library'}), 500
+        return jsonify({'error': i18n.say('Pull sheet export requires the openpyxl library')}), 500
     data = request.get_json(silent=True) or {}
     pull_list = data.get('pull_list')
     if not isinstance(pull_list, dict):
@@ -61,11 +62,13 @@ def export_pull_sheet():
         # the show's unit as the server holds it (app-cable-units.js posts
         # every change)
         'cable_unit': app.cable_unit(),
+        # the paper's language (the Export dialog's Language), else the page's
+        'lang': i18n.known(data.get('lang')) or i18n.page_language(),
     }
     try:
         xlsx, warnings = pull_sheet.build_workbook(pull_list, meta)
     except FileNotFoundError:
-        return jsonify({'error': 'The pull-sheet template is missing from this install'}), 500
+        return jsonify({'error': i18n.say('The pull-sheet template is missing from this install')}), 500
     positions = pull_list.get('positions') or []
     log_event('export_pull_sheet', {
         'name': project_name,
@@ -83,4 +86,7 @@ def export_pull_sheet():
         download_name=f'{pull_sheet.safe_filename(project_name)}-pull-sheet.xlsx',
     )
     resp.headers['X-Pull-Sheet-Warnings'] = json.dumps(warnings, ensure_ascii=True)
+    if warnings and i18n.page_language() != i18n.SOURCE:
+        # their parts, for the page to say them in its own language (i18n.js _tError)
+        resp.headers['X-Pull-Sheet-Warnings-Said'] = json.dumps([w.parts() for w in warnings], ensure_ascii=True)
     return resp

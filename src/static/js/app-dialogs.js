@@ -31,6 +31,7 @@ class _Dialogs {
     //   input     { value, placeholder } for a box to type in; the answer
     //             is then { value, text }
     //   id        the dialog's element id (tests and the log name it)
+    // Every text comes in the page's language already: the caller's _t.
     appAsk(opts = {}) {
         const run = () => this._appAskNow(opts);
         const prev = this._appAskChain || Promise.resolve();
@@ -41,7 +42,7 @@ class _Dialogs {
 
     _appAskNow(opts) {
         const buttons = Array.isArray(opts.buttons) && opts.buttons.length
-            ? opts.buttons : [{ label: 'OK', value: true, primary: true }];
+            ? opts.buttons : [{ label: _t('OK'), value: true, primary: true }];
         const cancel = Object.prototype.hasOwnProperty.call(opts, 'cancel') ? opts.cancel : false;
         const modal = document.createElement('div');
         modal.id = opts.id || 'app-ask-modal';
@@ -73,9 +74,11 @@ class _Dialogs {
         const before = document.activeElement;
         // What the log says of the question (2026-11-19): its title and the
         // first words of its text. A typed answer's text is never logged.
+        // (in English: lrdI18n.toEnglish, before anything is cut)
+        const plain = (text) => String(lrdI18n.toEnglish(String(text)));
         const asked = {
-            ...(opts.title ? { title: String(opts.title).slice(0, 80) } : {}),
-            question: String(opts.message == null ? '' : opts.message).replace(/\s+/g, ' ').slice(0, 120),
+            ...(opts.title ? { title: plain(opts.title).slice(0, 80) } : {}),
+            question: plain(opts.message == null ? '' : opts.message).replace(/\s+/g, ' ').slice(0, 120),
         };
         return new Promise(resolve => {
             let primaryValue = null;
@@ -89,7 +92,7 @@ class _Dialogs {
                 }
                 const answer = opts.input ? { value, text: input.value } : value;
                 const picked = buttons.find(b => b.value === value);
-                const answer_ = picked ? picked.label : (value === cancel ? 'cancel' : null);
+                const answer_ = picked ? plain(picked.label) : (value === cancel ? 'cancel' : null);
                 sendClientLog('app_dialog_answered', {
                     dialog: modal.id, value: typeof value === 'string' || typeof value === 'boolean' ? value : null,
                     ...asked, answer: answer_, via,
@@ -142,8 +145,8 @@ class _Dialogs {
         return this.appAsk({
             id: opts.id, title: opts.title, message, detail: opts.detail,
             buttons: [
-                { label: opts.cancelLabel || 'Cancel', value: false },
-                { label: opts.okLabel || 'OK', value: true, primary: true, danger: !!opts.danger },
+                { label: opts.cancelLabel || _t('Cancel'), value: false },
+                { label: opts.okLabel || _t('OK'), value: true, primary: true, danger: !!opts.danger },
             ],
             cancel: false,
         });
@@ -155,8 +158,8 @@ class _Dialogs {
             id: opts.id, title: opts.title, message,
             input: { value, placeholder: opts.placeholder },
             buttons: [
-                { label: 'Cancel', value: false },
-                { label: opts.okLabel || 'OK', value: true, primary: true },
+                { label: _t('Cancel'), value: false },
+                { label: opts.okLabel || _t('OK'), value: true, primary: true },
             ],
             cancel: false,
         }).then(a => (a && a.value ? a.text : null));
@@ -166,7 +169,7 @@ class _Dialogs {
     appAlert(message, opts = {}) {
         return this.appAsk({
             id: opts.id, title: opts.title, message, detail: opts.detail,
-            buttons: [{ label: 'OK', value: true, primary: true }],
+            buttons: [{ label: _t('OK'), value: true, primary: true }],
             cancel: true,
         });
     }

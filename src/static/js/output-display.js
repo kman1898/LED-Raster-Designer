@@ -43,7 +43,7 @@
     var missingText = '';
 
     document.body.dataset.native = feed ? '1' : '0';
-    if (feed) hint.textContent = 'Esc to close';
+    if (feed) hint.textContent = _t('Esc to close');
 
     function showMessage(text) {
         message.textContent = text;
@@ -159,9 +159,8 @@
         canvas.style.visibility = tooBig ? 'hidden' : 'visible';
         document.body.dataset.tooBig = tooBig ? '1' : '0';
         if (tooBig) {
-            showMessage('This canvas is ' + w + ' × ' + h + '; this display is '
-                + display.width + ' × ' + display.height
-                + '. Set the display to the canvas size, or use a smaller canvas.');
+            showMessage(_t('This canvas is {canvas}; this display is {size}. Set the display to the canvas size, or use a smaller canvas.',
+                { canvas: w + ' × ' + h, size: display.width + ' × ' + display.height }));
         } else if (!missingText) {
             showMessage('');
         }
@@ -212,14 +211,14 @@
     function missing(text) {
         canvas.width = 0;
         canvas.height = 0;
-        var said = text || 'Nothing to show.';
+        var said = text || _tk('Nothing to show.');
         if (said !== missingText) {
             logLine('output_page_missing', { native: !!feed, message: said },
                 { area: 'output', level: 'warn', msg: 'Output window shows no picture: ' + said });
         }
         shownSize = '';
         missingText = said;
-        showMessage(missingText);
+        showMessage(_t(missingText));
     }
 
     window.lrdOutput = {
@@ -279,7 +278,7 @@
                     // Closed from the dialog, or the designer left: the app
                     // is closing this window.
                     stopped = true;
-                    missing('This output was closed.');
+                    missing(_tk('This output was closed.'));
                     return null;
                 }
                 if (res.status === 204) return null;
@@ -315,7 +314,7 @@
         poll();
     } else {
         if (!attach()) {
-            showMessage('Open this from View › Output to Display in the designer window.');
+            showMessage(_t('Open this from View › Output to Display in the designer window.'));
         }
         // The designer window closing takes its outputs with it.
         setInterval(function () {

@@ -21,7 +21,9 @@ WHAT HOLDS:
 - a locked screen on a box that would move refuses it.
 """
 import copy
+import functools
 
+import i18n
 import model_swap
 import processor_catalog as catalog
 
@@ -170,9 +172,9 @@ def _trial_reason(processors, resolved, plan):
     words, or '': made on a copy, then read back socket by socket."""
     card = _resolved(resolved)[plan['orders'][0].cid][0]
     device = catalog.get_device(card.get('deviceId')) or {}
-    word = device.get('trunkWord') or 'output'
-    pairs = (f'The boxes back each other up by {word}, so moving them would '
-             f'change which box backs up which.')
+    word = device.get('trunkWord') or i18n.say('output')
+    pairs = i18n.say('The boxes back each other up by {output}, so moving them would change which box backs '
+                     'up which.', output=word)
     if not all(o.ok for o in plan['orders']):
         return pairs
     project = {'processors': copy.deepcopy(processors)}
@@ -186,13 +188,11 @@ def _trial_reason(processors, resolved, plan):
             if a.get('trunkIndex') != order.at[b['id']]:
                 return pairs
             if a.get('copyInputRole') != b.get('copyInputRole'):
-                return (f'{b.get("displayTitle") or b.get("deviceName")} is '
-                        f'on a main {word} and a copy {word}, and would not '
-                        f'be after the move.')
+                return i18n.say('{box} is on a main {output} and a copy {output}, and would not be after the '
+                                'move.', box=b.get('displayTitle') or b.get('deviceName'), output=word)
             if set(model_swap._faces(a)) != set(model_swap._faces(b)):
-                return (f'{b.get("displayTitle") or b.get("deviceName")} '
-                        f'would not have the same ports on '
-                        f'{a.get("trunkTitle")}.')
+                return i18n.say('{box} would not have the same ports on {output}.', output=a.get('trunkTitle'),
+                                box=b.get('displayTitle') or b.get('deviceName'))
     skip = (plan['main'], plan['apart']) if plan['apart'] else ()
     return '' if _links(resolved, skip) == _links(after, skip) else pairs
 
@@ -268,7 +268,7 @@ def put_in_order(project, card_id, locked_layers):
     resolved = catalog.resolve_all(processors)
     plan = _plan(processors, resolved, card_id)
     if not plan:
-        return None, 'The boxes are in list order already.', False
+        return None, i18n.say('The boxes are in list order already.'), False
     if plan['why']:
         return None, plan['why'], False
     off = []
@@ -281,8 +281,8 @@ def put_in_order(project, card_id, locked_layers):
     if off:
         # A screen on the unit's own RJ45 of a number a box gives now.
         ports = model_swap._screen_ports_text(off, project)
-        return None, (f'{ports} would come off. Unplug '
-                      f'{"it" if len(off) == 1 else "them"} first.'), False
+        return None, i18n.sayn('{ports} would come off. Unplug it first.',
+                               '{ports} would come off. Unplug them first.', len(off), ports=ports), False
     moved, pins_moved, ends_off = _write(project, plan)
     return {'note': _note(resolved, plan, moved, ends_off),
             'boxes': [dict(b, card=cid) for cid, boxes in moved
@@ -299,23 +299,23 @@ def _note(resolved, plan, moved, ends_off):
                                                         plan['mate'])
     for cid, boxes in moved:
         if cid == plan['mate']:
-            parts.append(
-                f'{mate} backs up {main}, so its boxes moved to match: '
-                + model_swap.and_list(f'{b["title"]} to {b["to"]}'
-                                      for b in boxes) + '.')
+            parts.append(i18n.say(
+                '{card} backs up {main}, so its boxes moved to match: {boxes}.', card=mate, main=main,
+                boxes=model_swap.and_list(i18n.say('{box} to {output}', box=b['title'], output=b['to'])
+                                          for b in boxes)))
         elif len(boxes) > 1 and all(b['screens'] for b in boxes):
-            parts.append(', '.join(f'{b["title"]} moved to {b["to"]}'
-                                   for b in boxes) + ', with their screens.')
+            parts.append(i18n.say('{moves}, with their screens.', moves=functools.reduce(
+                lambda a, b: i18n.chain(a, ', ', b),
+                [i18n.say('{box} moved to {output}', box=b['title'], output=b['to']) for b in boxes])))
         else:
             parts += model_swap._moved_text(boxes)
     if plan['apart']:
         apart = _title(resolved, plan['apart'])
-        backs = (f'{main} backs up {apart}' if _backs(
-            resolved, plan['main'], plan['apart'])
-            else f'{apart} backs up {main}')
-        parts.append(f'{backs}, but their boxes do not match, so the boxes '
-                     f'on {apart} stayed where they are.')
-    return ' '.join(parts + model_swap._ends_text(ends_off))
+        backs = _backs(resolved, plan['main'], plan['apart'])
+        parts.append(i18n.say(
+            '{card} backs up {main}, but their boxes do not match, so the boxes on {apart} stayed where '
+            'they are.', card=main if backs else apart, main=apart if backs else main, apart=apart))
+    return i18n.say_all(parts + model_swap._ends_text(ends_off))
 
 
 def _backs(resolved, card_id, main_id):

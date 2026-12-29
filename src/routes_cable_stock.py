@@ -41,6 +41,7 @@ import time
 
 from flask import Blueprint, request, jsonify
 
+import i18n
 from app import PRESETS_DIR_PATH, log_event
 
 cable_stock_bp = Blueprint('cable_stock', __name__)
@@ -294,7 +295,7 @@ def save_cable_stock_preset():
         return err
     name = _clean_name(data.get('name'))
     if not name:
-        return jsonify({'error': f'a preset needs a name of 1 to {MAX_NAME} characters'}), 400
+        return jsonify({'error': i18n.say('a preset needs a name of 1 to {n} characters', n=MAX_NAME)}), 400
     stock = normalize_stock(data.get('stock'))
     if stock is None:
         log_event('cable_stock_preset_rejected', {'name': name})
@@ -306,7 +307,7 @@ def save_cable_stock_preset():
             return _unreadable_reply()
         items = [i for i in stored if _name_key(i) != name.lower()]
         if len(items) >= MAX_PRESETS:
-            return jsonify({'error': f'{MAX_PRESETS} presets are saved already. Delete one first.'}), 400
+            return jsonify({'error': i18n.say('{n} presets are saved already. Delete one first.', n=MAX_PRESETS)}), 400
         items.append({'name': name, 'stock': stock})
         _write(items)
     log_event('cable_stock_preset_saved', {'name': name})

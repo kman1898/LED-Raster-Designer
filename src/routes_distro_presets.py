@@ -24,6 +24,7 @@ import time
 
 from flask import Blueprint, request, jsonify
 
+import i18n
 from app import PRESETS_DIR_PATH, log_event
 
 distro_presets_bp = Blueprint('distro_presets', __name__)
@@ -230,17 +231,17 @@ def _sorted(items):
 def _request_body():
     """The JSON object sent, or an error reply."""
     if (request.content_length or 0) > MAX_BODY or len(request.get_data(cache=True)) > MAX_BODY:
-        return None, (jsonify({'error': 'that preset is too large to save'}), 413)
+        return None, (jsonify({'error': i18n.say('that preset is too large to save')}), 413)
     data = request.get_json(silent=True)
     if data is None:
         data = {}
     if not isinstance(data, dict):
-        return None, (jsonify({'error': 'that is not a preset this app can open'}), 400)
+        return None, (jsonify({'error': i18n.say('that is not a preset this app can open')}), 400)
     return data, None
 
 
 def _unreadable_reply():
-    return jsonify({'error': 'the saved presets file could not be opened'}), 500
+    return jsonify({'error': i18n.say('the saved presets file could not be opened')}), 500
 
 
 @distro_presets_bp.route('/api/distro-presets', methods=['GET'])
@@ -257,10 +258,10 @@ def save_distro_preset():
     name = _clean_name(data.get('name'))
     body = data.get('distro')
     if not name:
-        return jsonify({'error': f'a preset needs a name of 1 to {MAX_NAME} characters'}), 400
+        return jsonify({'error': i18n.say('a preset needs a name of 1 to {n} characters', n=MAX_NAME)}), 400
     if not _valid_distro(body):
         log_event('distro_preset_rejected', {'name': name})
-        return jsonify({'error': 'that is not a distro this app can open'}), 400
+        return jsonify({'error': i18n.say('that is not a distro this app can open')}), 400
     with _lock:
         try:
             stored = _read_for_write()
@@ -268,7 +269,7 @@ def save_distro_preset():
             return _unreadable_reply()
         items = [i for i in stored if _name_key(i) != name.lower()]
         if len(items) >= MAX_PRESETS:
-            return jsonify({'error': f'{MAX_PRESETS} presets are saved already. Delete one first.'}), 400
+            return jsonify({'error': i18n.say('{n} presets are saved already. Delete one first.', n=MAX_PRESETS)}), 400
         items.append({'name': name, 'distro': _clean_distro(body)})
         _write(items)
     log_event('distro_preset_saved', {'name': name})
@@ -282,7 +283,7 @@ def delete_distro_preset():
         return err
     name = _clean_name(data.get('name'))
     if not name:
-        return jsonify({'error': 'no preset by that name'}), 404
+        return jsonify({'error': i18n.say('no preset by that name')}), 404
     with _lock:
         try:
             # A damaged file has nothing to delete; leave it for the next save.
@@ -291,7 +292,7 @@ def delete_distro_preset():
             return _unreadable_reply()
         kept = [i for i in items if _name_key(i) != name.lower()]
         if len(kept) == len(items):
-            return jsonify({'error': 'no preset by that name'}), 404
+            return jsonify({'error': i18n.say('no preset by that name')}), 404
         _write(kept)
     log_event('distro_preset_deleted', {'name': name})
     return jsonify({'presets': _sorted(kept)})

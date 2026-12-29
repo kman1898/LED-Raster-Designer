@@ -1091,7 +1091,7 @@ class _History {
         if (idsToDelete.length >= this.project.layers.length) {
             // Keep at least one layer
             if (this.project.layers.length <= 1) {
-                this._toast('The last screen cannot be deleted.', true);
+                this._toast(_t('The last screen cannot be deleted.'), true);
                 return;
             }
             idsToDelete.pop(); // Remove last one from delete list to keep it

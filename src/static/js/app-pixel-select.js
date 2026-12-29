@@ -327,15 +327,14 @@ class _PixelSelect {
             });
             const first = undone[0].over[0];
             const count = undone.reduce((s, u) => s + u.over.length, 0);
-            const who = undone.length > 1 || this.getSettingsLayers().length > 1
-                ? `${undone[0].layer.name}: ` : '';
-            this._toast(
-                `Custom mode off. ${who}${this._runListText(first.runIds, undone[0].layer)
-                } drew ${first.load.amps.toFixed(1)} A on `
-                + `${this.circuitLimitText(undone[0].layer)}, so the share was `
-                + 'undone'
-                + (count > 1 ? ` (${count - 1} more like it)` : '')
-                + '. A share past the amps holds only in custom mode.',
+            const v = { runs: this._runListText(first.runIds, undone[0].layer),
+                amps: first.load.amps.toFixed(1), circuit: this.circuitLimitText(undone[0].layer), n: count - 1 };
+            let what = count > 1 ? _t('{runs} drew {amps} A on {circuit}, so the share was undone ({n} more like it).', v)
+                : _t('{runs} drew {amps} A on {circuit}, so the share was undone.', v);
+            if (undone.length > 1 || this.getSettingsLayers().length > 1) {
+                what = _t('{name}: {text}', { name: undone[0].layer.name, text: what });
+            }
+            this._toast(`${_t('Custom mode off.')} ${what} ${_t('A share past the amps holds only in custom mode.')}`,
                 false, 6000);
         }
         window.canvasRenderer.render();
@@ -996,7 +995,7 @@ class _PixelSelect {
         if (count > 0) {
             panel.style.display = 'block';
             if (countEl) countEl.textContent = count.toLocaleString('en-US');
-            if (labelEl) labelEl.textContent = count === 1 ? 'panel' : 'panels';
+            if (labelEl) labelEl.textContent = _tn('panel', 'panels', count);
         } else {
             panel.style.display = 'none';
         }

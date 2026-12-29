@@ -11,6 +11,11 @@ import platform
 import subprocess
 import threading
 
+try:
+    import i18n
+except ImportError:         # (this module read as src.launcher_settings)
+    from src import i18n
+
 DEFAULTS = {
     'port': 8050,
     'interface': '127.0.0.1',
@@ -23,6 +28,9 @@ DEFAULTS = {
     'browser': 'default',
     # Start the launcher window minimized/hidden (to tray or menu bar).
     'start_minimized': False,
+    # The language last picked in the app on this computer (Help >
+    # Language). None: the launcher follows the computer's.
+    'language': None,
 }
 
 
@@ -107,6 +115,67 @@ def save_settings(settings):
                 pass
 
 
+# ── The launcher's language ─────────────────────────────────────────────────
+#
+# The launcher starts before any page is open, so it goes by the language
+# last picked in the app on this computer, then by the computer's own, then
+# English. Nothing here may keep the launcher from starting: with a language
+# file missing or broken its texts are English.
+
+_followed = None        # the launcher's settings
+
+
+def follow_language(settings, changed):
+    """The launcher's texts follow SETTINGS and every pick made on this
+    computer from here on; CHANGED() shows them again after one."""
+    global _followed
+    _followed = settings
+
+    def picked(code):
+        settings['language'] = code
+        save_settings(settings)
+        changed()
+    i18n.on_pick_here = picked
+
+
+def computer_languages():
+    """The computer's languages, best first, as tags ('de-DE')."""
+    if sys.platform == 'win32':
+        import ctypes
+        import locale
+        tag = locale.windows_locale.get(ctypes.windll.kernel32.GetUserDefaultUILanguage())
+        return [tag] if tag else []
+    if sys.platform == 'darwin':
+        from Foundation import NSLocale
+        return [str(tag) for tag in NSLocale.preferredLanguages()]
+    tag = os.environ.get('LC_ALL') or os.environ.get('LC_MESSAGES') or os.environ.get('LANG') or ''
+    return [tag.split('.')[0]]
+
+
+def launcher_language():
+    try:
+        codes = [x['code'] for x in i18n.offered()]
+        kept = (_followed or {}).get('language')
+        if kept in codes:
+            return kept
+        # (with English alone on offer there is nothing to ask the computer)
+        for tag in computer_languages() if codes != [i18n.SOURCE] else ():
+            hit = i18n.match(tag, codes)
+            if hit:
+                return hit
+    except Exception:
+        pass
+    return i18n.SOURCE
+
+
+def tr(said):
+    """An i18n.say() text in the launcher's language."""
+    try:
+        return i18n.told(said, launcher_language())
+    except Exception:
+        return str(said)
+
+
 # ── SSL Certificate Management ──────────────────────────────────────────────
 
 def get_ssl_cert_paths():
@@ -144,11 +213,11 @@ def generate_ssl_certs():
     # Find openssl binary
     openssl_bin = _find_openssl()
     if not openssl_bin:
-        raise RuntimeError(
+        raise RuntimeError(i18n.say(
             'OpenSSL not found. Install OpenSSL to enable HTTPS.\n'
             'macOS: Already included with the system.\n'
             'Windows: Install Git for Windows (includes OpenSSL) or download from slproweb.com'
-        )
+        ))
 
     try:
         result = subprocess.run([
@@ -161,7 +230,7 @@ def generate_ssl_certs():
             creationflags=no_window_flags())
 
         if result.returncode != 0:
-            raise RuntimeError(f'OpenSSL failed: {result.stderr.strip()}')
+            raise RuntimeError(i18n.say('OpenSSL failed: {why}', why=result.stderr.strip()))
 
         # Restrict key file permissions (owner-only read/write)
         try:
@@ -172,9 +241,9 @@ def generate_ssl_certs():
         return cert_path, key_path
 
     except FileNotFoundError:
-        raise RuntimeError('OpenSSL binary not found.')
+        raise RuntimeError(i18n.say('OpenSSL binary not found.'))
     except subprocess.TimeoutExpired:
-        raise RuntimeError('OpenSSL timed out generating certificate.')
+        raise RuntimeError(i18n.say('OpenSSL timed out generating certificate.'))
 
 
 def regenerate_ssl_certs():
@@ -247,7 +316,7 @@ def get_network_interfaces():
     """
     interfaces = [
         ('127.0.0.1', '127.0.0.1 (localhost)'),
-        ('0.0.0.0', 'All Interfaces'),
+        ('0.0.0.0', tr(i18n.say('All Interfaces'))),
     ]
     seen = {'127.0.0.1', '0.0.0.0'}
 
@@ -269,7 +338,7 @@ def get_network_interfaces():
         s.close()
         if route_ip not in seen:
             seen.add(route_ip)
-            interfaces.append((route_ip, f'{route_ip} (default route)'))
+            interfaces.append((route_ip, tr(i18n.say('{ip} (default route)', ip=route_ip))))
     except (OSError, socket.error):
         pass
 
@@ -475,7 +544,7 @@ def get_available_browsers():
     """Return [(key, label)] of browsers to offer, always starting with the
     system default. Windows and macOS enumerate the machine's registered
     browsers (registry / LaunchServices); Linux checks the known table."""
-    out = [('default', 'System default')]
+    out = [('default', tr(i18n.say('System default')))]
     if sys.platform == 'win32':
         for key, label, _exe in _win_registered_browsers():
             out.append((key, label))

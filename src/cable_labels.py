@@ -12,6 +12,8 @@ own cables): a name, and the lines under it. A line is a string, or a list
 {'items': [...], 'lead': 'to '} that may be cut to its first few and "+N more"
 where a label cannot hold it all at a size anyone can read. An item that
 stands for several things ("XD A … J") has how many in the list's `counts`.
+Its words are in the paper's language already; "+N more" is put into it here
+(lay_out's `lang`).
 """
 import csv
 import functools
@@ -19,6 +21,8 @@ import io
 import json
 import os
 import unicodedata
+
+import i18n
 
 INCH = 72.0
 
@@ -51,6 +55,8 @@ MIN_BODY = 8.0
 MIN_NAME = 8.0
 LEAD = 1.18
 NBSP = '\u00a0'
+# What a list says of the names it leaves out.
+MORE = '+{n} more'
 
 
 def sheet_by_id(sheet_id):
@@ -238,7 +244,7 @@ def _line_text(line, keep=None):
     more = sum(n for t, n in pairs if t) - sum([n for t, n in pairs if t][:keep])
     lead = clean(line.get('lead') or '')
     text = ', '.join(items if keep is None or keep >= len(items)
-                     else items[:keep] + [f'+{more} more'])
+                     else items[:keep] + [i18n.fill(line.get('more') or MORE, {'n': more})])
     return f'{lead} {text}' if lead else text
 
 
@@ -290,6 +296,15 @@ def _body(lines, keep, size, sheet, width):
 
 def _tall(fitted):
     return sum(size * LEAD for _t, size, _b in fitted)
+
+
+def _more_in(label, lang):
+    """A label whose cut lists say "+N more" in `lang`."""
+    more = i18n.t('+{n} more', lang)
+    if more == MORE:
+        return label
+    return {**label, 'lines': [{**line, 'more': more} if isinstance(line, dict) else line
+                               for line in label.get('lines') or []]}
 
 
 def fit_label(label, sheet):
@@ -357,7 +372,7 @@ def start_slot(sheet, start):
     return min(max(n, 1), per_page(sheet)) - 1
 
 
-def lay_out(labels, sheet_id, start=1):
+def lay_out(labels, sheet_id, start=1, lang=i18n.SOURCE):
     """Every sheet, each label where it prints: { sheet, start, pages: [[{
     cable, slot, x, y, width, height, texts }]], missing } - `cable` the
     label's place in `labels`, twice in a row; `missing` the names with a
@@ -365,6 +380,7 @@ def lay_out(labels, sheet_id, start=1):
     sheet = sheet_by_id(sheet_id)
     n, first = per_page(sheet), start_slot(sheet, start)
     pages, missing = [], []
+    labels = [_more_in(label, lang) for label in labels]
     for i, label in enumerate(labels):
         fitted = fit_label(label, sheet)
         whole = [clean(label.get('name'))] + [_line_text(line) for line in label.get('lines') or []]
@@ -385,12 +401,12 @@ def lay_out(labels, sheet_id, start=1):
     }
 
 
-def render_pdf(labels, sheet_id, start=1, title='Cable labels'):
+def render_pdf(labels, sheet_id, start=1, title='Cable labels', lang=i18n.SOURCE):
     """The sheets as a PDF: the labels' type and nothing else, no outline (a
     line printed on the cut shows every bit of drift). Its viewer is asked
     not to scale it."""
     from reportlab.pdfgen import canvas as pdf_canvas
-    laid = lay_out(labels, sheet_id, start)
+    laid = lay_out(labels, sheet_id, start, lang)
     buf = io.BytesIO()
     c = pdf_canvas.Canvas(buf, pagesize=(PAGE_W, PAGE_H))
     c.setTitle(clean(title))
@@ -407,6 +423,8 @@ def render_pdf(labels, sheet_id, start=1, title='Cable labels'):
 
 # ---- the spreadsheet ----------------------------------------------------------
 
+# The headings are the names label software finds its fields by, so they are
+# the same in every language.
 CSV_COLUMNS = [('Name', 'name'), ('Screen', 'screen'), ('Length', 'length'), ('Type', 'type'),
                ('End 1', 'end1'), ('End 2', 'end2'), ('Kind', 'kind'), ('Note', 'note')]
 

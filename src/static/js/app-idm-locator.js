@@ -139,8 +139,8 @@ const SWAP_NOTE_MS = 2500;
 const BLACK_NOTE_MS = 3000;
 // The tag's tooltip: Swap mode on (with or without Whole wall), or Whole
 // wall on alone (_idmSyncSwap). index.html carries the first.
-const SWAP_TAG_TIP = 'Swap mode is on, The wall is black but for the modules still to swap. Click to go to the switch above the swap list and turn it off.';
-const WHOLE_TAG_TIP = 'Whole wall is on, Every module is lit in one color and nothing else shows, so the highlight and marking wait. Click to go to the Whole wall switch above the swap list and turn it off.';
+const SWAP_TAG_TIP = _tk('Swap mode is on, The wall is black but for the modules still to swap. Click to go to the switch above the swap list and turn it off.');
+const WHOLE_TAG_TIP = _tk('Whole wall is on, Every module is lit in one color and nothing else shows, so the highlight and marking wait. Click to go to the Whole wall switch above the swap list and turn it off.');
 // A held arrow key (owner, 2026-11-24): the hold steps on its own timer,
 // speeding up (idm-pad.js idmHoldStart), not at the system's key repeat.
 // The system repeats a held key at least every second or so, so a hold
@@ -204,10 +204,6 @@ export function idmSanitize(value, layer) {
 export function idmCopyLayout(layer) {
     if (!layer || !layer.idm || typeof layer.idm !== 'object' || Array.isArray(layer.idm)) return undefined;
     return { modulesX: idmCount(layer.idm.modulesX), modulesY: idmCount(layer.idm.modulesY), marks: {} };
-}
-
-function plural(n, word) {
-    return `${n} ${word}${n === 1 ? '' : 's'}`;
 }
 
 class _IdmLocator {
@@ -608,7 +604,7 @@ class _IdmLocator {
         if (st.blackNoteAt && now - st.blackNoteAt < BLACK_NOTE_MS) return;
         st.blackNoteAt = now;
         sendClientLog('idm_field_black_refused', { kept });
-        this._toast("Black can't be the field color: the modules would not show. Pick another color.");
+        this._toast(_t("Black can't be the field color: the modules would not show. Pick another color."));
     }
 
     // The field onto this window's project - and onto every history entry,
@@ -759,11 +755,11 @@ class _IdmLocator {
         const st = this._idmState();
         const list = this._idmPresets();
         if (list.includes(st.color)) {
-            this._toast('That color is already a preset.');
+            this._toast(_t('That color is already a preset.'));
             return false;
         }
         if (list.length >= PRESETS_MAX) {
-            this._toast(`Up to ${PRESETS_MAX} presets. Remove one first.`);
+            this._toast(_t('Up to {n} presets. Remove one first.', { n: PRESETS_MAX }));
             return false;
         }
         sendClientLog('idm_preset_add', { color: st.color });
@@ -801,15 +797,15 @@ class _IdmLocator {
             pick.className = 'idm-preset-pick' + (on ? ' active' : '');
             pick.dataset.idmPreset = c;
             pick.style.setProperty('--idm-sw', c);
-            pick.setAttribute('aria-label', `Mark color ${c}`);
+            pick.setAttribute('aria-label', _t('Mark color {color}', { color: c }));
             pick.setAttribute('aria-pressed', on ? 'true' : 'false');
-            pick.dataset.tooltip = `Mark color ${c}, Use this color for the next mark. Right-click it, or press its x, to remove it from the show's presets.`;
+            pick.dataset.tooltip = _t("Mark color {color}, Use this color for the next mark. Right-click it, or press its x, to remove it from the show's presets.", { color: c });
             const del = document.createElement('button');
             del.type = 'button';
             del.className = 'idm-preset-del';
             del.dataset.idmPresetDel = c;
-            del.setAttribute('aria-label', `Remove preset ${c}`);
-            del.dataset.tooltip = `Remove preset, Take ${c} off the show's mark color presets.`;
+            del.setAttribute('aria-label', _t('Remove preset {color}', { color: c }));
+            del.dataset.tooltip = _t("Remove preset, Take {color} off the show's mark color presets.", { color: c });
             del.textContent = '\u00d7';
             wrap.appendChild(pick);
             wrap.appendChild(del);
@@ -943,7 +939,7 @@ class _IdmLocator {
             btn.classList.toggle('active', sw.on);
             btn.setAttribute('aria-pressed', sw.on ? 'true' : 'false');
             const word = btn.querySelector('.idm-swap-state');
-            if (word) word.textContent = sw.on ? 'On' : 'Off';
+            if (word) word.textContent = sw.on ? _t('On') : _t('Off');
         }
         const whole = document.getElementById('idm-swap-whole');
         if (whole) {
@@ -966,9 +962,9 @@ class _IdmLocator {
         const tag = document.getElementById('idm-swap-tag');
         if (tag) {
             tag.hidden = !sw.on && !sw.whole;
-            tag.textContent = !sw.on ? 'Whole wall is on'
-                : sw.whole ? 'Swap mode is on · Whole wall' : 'Swap mode is on';
-            tag.dataset.tooltip = sw.on ? SWAP_TAG_TIP : WHOLE_TAG_TIP;
+            tag.textContent = !sw.on ? _t('Whole wall is on')
+                : sw.whole ? _t('Swap mode is on · Whole wall') : _t('Swap mode is on');
+            tag.dataset.tooltip = _t(sw.on ? SWAP_TAG_TIP : WHOLE_TAG_TIP);
         }
     }
 
@@ -995,7 +991,8 @@ class _IdmLocator {
         if (!st.swapNoteAt || now - st.swapNoteAt > SWAP_NOTE_MS) {
             st.swapNoteAt = now;
             const which = this._idmSwapOn() ? 'Swap mode' : 'Whole wall';
-            this._toast(`${which} is on. Turn it off to move the highlight or mark modules.`);
+            this._toast(this._idmSwapOn() ? _t('Swap mode is on. Turn it off to move the highlight or mark modules.')
+                : _t('Whole wall is on. Turn it off to move the highlight or mark modules.'));
             sendClientLog('idm_swap_refused', { by: this._idmSwapOn() ? 'swapMode' : 'wholeWall' },
                 { area: 'idm', msg: `${which} is on: a move or a mark was refused` });
         }
@@ -1204,7 +1201,7 @@ class _IdmLocator {
         if (!this._idmHighlightTarget()) this._idmResumeHover();
         const t = this._idmHighlightTarget();
         if (!t) {
-            this._toast('Move the highlight onto a module first.');
+            this._toast(_t('Move the highlight onto a module first.'));
             return false;
         }
         const layer = t.layer;
@@ -1524,7 +1521,7 @@ class _IdmLocator {
         // reads as none, and dropping it a moment later changes only them.
         const padOn = !!this._idmHl() || !!st.hoverLast;
         const ids = d
-            ? `${back ? 'From the back · ' : ''}${bottom ? 'Rows from the bottom · ' : ''}${d.screen} · ${d.ids}${marked ? ' · marked' : ''}`
+            ? `${back ? `${_t('From the back')} · ` : ''}${bottom ? `${_t('Rows from the bottom')} · ` : ''}${d.screen} · ${d.ids}${marked ? ` · ${_t('marked')}` : ''}`
             : '';
         const key = JSON.stringify([st.active, d && d.place, ids, padOn]);
         if (key === st.readoutKey) return;
@@ -1533,10 +1530,10 @@ class _IdmLocator {
         const where = document.getElementById('idm-hl-where');
         const status = document.getElementById('idm-status-readout');
         if (out) {
-            out.textContent = d ? d.place : 'No module highlighted';
+            out.textContent = d ? d.place : _t('No module highlighted');
             out.classList.toggle('idm-hl-none', !d);
         }
-        if (where) where.textContent = d ? ids : 'Point at a module, tap it, or use the arrows.';
+        if (where) where.textContent = d ? ids : _t('Point at a module, tap it, or use the arrows.');
         if (status) {
             status.textContent = d ? `${d.screen} · ${d.place}` : '';
             status.hidden = !d;
@@ -1627,7 +1624,7 @@ class _IdmLocator {
             return true;
         }
         if (!hit.cell) {
-            this._toast('A blanked cabinet has no modules to mark.');
+            this._toast(_t('A blanked cabinet has no modules to mark.'));
             return true;
         }
         const st = this._idmState();
@@ -1757,10 +1754,12 @@ class _IdmLocator {
         const lost = losing.reduce((n, c) => n + markCount(c.layer), 0);
         if (lost > 0) {
             const msg = losing.length === 1
-                ? `Changing the modules on ${losing[0].layer.name || 'this screen'} clears its ${plural(lost, 'mark')}. Continue?`
-                : `Changing the modules clears ${plural(lost, 'mark')} on ${losing.length} screens. Continue?`;
+                ? _tn('Changing the modules on {screen} clears its {n} mark. Continue?', 'Changing the modules on {screen} clears its {n} marks. Continue?', lost,
+                    { screen: losing[0].layer.name || _t('this screen') })
+                : _tn('Changing the modules clears {n} mark on {screens} screens. Continue?', 'Changing the modules clears {n} marks on {screens} screens. Continue?', lost,
+                    { screens: losing.length });
             const yes = await this.appConfirm(msg, {
-                id: 'idm-modules-confirm', title: 'Change the modules', okLabel: 'Change', danger: true,
+                id: 'idm-modules-confirm', title: _t('Change the modules'), okLabel: _t('Change'), danger: true,
             });
             if (!yes) {
                 this._idmRevertFields();
@@ -1796,7 +1795,7 @@ class _IdmLocator {
     _idmClearSelected() {
         const screens = this._idmSelectedScreens();
         if (!screens.some(l => markCount(l) + swappedCount(l) > 0)) {
-            this._toast(screens.length ? 'The selected screens have no marks.' : 'Select a screen first.');
+            this._toast(screens.length ? _t('The selected screens have no marks.') : _t('Select a screen first.'));
             return;
         }
         this._idmClearLayers(screens, 'Clear Screen Marks');
@@ -1809,11 +1808,11 @@ class _IdmLocator {
     async _idmClearAll() {
         const plan = idmClearListPlan(this.project, window.canvasRenderer);
         if (!plan.free.length) {
-            this._toast(plan.locked || 'There are no marks to clear.');
+            this._toast(plan.locked || _t('There are no marks to clear.'));
             return;
         }
         const yes = await this.appConfirm(plan.allText, {
-            id: 'idm-clear-all-confirm', title: 'Clear all marks', okLabel: 'Clear', danger: true,
+            id: 'idm-clear-all-confirm', title: _t('Clear all marks'), okLabel: _t('Clear'), danger: true,
         });
         if (!yes) return;
         // the screens as they are now, a lock taken since kept out
@@ -1831,7 +1830,7 @@ class _IdmLocator {
             return;
         }
         const yes = await this.appConfirm(plan.text, {
-            id: 'idm-clear-list-confirm', title: 'Clear the swap list', okLabel: 'Clear', danger: true,
+            id: 'idm-clear-list-confirm', title: _t('Clear the swap list'), okLabel: _t('Clear'), danger: true,
         });
         if (!yes) return;
         // the screens as they are now, a lock taken since kept out
@@ -1913,7 +1912,7 @@ class _IdmLocator {
         fields.hidden = screens.length === 0;
         if (!screens.length) return;
         const name = document.getElementById('idm-screen-name');
-        if (name) name.textContent = screens.length === 1 ? (screens[0].name || 'Screen') : `${screens.length} screens`;
+        if (name) name.textContent = screens.length === 1 ? (screens[0].name || _t('Screen')) : _tn('{n} screen', '{n} screens', screens.length);
         const put = (id, values) => {
             const el = document.getElementById(id);
             if (!el) return;
@@ -1937,7 +1936,7 @@ class _IdmLocator {
                 if (W <= 0 || H <= 0) return '';
                 return `${span(W, counts[i].x)} × ${span(H, counts[i].y)} px`;
             }));
-            size.textContent = sizes.size === 1 && [...sizes][0] ? `Each module: ${[...sizes][0]}` : '';
+            size.textContent = sizes.size === 1 && [...sizes][0] ? _t('Each module: {size}', { size: [...sizes][0] }) : '';
         }
     }
 
@@ -1992,7 +1991,7 @@ class _IdmLocator {
         if (!groups.length && !swapped) {
             const empty = document.createElement('div');
             empty.className = 'idm-empty';
-            empty.textContent = 'No marks. Click a module in the view to mark it.';
+            empty.textContent = _t('No marks. Click a module in the view to mark it.');
             host.appendChild(empty);
         }
         groups.forEach(g => this._idmListGroup(host, g, here, false));
@@ -2022,12 +2021,12 @@ class _IdmLocator {
     // listHeadings) and its Rows from switch, then a row per module, each
     // with its Swapped checkbox (checked on the Swapped list).
     _idmListGroup(host, g, here, swapped) {
-        const name = g.name || g.layer.name || 'Screen';
+        const name = g.name || g.layer.name || _t('Screen');
         const head = document.createElement('div');
         head.className = 'idm-group';
         const label = document.createElement('span');
         label.className = 'idm-group-name';
-        label.textContent = swapped ? `${name} · ${g.rows.length} swapped` : `${name} · ${plural(g.rows.length, 'mark')}`;
+        label.textContent = `${name} · ${swapped ? _t('{n} swapped', { n: g.rows.length }) : _tn('{n} mark', '{n} marks', g.rows.length)}`;
         head.appendChild(label);
         head.appendChild(this._idmRowsSwitch(g));
         host.appendChild(head);
@@ -2063,8 +2062,8 @@ class _IdmLocator {
             const tick = document.createElement('label');
             tick.className = 'idm-swap';
             tick.dataset.tooltip = swapped
-                ? 'Swapped, Uncheck it if this module still needs swapping: its mark goes back on the wall and the row back on the list above.'
-                : 'Swapped, Check it when this module has been replaced: its mark leaves the wall and the row moves to Swapped below. Uncheck it there to bring it back.';
+                ? _t('Swapped, Uncheck it if this module still needs swapping: its mark goes back on the wall and the row back on the list above.')
+                : _t('Swapped, Check it when this module has been replaced: its mark leaves the wall and the row moves to Swapped below. Uncheck it there to bring it back.');
             const box = document.createElement('input');
             box.type = 'checkbox';
             box.checked = swapped;
@@ -2072,9 +2071,9 @@ class _IdmLocator {
             // its own id, so a rebuild hands a pointer on its way to it
             // the new box (the guides find it again by id)
             box.id = `idm-${swapped ? 'swapped' : 'swap'}-${x.layer.id}-${x.key.replace(/,/g, '-')}`;
-            box.setAttribute('aria-label', `Swapped: ${words}`);
+            box.setAttribute('aria-label', _t('Swapped: {place}', { place: words }));
             tick.appendChild(box);
-            tick.appendChild(document.createTextNode('Swapped'));
+            tick.appendChild(document.createTextNode(_t('Swapped')));
             row.appendChild(go);
             row.appendChild(tick);
             host.appendChild(row);
@@ -2088,12 +2087,12 @@ class _IdmLocator {
         wrap.className = 'idm-rows';
         const word = document.createElement('span');
         word.className = 'idm-rows-label';
-        word.textContent = 'Rows from';
+        word.textContent = _t('Rows from');
         wrap.appendChild(word);
         const seg = document.createElement('span');
         seg.className = 'idm-seg idm-rows-seg';
         seg.setAttribute('role', 'group');
-        seg.setAttribute('aria-label', `${g.name || g.layer.name || 'Screen'}: rows counted from the`);
+        seg.setAttribute('aria-label', _t('{screen}: rows counted from the', { screen: g.name || g.layer.name || _t('Screen') }));
         ROWS_FROM.forEach(v => {
             const on = g.rowsFrom === v;
             const btn = document.createElement('button');
@@ -2102,10 +2101,10 @@ class _IdmLocator {
             btn.dataset.idmRows = v;
             btn.dataset.idmLayer = String(g.layer.id);
             btn.setAttribute('aria-pressed', on ? 'true' : 'false');
-            btn.textContent = v === 'bottom' ? 'Bottom' : 'Top';
+            btn.textContent = v === 'bottom' ? _t('Bottom') : _t('Top');
             btn.dataset.tooltip = v === 'bottom'
-                ? "Bottom, Count this screen's rows up from the bottom row, as for a wall stacked on the ground. A screen with a footer starts here."
-                : "Top, Count this screen's rows down from the top row, as for a flown wall.";
+                ? _t("Bottom, Count this screen's rows up from the bottom row, as for a wall stacked on the ground. A screen with a footer starts here.")
+                : _t("Top, Count this screen's rows down from the top row, as for a flown wall.");
             seg.appendChild(btn);
         });
         wrap.appendChild(seg);

@@ -58,7 +58,7 @@ const NOMINAL_NAMES = {
 export const DISTRO_SYSTEMS = [
     { id: '120/208', name: '120/208V 3φ', supply: '120/208V·3φ', region: 'us',
       vln: 120, vll: 208, legs: ['X', 'Y', 'Z'], voltage: 208, phase: 3 },
-    { id: '120/240', name: '120/240V 1φ split-phase', supply: '120/240V·1φ', region: 'us',
+    { id: '120/240', get name() { return _t('120/240V 1φ split-phase'); }, supply: '120/240V·1φ', region: 'us',
       vln: 120, vll: 240, legs: ['X', 'Y'], voltage: 240, phase: 1 },
     { id: '120', name: '120V 1φ', supply: '120V·1φ', region: 'us',
       vln: 120, vll: null, legs: [], voltage: 120, phase: 1 },
@@ -176,43 +176,45 @@ export const DISTRO_INPUTS = [
 // The breaker a new row starts with, by region.
 export const DEFAULT_BREAKER = { us: 20, eu: 16 };
 
-// The eleven presets (owner, 2026-10-16). Named plainly - what the face
+// The eleven presets (owner, 2026-10-16), their names read through _t where
+// they are listed; the one a distro keeps as its Type is the English.
+// Named plainly - what the face
 // is, never who builds it. Rows reference each other by id for pairing.
 const row = (id, connector, count, coupling, breakerA, pairedWith = null) =>
     ({ id, connector, count, coupling, breakerA, pairedWith });
 export const DISTRO_PRESETS = [
-    { id: 'us-200-4soca-3dup', name: '200A 3φ: 4 × Socapex 208V + 3 duplex',
+    { id: 'us-200-4soca-3dup', name: _tk('200A 3φ: 4 × Socapex 208V + 3 duplex'),
       system: '120/208', input: 'cam200', ratingA: 200,
       rows: [row('r1', 'soca', 4, 'll', 20), row('r2', 'edison', 6, 'ln', 20)] },
-    { id: 'us-200-4soca-6dup', name: '200A 3φ: 24 circuits 208V on Socapex + 6 duplex',
+    { id: 'us-200-4soca-6dup', name: _tk('200A 3φ: 24 circuits 208V on Socapex + 6 duplex'),
       system: '120/208', input: 'cam200', ratingA: 200,
       rows: [row('r1', 'soca', 4, 'll', 20), row('r2', 'edison', 12, 'ln', 20)] },
-    { id: 'us-400-8soca120-8soca208', name: '400A 3φ: 8 × Socapex 120V + 8 × Socapex 208V',
+    { id: 'us-400-8soca120-8soca208', name: _tk('400A 3φ: 8 × Socapex 120V + 8 × Socapex 208V'),
       system: '120/208', input: 'cam400', ratingA: 400,
       rows: [row('r1', 'soca', 8, 'ln', 20), row('r2', 'soca', 8, 'll', 20)] },
-    { id: 'us-200-6l2130-3dup', name: '200A 3φ: 6 × L21-30 + 3 duplex',
+    { id: 'us-200-6l2130-3dup', name: _tk('200A 3φ: 6 × L21-30 + 3 duplex'),
       system: '120/208', input: 'cam200', ratingA: 200,
       rows: [row('r1', 'l2130', 6, 'll', 20), row('r2', 'edison', 6, 'ln', 20)] },
-    { id: 'us-l2130-3true1', name: 'L21-30 spider: 3 × TRUE1 208V',
+    { id: 'us-l2130-3true1', name: _tk('L21-30 spider: 3 × TRUE1 208V'),
       system: '120/208', input: 'l2130', ratingA: 30,
       rows: [row('r1', 'true1', 3, 'll', 20)] },
-    { id: 'us-l2130-3dup', name: 'L21-30 spider: 3 duplex as 6 × 120V',
+    { id: 'us-l2130-3dup', name: _tk('L21-30 spider: 3 duplex as 6 × 120V'),
       system: '120/208', input: 'l2130', ratingA: 30,
       rows: [row('r1', 'edison', 6, 'ln', 20)] },
-    { id: 'us-200-6soca120-6dup', name: '200A 3φ: 6 × Socapex 120V + 6 duplex',
+    { id: 'us-200-6soca120-6dup', name: _tk('200A 3φ: 6 × Socapex 120V + 6 duplex'),
       system: '120/208', input: 'cam200', ratingA: 200,
       rows: [row('r1', 'soca', 6, 'ln', 20), row('r2', 'edison', 12, 'ln', 20)] },
-    { id: 'eu-63-3soca-true1', name: '63A 3φ: 3 × Socapex, one per phase + 1 TRUE1',
+    { id: 'eu-63-3soca-true1', name: _tk('63A 3φ: 3 × Socapex, one per phase + 1 TRUE1'),
       system: '230/400', input: 'cee63', ratingA: 63, phasing: 'whole-ln',
       rows: [row('r1', 'soca', 3, 'ln', 16), row('r2', 'true1', 1, 'ln', 16)] },
-    { id: 'eu-63-18true1', name: '63A 3φ: 18 × TRUE1',
+    { id: 'eu-63-18true1', name: _tk('63A 3φ: 18 × TRUE1'),
       system: '230/400', input: 'cee63', ratingA: 63,
       rows: [row('r1', 'true1', 18, 'ln', 16)] },
-    { id: 'eu-63-2soca-9schuko', name: '63A 3φ: 2 × Socapex or 2 × Harting 16E + 9 Schuko',
+    { id: 'eu-63-2soca-9schuko', name: _tk('63A 3φ: 2 × Socapex or 2 × Harting 16E + 9 Schuko'),
       system: '230/400', input: 'cee63', ratingA: 63,
       rows: [row('r1', 'soca', 2, 'ln', 16), row('r2', 'harting', 2, 'ln', 16, 'r1'),
              row('r3', 'schuko', 9, 'ln', 16)] },
-    { id: 'eu-400-6soca', name: '400A 3φ: 6 × Socapex, two per phase',
+    { id: 'eu-400-6soca', name: _tk('400A 3φ: 6 × Socapex, two per phase'),
       system: '230/400', input: 'powerlock400', ratingA: 400, phasing: 'whole-ln',
       rows: [row('r1', 'soca', 6, 'ln', 16)] },
 ];
@@ -223,8 +225,8 @@ export const DISTRO_PRESETS = [
 const WHOLE_MULTI_SCHEME = {
     id: 'whole-ln', lineToLine: false, order: 'whole multi',
     pattern: 'one multi per leg',
-    coupling: 'Line-to-neutral',
-    name: 'Line-to-neutral, whole multi on one leg (one multi per phase)',
+    get coupling() { return _t('Line-to-neutral'); },
+    get name() { return _t('Line-to-neutral, whole multi on one leg (one multi per phase)'); },
     where: 'UK and EU distros wired one Socapex per phase.',
 };
 
@@ -360,7 +362,7 @@ class _DistroSystems {
     // the rating; empty where the limit IS the rating.
     distroMainLimitNote(rule) {
         if (!rule || rule.pct >= 1) return '';
-        return `${Math.round(rule.pct * 100)}% of ${+rule.ratingA.toFixed(1)} A`;
+        return _t('{pct}% of {rating} A', { pct: Math.round(rule.pct * 100), rating: +rule.ratingA.toFixed(1) });
     }
 
     // The legs a distro has, as the stores key them: X/Y/Z on three-phase,
@@ -466,10 +468,16 @@ class _DistroSystems {
         if (this.systemVoltsFor(sys, at) !== null) return null;
         const v = this.voltageNumber(at);
         const figures = this._systemFigures(sys);
-        return `${layer.name} runs at ${v}V, and ${this.distroLabel(d)} gives `
-            + `${figures.map(f => `${f}V`).join(' or ')}. `
-            + `Set the screen to ${this._nearestFigure(figures, v)}V.`;
-    }
+            return _t('{screen} runs at {volts}V, and {distro} gives {gives}. Set the screen to {set}V.',
+                { screen: layer.name, volts: v, distro: this.distroLabel(d), gives: this._orText(figures.map(f => `${f}V`)),
+                  set: this._nearestFigure(figures, v) });
+        }
+
+        // "120V or 208V".
+        _orText(list) {
+            return list.length < 2 ? list.join('')
+                : _t('{first} or {last}', { first: list.slice(0, -1).join(', '), last: list[list.length - 1] });
+        }
 
     // ---- connectors, inputs ------------------------------------------------
 
@@ -897,7 +905,7 @@ class _DistroSystems {
             else breakouts = ['soca-edison', 'soca-true1', 'soca-powercon'];
         }
         return {
-            id: `face:${box.rowId}`, name, sub: conn.kind === 'direct' ? 'direct' : conn.name,
+            id: `face:${box.rowId}`, name, sub: conn.kind === 'direct' ? _t('direct') : conn.name,
             glyph: conn.glyph, faces: [], volts: [volts], breakouts,
             badge: name.toUpperCase(), boxSize: box.size, feedLegA: conn.feedLegA || 0,
             face: true, kind: conn.kind, connectorId: conn.id, coupling: box.coupling,
@@ -944,18 +952,18 @@ class _DistroSystems {
     // drop may feed the circuits from this box as another kind of source
     // (a voltage or breakout that differs) rather than refuse.
     faceBoxEligible(d, box, layer, spec = null) {
-        if (!box || !layer) return { ok: false, why: 'no output' };
+        if (!box || !layer) return { ok: false, why: _t('no output') };
         const v = spec ? this.voltageNumber(spec.volts) : this.voltageNumber(layer.powerVoltage);
         const type = this.faceBoxType(d, box);
         if (v > 0 && !this.voltsMatch(v, box.volts)) {
             const sys = this.distroSystem(d);
             if (box.conn.id === 'stagepin' && sys.vll && this.voltsMatch(v, sys.vll)) {
-                return { ok: false, why: `${layer.name} runs at ${v}V, and stage pin is never `
-                    + `${sys.vll}V (ANSI E1.24)` };
+                return { ok: false, why: _t('{screen} runs at {volts}V, and stage pin is never {vll}V (ANSI E1.24)',
+                                         { screen: layer.name, volts: v, vll: sys.vll }) };
             }
-            return { ok: false, mixable: true, why: `${layer.name} runs at ${v}V, and `
-                + `${this.distroBoxName(d, box.number)} (${type.name}) gives ${box.volts}V. `
-                + `Set the screen to ${box.volts}V.` };
+            return { ok: false, mixable: true, why: _t('{screen} runs at {volts}V, and {output} ({type}) gives {gives}V. Set the screen to {gives}V.',
+                                             { screen: layer.name, volts: v, output: this.distroBoxName(d, box.number),
+                                               type: type.name, gives: box.volts }) };
         }
         // An L6-20 breakout takes an L6-20 cable off the distro's L6-20
         // output and nothing else (the owner's ruling, 2026-11-03: "L620
@@ -966,14 +974,26 @@ class _DistroSystems {
         if (box.kind === 'multi') {
             const bt = spec ? spec.breakout : this.getPowerBreakout(layer);
             if (!type.breakouts.includes(bt.id)) {
-                return { ok: false, mixable: true, why: `${layer.name} is set to `
-                    + `${this._breakoutShortName(bt)}, and ${this._aAn(type.name)} ${type.name} breaks out to `
-                    + `${box.conn.id === 'l2130' ? 'an L21-30 box'
-                        : (box.conn.id === 'l2130e' ? 'an L21-30 Edison box' : 'a six-circuit multi')}; `
-                    + 'change its breakout first' };
+                return { ok: false, mixable: true, breakout: true, why: this._breakoutRefusalText(layer, bt, type, box.conn.id) };
             }
         }
         return { ok: true };
+    }
+
+    // Why a screen's breakout keeps it off a multi output of `type`.
+    _breakoutRefusalText(layer, bt, type, connId) {
+        const say = { screen: layer.name, breakout: this._breakoutShortName(bt), type: type.name };
+        const an = this._aAn(type.name) === 'an';
+        if (connId === 'l2130') {
+            return an ? _t('{screen} is set to {breakout}, and an {type} breaks out to an L21-30 box; change its breakout first', say)
+                : _t('{screen} is set to {breakout}, and a {type} breaks out to an L21-30 box; change its breakout first', say);
+        }
+        if (connId === 'l2130e') {
+            return an ? _t('{screen} is set to {breakout}, and an {type} breaks out to an L21-30 Edison box; change its breakout first', say)
+                : _t('{screen} is set to {breakout}, and a {type} breaks out to an L21-30 Edison box; change its breakout first', say);
+        }
+        return an ? _t('{screen} is set to {breakout}, and an {type} breaks out to a six-circuit multi; change its breakout first', say)
+            : _t('{screen} is set to {breakout}, and a {type} breaks out to a six-circuit multi; change its breakout first', say);
     }
 
     // Why a screen on the L6-20 breakout cannot take an output of
@@ -983,8 +1003,8 @@ class _DistroSystems {
         if (!layer || connId === 'l620') return null;
         const bt = spec ? spec.breakout : this.getPowerBreakout(layer);
         if (!bt || bt.id !== 'soca-l620') return null;
-        return `${layer.name} is set to ${this._breakoutShortName(bt)}: its circuits take `
-            + "an L6-20 cable off a distro's L6-20 output. Drag an L6-20 output onto a circuit";
+        return _t("{screen} is set to {breakout}: its circuits take an L6-20 cable off a distro's L6-20 output. "
+            + 'Drag an L6-20 output onto a circuit', { screen: layer.name, breakout: this._breakoutShortName(bt) });
     }
 
     // The number an AUTO multi (no pin) takes on a face distro: the first
@@ -1221,7 +1241,7 @@ class _DistroSystems {
         const L = { X: 'L1', Y: 'L2', Z: 'L3' };
         const pattern = sc.pattern.split(' ').map(w => (/^[XYZ]+$/.test(w)
             ? w.split('').map(k => L[k]).join('-') : w)).join(' ');
-        return sc.name.split(`(${sc.pattern})`).join(`(${pattern})`);
+        return sc.name.split(sc.pattern).join(pattern);
     }
 
     // The amps one multi draws on a SINGLE-HOT distro (120V, 230V): its
@@ -1402,8 +1422,8 @@ class _DistroSystems {
         const name = this.distroLabel(d);
         if (!sys) {
             out.push({ mild: true,
-                       text: `${name} is ${this.distroSystemName(d)}. Pick its system `
-                           + '(120/208V, 120/240V, 120V, 230/400V or 230V) behind its ⚙.' });
+                       text: _t('{distro} is {system}. Pick its system (120/208V, 120/240V, 120V, 230/400V or 230V) behind its ⚙.',
+                                                 { distro: name, system: this.distroSystemName(d) }) });
             return out;
         }
         const face = this.distroFace(d);
@@ -1425,8 +1445,9 @@ class _DistroSystems {
             for (const r of face.rows) {
                 if (r.connector === 'powerconxx' && sys.region === 'us'
                         && r.coupling === 'll' && sys.vll > 127) {
-                    say(`xx:${r.id}`, `powerCON XX is only US-listed to 127V, and ${name}'s `
-                        + `${r.count} powerCON XX output${r.count === 1 ? '' : 's'} run at ${sys.vll}V.`);
+                    say(`xx:${r.id}`, _tn("powerCON XX is only US-listed to 127V, and {distro}'s {n} powerCON XX output run at {volts}V.",
+                        "powerCON XX is only US-listed to 127V, and {distro}'s {n} powerCON XX outputs run at {volts}V.",
+                        r.count, { distro: name, volts: sys.vll }));
                 }
                 // A typed rating past the maker's (owner, 2026-11-11): the
                 // checks read the maker's, and the strip says so.
@@ -1434,8 +1455,8 @@ class _DistroSystems {
                 const raised = info && info.boxes.length ? this.faceRatingRaised(d, info.boxes[0]) : null;
                 if (raised) {
                     const cn = this._faceConnName(info.boxes[0]);
-                    say(`raised:${r.id}`, `${name}'s ${cn} row is typed ${+raised.typed.toFixed(1)} A, past `
-                        + `the ${cn}'s own ${raised.maker} A. The checks use ${raised.maker} A.`, true);
+                    say(`raised:${r.id}`, _t("{distro}'s {connector} row is typed {typed} A, past the {connector}'s own {maker} A. The checks use {maker} A.",
+                        { distro: name, connector: cn, typed: +raised.typed.toFixed(1), maker: raised.maker }), true);
                 }
             }
             const physical = new Map();     // key -> [{c, label}]
@@ -1453,8 +1474,9 @@ class _DistroSystems {
             };
             for (const c of circuits) {
                 if (!c.box) {
-                    say(`past:${c.s.number}`, `${this.distroBoxName(d, c.s.number)} is not on ${name}'s face: `
-                        + `it has ${face.boxes.length} output${face.boxes.length === 1 ? '' : 's'}.`);
+                    say(`past:${c.s.number}`, _tn("{output} is not on {distro}'s face: it has {n} output.",
+                        "{output} is not on {distro}'s face: it has {n} outputs.", face.boxes.length,
+                        { output: this.distroBoxName(d, c.s.number), distro: name }));
                     continue;
                 }
                 // A multi of several circuits on a one-circuit direct
@@ -1470,16 +1492,13 @@ class _DistroSystems {
                     // output's whole count, as the pull sheet and the
                     // distro sheet do, and names the hidden holder (round
                     // 8). An over-capacity line below names it already.
-                    const all = cr && cr.circuits > c.s.legs.length
-                        ? `, and ${where} carries ${cr.circuits} circuits in all` : '';
+                    const all = cr && cr.circuits > c.s.legs.length ? cr.circuits : 0;
                     const held = cr && !this._crowdCapacityText(d, cr)
                         ? this._hiddenHolderClause(cr.members) : '';
-                    say(`dir:${c.layer.id}:${c.s.soca}`, `${c.layer.name}'s ${c.s.legs.length} `
-                        + `circuits are on ${where}, ${this._aAn(conn)} ${conn} `
-                        + `that takes one circuit only${all}. Move it to a multi output.${held}`);
+                    say(`dir:${c.layer.id}:${c.s.soca}`, this._oneCircuitOutputText(conn, { screen: c.layer.name, n: c.s.legs.length, output: where, connector: conn, all }) + held);
                 }
                 const elig = this.faceBoxEligible(d, c.box, c.layer, c.s.spec || null);
-                if (!elig.ok && !/breakout/.test(elig.why)) say(`fv:${c.layer.id}:${c.box.number}`, elig.why);
+                if (!elig.ok && !elig.breakout) say(`fv:${c.layer.id}:${c.box.number}`, elig.why);
                 const key = this._facePhysical(face, c.box, c.tail).key;
                 const arr = physical.get(key) || [];
                 arr.push(c);
@@ -1496,8 +1515,7 @@ class _DistroSystems {
                 const label = list.map(c => c.leg.label).join(' + ');
                 const numbers = new Set(list.map(c => c.box.number));
                 if (numbers.size > 1) {
-                    say(`pair:${key}`, `${label} are one circuit on two connectors (paired). `
-                        + 'Patch it to one or the other.');
+                    say(`pair:${key}`, _t('{circuits} are one circuit on two connectors (paired). Patch it to one or the other.', { circuits: label }));
                 }
                 const lim = limitOf(box);
                 // Planned by average power (owner, 2026-12-14), every
@@ -1509,19 +1527,19 @@ class _DistroSystems {
                     ? list.reduce((t, c) => t + (Number(c.leg.ampsAvg) || 0), 0) : null;
                 const readsAvg = ampsAvg != null && list.every(c => c.leg.readsAvg)
                     && typeof this.circuitAvgText === 'function';
+                const reads = { circuits: label, amps: amps.toFixed(1), breaker: lim.breakerA, limit: +lim.amps.toFixed(1) };
                 const avgSaid = readsAvg ? this.circuitAvgText(ampsAvg, lim.breakerA) : '';
                 if (readsAvg) {
                     if (ampsAvg > lim.amps + 1e-9) {
                         say(`brk:${key}`, sys.region === 'us' && lim.pct < 1
-                            ? `${label} draws ${avgSaid} at average power (${amps.toFixed(1)} A at max), `
-                                + `over the 80% continuous limit (${+lim.amps.toFixed(1)} A)`
-                            : `${label} draws ${avgSaid} at average power (${amps.toFixed(1)} A at max): OVER`);
+                            ? _t('{circuits} draws {average} at average power ({amps} A at max), over the 80% continuous limit ({limit} A)',
+                                 { ...reads, average: avgSaid })
+                            : _t('{circuits} draws {average} at average power ({amps} A at max): OVER', { ...reads, average: avgSaid }));
                     }
                 } else if (amps > lim.amps + 1e-9) {
                     say(`brk:${key}`, sys.region === 'us' && lim.pct < 1
-                        ? `${label} draws ${amps.toFixed(1)} A on a ${lim.breakerA} A breaker, `
-                            + `over the 80% continuous limit (${+lim.amps.toFixed(1)} A)`
-                        : `${label} draws ${amps.toFixed(1)} A on a ${lim.breakerA} A breaker: OVER`);
+                        ? _t('{circuits} draws {amps} A on a {breaker} A breaker, over the 80% continuous limit ({limit} A)', reads)
+                        : _t('{circuits} draws {amps} A on a {breaker} A breaker: OVER', reads));
                 }
                 for (const c of list) {
                     // An Edison output holds a cord-and-plug load to 80% of
@@ -1533,16 +1551,14 @@ class _DistroSystems {
                         const lim = et.ratingA * 0.8;
                         if (amps > lim + 1e-9) {
                             const where = this.distroBoxName(d, c.box.number);
-                            say(`ed:${key}:${c.box.number}`, `${label} draws ${amps.toFixed(1)} A on `
-                                + `${where}, an Edison ${et.name} (${+lim.toFixed(1)} A continuous): OVER.`
-                                + (et.picked ? (et.id === '5-15' ? ' Move panels off it, or use a 5-20 output.'
-                                    : ' Move panels off it.')
-                                    : ' The output reads 5-15 until you pick: if its outlets are 5-20, '
-                                        + 'pick 5-20 behind the ⚙; else Repack at 5-15.'),
+                            say(`ed:${key}:${c.box.number}`, `${_t('{circuits} draws {amps} A on {output}, an Edison {type} ({limit} A continuous): OVER.',
+                                    { circuits: label, amps: amps.toFixed(1), output: where, type: et.name, limit: +lim.toFixed(1) })} `
+                            + (!et.picked ? _t('The output reads 5-15 until you pick: if its outlets are 5-20, pick 5-20 behind the ⚙; else Repack at 5-15.')
+                                : et.id === '5-15' ? _t('Move panels off it, or use a 5-20 output.') : _t('Move panels off it.')),
                                 false, et.picked ? null : {
-                                    label: 'Repack at 5-15',
-                                    title: `Mark ${this.distroLabel(d)}'s Edison outputs 5-15: the `
-                                        + 'screens on them repack to 12 A a circuit. One undoable step.',
+                                    label: _t('Repack at 5-15'),
+                                    title: _t("Mark {distro}'s Edison outputs 5-15: the screens on them repack to 12 A a circuit. One undoable step.",
+                                              { distro: this.distroLabel(d) }),
                                     run: () => {
                                         this.setDistroEdisonType(d.id, null, '5-15');
                                         if (typeof this.renderHardwareDock === 'function') this.renderHardwareDock();
@@ -1553,8 +1569,7 @@ class _DistroSystems {
                     }
                     const rating = this.faceConnectorRatingA(d, c.box);
                     if (rating != null && amps > rating + 1e-9 && c.box.kind === 'direct') {
-                        say(`conn:${key}:${c.box.number}`, `${label} draws ${amps.toFixed(1)} A, and `
-                            + `${this._aAn(c.box.conn.short)} ${c.box.conn.short} is rated ${rating} A here`);
+                        say(`conn:${key}:${c.box.number}`, this._connectorOverText(c.box.conn.short, { circuits: label, amps: amps.toFixed(1), rating }));
                     }
                 }
             }
@@ -1580,9 +1595,8 @@ class _DistroSystems {
                 if (text) {
                     say(`cap:${cr.number}`, held ? `${text}.${held}` : text);
                 } else if (!cr.members.some(m => !m.hidden && m.legs > cr.box.size)) {
-                    say(`cap:${cr.number}`, `${cr.where} ${cr.box.conn.short} carries ${cr.circuits} `
-                        + `circuits, and it takes ${this._circuitsWord(cr.box.size)} only. `
-                        + `Move one to a multi output.${held}`);
+                    say(`cap:${cr.number}`, _t('{output} {connector} carries {n} circuits, and it takes {circuits} only. Move one to a multi output.',
+                       { output: cr.where, connector: cr.box.conn.short, n: cr.circuits, circuits: this._circuitsWord(cr.box.size) }) + held);
                 }
             }
         }
@@ -1735,14 +1749,15 @@ class _DistroSystems {
     // circuits 1-4: 25 A breaker on TRUE1 (20 A). ..."
     _breakerOverSentence(list) {
         const g = list[0];
-        const who = list.map(x => `${x.layer.name} circuit${x.circuits.length === 1 ? '' : 's'} `
-            + this._circuitRanges(x.circuits));
-        const names = who.length > 1 ? `${who.slice(0, -1).join(', ')} and ${who[who.length - 1]}` : who[0];
-        const rated = g.maxA !== g.ratingA
-            ? `${g.ratingA} A, on up to a ${g.maxA} A breaker` : `${g.ratingA} A`;
-        return `${names}: ${+g.breakerA.toFixed(1)} A breaker on `
-            + `${g.item} (${rated}). Use a ${g.maxA} A breaker or a connector rated for `
-            + `${+g.breakerA.toFixed(1)} A.`;
+        const circuits = _tList(list.map(x => (x.circuits.length === 1
+            ? _t('{screen} circuit {n}', { screen: x.layer.name, n: this._circuitRanges(x.circuits) })
+            : _t('{screen} circuits {circuits}', { screen: x.layer.name, circuits: this._circuitRanges(x.circuits) }))));
+        const say = { circuits, breaker: +g.breakerA.toFixed(1), connector: g.item, rating: g.ratingA, max: g.maxA };
+        return g.maxA !== g.ratingA
+            ? _t('{circuits}: {breaker} A breaker on {connector} ({rating} A, on up to a {max} A breaker). '
+                + 'Use a {max} A breaker or a connector rated for {breaker} A.', say)
+            : _t('{circuits}: {breaker} A breaker on {connector} ({rating} A). '
+                + 'Use a {max} A breaker or a connector rated for {breaker} A.', say);
     }
 
     // The checks as the strip and a distro's sheet say them: the screens
@@ -1775,10 +1790,29 @@ class _DistroSystems {
     _hiddenHolderClause(members) {
         const hidden = [...new Set((members || []).filter(m => m.hidden).map(m => m.layer.name))];
         if (!hidden.length) return '';
-        const list = hidden.length === 1 ? hidden[0]
-            : `${hidden.slice(0, -1).join(', ')} and ${hidden[hidden.length - 1]}`;
-        return ` ${list} ${hidden.length === 1 ? 'is hidden and still holds' : 'are hidden and still hold'} it.`;
-    }
+            return ` ${hidden.length === 1 ? _t('{screen} is hidden and still holds it.', { screen: hidden[0] })
+                : _t('{screens} are hidden and still hold it.', { screens: _tList(hidden) })}`;
+        }
+
+        // A multi on an output that takes one circuit: `all`, the output's whole
+        // count, where other multis sit on it too.
+        _oneCircuitOutputText(conn, say) {
+            if (this._aAn(conn) === 'an') {
+                return say.all
+                    ? _t("{screen}'s {n} circuits are on {output}, an {connector} that takes one circuit only, and {output} carries {all} circuits in all. Move it to a multi output.", say)
+                    : _t("{screen}'s {n} circuits are on {output}, an {connector} that takes one circuit only. Move it to a multi output.", say);
+            }
+            return say.all
+                ? _t("{screen}'s {n} circuits are on {output}, a {connector} that takes one circuit only, and {output} carries {all} circuits in all. Move it to a multi output.", say)
+                : _t("{screen}'s {n} circuits are on {output}, a {connector} that takes one circuit only. Move it to a multi output.", say);
+        }
+
+        // A circuit past its connector's rating.
+        _connectorOverText(connector, say) {
+            return this._aAn(connector) === 'an'
+                ? _t('{circuits} draws {amps} A, and an {connector} is rated {rating} A here', { ...say, connector })
+                : _t('{circuits} draws {amps} A, and a {connector} is rated {rating} A here', { ...say, connector });
+        }
 
     // "a" or "an" before a connector or box name, as it is said: "an
     // L21-30", "an Edison", "a TRUE1", "a Socapex 208V". The one rule
@@ -1847,14 +1881,17 @@ class _DistroSystems {
     }
 
     _fanWord(n) {
-        return ({ 1: 'one', 3: 'three', 6: 'six' })[n] || String(n);
+        return n === 1 ? _tc('one', 'circuits an output holds') : n === 3 ? _tc('three', 'circuits an output holds')
+            : n === 6 ? _tc('six', 'circuits an output holds') : String(n);
     }
 
     // The tray's and the checks' line: "PD 4 has more circuits than the six
     // a Socapex 208V holds. WALL A is hidden and still holds it."
     _boxOverflowText(ov) {
-        return `${ov.where} has more circuits than the ${this._fanWord(ov.size)} `
-            + `${this._aAn(ov.type.name)} ${ov.type.name} holds.${this._hiddenHolderClause(ov.members)}`;
+        const say = { output: ov.where, n: this._fanWord(ov.size), type: ov.type.name };
+        return (this._aAn(ov.type.name) === 'an'
+            ? _t('{output} has more circuits than the {n} an {type} holds.', say)
+            : _t('{output} has more circuits than the {n} a {type} holds.', say)) + this._hiddenHolderClause(ov.members);
     }
 
     // ---- crowded outputs (owner, 2026-10-18) -------------------------------
@@ -1939,8 +1976,8 @@ class _DistroSystems {
     _crowdCapacityText(d, cr) {
         const cap = this._crowdCapacityA(d, cr.box);
         if (cap == null || !(cr.amps > cap + 1e-9)) return null;
-        return `${cr.where} ${cr.box.conn.short} at `
-            + `${cr.amps.toFixed(1)} A of ${+cap.toFixed(1)} A: over capacity`;
+        return _t('{output} {connector} at {amps} A of {limit} A: over capacity',
+            { output: cr.where, connector: cr.box.conn.short, amps: cr.amps.toFixed(1), limit: +cap.toFixed(1) });
     }
 
     // The distro a patch would make, for asking - never stored: its system
@@ -1980,15 +2017,15 @@ class _DistroSystems {
     _crowdWho(members) {
         const names = [...new Set(members.map(m => m.layer.name))];
         if (members.length === 1) {
-            return `${names[0]}'s ${members[0].legs}-circuit multi`;
-        }
-        const list = names.length === 1 ? `${names[0]}'s`
-            : names.slice(0, -1).map(n => `${n}'s`).join(', ') + ` and ${names[names.length - 1]}'s`;
-        return `${list} multis`;
+                return _t("{screen}'s {n}-circuit multi", { screen: names[0], n: members[0].legs });
+            }
+            return names.length === 1 ? _t("{screen}'s multis", { screen: names[0] })
+                : _t('{owners} multis', { owners: _tList(names.map(n => _t("{screen}'s", { screen: n }))) });
     }
 
     _circuitsWord(n) {
-        return ({ 1: 'one circuit', 3: 'three circuits', 6: 'six circuits' })[n] || `${n} circuits`;
+        return n === 1 ? _t('one circuit') : n === 3 ? _t('three circuits') : n === 6 ? _t('six circuits')
+            : _t('{n} circuits', { n });
     }
 
     // The ask: which multis sit where, what the output would become, and
@@ -2008,10 +2045,12 @@ class _DistroSystems {
         const lines = made.map(cr => {
             const where = cr.where;
             const cap = this._crowdCapacityText(d, cr);
-            return `<p style="margin:0 0 8px;">${esc(this._crowdWho(cr.members))} `
-                + `${cr.members.length === 1 ? 'is' : 'are'} on ${esc(where)}.`
-                + `${esc(this._hiddenHolderClause(cr.members))} ${esc(where)} would become `
-                + `${this._aAn(cr.box.conn.short)} ${esc(cr.box.conn.short)}, which carries ${this._circuitsWord(cr.box.size)}.</p>`
+            const say = { multis: this._crowdWho(cr.members), output: where, connector: cr.box.conn.short,
+                          circuits: this._circuitsWord(cr.box.size) };
+            return `<p style="margin:0 0 8px;">${cr.members.length === 1 ? _h('{multis} is on {output}.', say) : _h('{multis} are on {output}.', say)}`
+                + `${esc(this._hiddenHolderClause(cr.members))} ${this._aAn(cr.box.conn.short) === 'an'
+                    ? _h('{output} would become an {connector}, which carries {circuits}.', say)
+                    : _h('{output} would become a {connector}, which carries {circuits}.', say)}</p>`
                 + (cap ? `<p class="crowd-cap" style="margin:0 0 8px; color:#e05050;">${esc(cap)}</p>` : '');
         }).join('');
         const where = [...new Set(made.map(cr => cr.where))].join(', ');
@@ -2023,16 +2062,21 @@ class _DistroSystems {
         // are named by their own screens when that is not the locked one.
         const lockNames = typeof this._lockedErrorNames === 'function'
             ? this._lockedErrorNames(locked) : locked.map(l => l.name);
-        const listOf = (xs) => (xs.length < 2 ? xs.join('')
-            : `${xs.slice(0, -1).join(', ')} and ${xs[xs.length - 1]}`);
         const ownLocks = locked.every(l => l.locked);
-        const whose = ownLocks
-            ? (locked.length === 1 ? 'its multi' : 'their multis')
-            : `${listOf(locked.map(l => `${l.name}'s`))} ${locked.length === 1 ? 'multi' : 'multis'}`;
+        const one = lockNames.length === 1;
+        const lockSay = { screens: _tList(lockNames),
+                          multis: ownLocks ? '' : locked.length === 1 ? _t("{screen}'s multi", { screen: locked[0].name })
+                              : _t('{owners} multis', { owners: _tList(locked.map(l => _t("{screen}'s", { screen: l.name }))) }) };
+        const lockText = !ownLocks
+            ? (locked.length === 1
+                ? (one ? _h('{screens} is locked, so {multis} cannot come off. Unlock to take it off, or cancel the change.', lockSay)
+                    : _h('{screens} are locked, so {multis} cannot come off. Unlock to take it off, or cancel the change.', lockSay))
+                : (one ? _h('{screens} is locked, so {multis} cannot come off. Unlock to take them off, or cancel the change.', lockSay)
+                    : _h('{screens} are locked, so {multis} cannot come off. Unlock to take them off, or cancel the change.', lockSay)))
+            : one ? _h('{screens} is locked, so its multi cannot come off. Unlock to take it off, or cancel the change.', lockSay)
+                : _h('{screens} are locked, so their multis cannot come off. Unlock to take them off, or cancel the change.', lockSay);
         const lockNote = locked.length
-            ? `<p class="crowd-locked" style="margin:8px 0 0; color:#dcb968;">${esc(listOf(lockNames))} `
-                + `${lockNames.length === 1 ? 'is' : 'are'} locked, so ${esc(whose)} `
-                + 'cannot come off. Unlock to take it off, or cancel the change.</p>'
+            ? `<p class="crowd-locked" style="margin:8px 0 0; color:#dcb968;">${lockText}</p>`
             : '';
         const el = document.createElement('div');
         el.id = ID;
@@ -2041,12 +2085,12 @@ class _DistroSystems {
         el.innerHTML = `
 <div class="modal-content" style="background:#252525; border-radius:8px; padding:0; width:520px; max-width:94vw; margin:100px auto; border:1px solid #6a2c2c; overflow:hidden;">
   <div style="padding:14px 20px; border-bottom:1px solid #3a3a3a;">
-    <h2 style="margin:0; font-size:15px; letter-spacing:0.5px; color:#ff9a9a;">A MULTI WOULD SIT ON A ONE-CIRCUIT OUTPUT</h2>
+    <h2 style="margin:0; font-size:15px; letter-spacing:0.5px; color:#ff9a9a;">${_h('A MULTI WOULD SIT ON A ONE-CIRCUIT OUTPUT')}</h2>
   </div>
   <div style="padding:16px 20px; font-size:12px; line-height:1.55; color:#d8d8d8;">${lines}${lockNote}</div>
   <div style="display:flex; flex-wrap:wrap; gap:8px; justify-content:flex-end; padding:0 20px 16px;">
-    <button class="btn btn-secondary crowd-cancel">Cancel the change</button>
-    ${locked.length ? '' : `<button class="btn crowd-take">Take ${esc(who)} off ${esc(where)} and apply the change</button>`}
+    <button class="btn btn-secondary crowd-cancel">${_h('Cancel the change')}</button>
+    ${locked.length ? '' : `<button class="btn crowd-take">${_h('Take {multis} off {output} and apply the change', { multis: who, output: where })}</button>`}
   </div>
 </div>`;
         document.body.appendChild(el);
@@ -2120,20 +2164,25 @@ class _DistroSystems {
         }
         if (s.legs.length + others <= box.size) return null;
         const where = this.distroBoxName(d, n);
-        const an = this._aAn(box.conn.short);
+        const an = this._aAn(box.conn.short) === 'an';
+        const say = { screen: layer.name, n: s.legs.length, output: where, connector: box.conn.short,
+                      circuits: this._circuitsWord(box.size) };
         // The output already full because of a hidden screen's multi (it
         // keeps its slot, round 6) names that screen, as the tray does.
-        return s.legs.length > box.size
-            ? `${layer.name}'s ${s.legs.length}-circuit multi cannot go on ${where}: `
-                + `${an} ${box.conn.short} carries ${this._circuitsWord(box.size)}. Use a multi output.`
-            : `${where} already carries its ${this._circuitsWord(box.size)}, and `
-                + `${an} ${box.conn.short} takes no more.${this._hiddenHolderClause(holders)}`;
+        if (s.legs.length > box.size) {
+            return an ? _t("{screen}'s {n}-circuit multi cannot go on {output}: an {connector} carries {circuits}. Use a multi output.", say)
+                : _t("{screen}'s {n}-circuit multi cannot go on {output}: a {connector} carries {circuits}. Use a multi output.", say);
+        }
+        return (an ? _t('{output} already carries its {circuits}, and an {connector} takes no more.', say)
+            : _t('{output} already carries its {circuits}, and a {connector} takes no more.', say)) + this._hiddenHolderClause(holders);
     }
 
-    _sayCrowdRefusal(text) {
+    // (`say` gives the sentence; the log keeps it in English)
+    _sayCrowdRefusal(say) {
+        const text = say();
         if (typeof this._toast === 'function') this._toast(text, true);
         if (typeof this._dockSay === 'function') this._dockSay(text);
-        sendClientLog('distro_crowding_refused', { text });
+        sendClientLog('distro_crowding_refused', { text: lrdI18n.within('en', say) });
     }
 
     // ---- presets ---------------------------------------------------------
@@ -2198,11 +2247,12 @@ class _DistroSystems {
         const clean = String(name || '').trim();
         if (!d || !clean) return Promise.resolve(null);
         return this._distroPresetRequest('PUT',
-            { name: clean, distro: this._distroPresetBody(d) }, 'Preset not saved');
+            { name: clean, distro: this._distroPresetBody(d) },
+            (why) => _t('Preset not saved: {why}.', { why }));
     }
 
     deleteDistroPreset(name) {
-        return this._distroPresetRequest('DELETE', { name }, 'Preset not deleted');
+        return this._distroPresetRequest('DELETE', { name }, (why) => _t('Preset not deleted: {why}.', { why }));
     }
 
     // One preset request. A refusal rejects with a sentence that says why:
@@ -2213,14 +2263,12 @@ class _DistroSystems {
             method, headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify(payload),
         }).catch(() => {
-            throw new Error(`${failed}: the app's server could not be reached.`);
+            throw new Error(failed(_t("the app's server could not be reached")));
         }).then(r => r.text().then(text => {
             let j = null;
             try { j = JSON.parse(text); } catch (e) { j = null; }
             if (!r.ok || !j || typeof j !== 'object') {
-                const why = j && typeof j.error === 'string' && j.error
-                    ? j.error : `the server said ${r.status}`;
-                throw new Error(`${failed}: ${why}.`);
+                throw new Error(failed(_tError(j, _t('the server said {status}', { status: r.status }))));
             }
             this._customDistroPresets = Array.isArray(j.presets) ? j.presets : [];
             return this._customDistroPresets;
@@ -2258,7 +2306,7 @@ class _DistroSystems {
         const r0 = this._distroGearRow();
         r0.classList.add('hw-pop-supply');
         r0.style.marginTop = '0';
-        r0.appendChild(cap('Type'));
+        r0.appendChild(cap(_t('Type')));
         const type = document.createElement('input');
         type.type = 'text';
         type.className = 'hw-pop-type';
@@ -2268,25 +2316,23 @@ class _DistroSystems {
         type.style.flex = '1 1 0';
         type.style.minWidth = '0';
         type.dataset.lrdField = `distro-type-${d.id}`;
-        type.title = 'What this distro is, the way the pull sheet lists it, '
-            + `like "200A 24 circuits". Blank prints "${type.placeholder}", its rating. Starting from a `
-            + 'preset fills it with the preset\'s name.';
+        type.title = _t('What this distro is, the way the pull sheet lists it, like "200A 24 circuits". Blank prints "{type}", its rating. '
+            + "Starting from a preset fills it with the preset's name.", { type: type.placeholder });
         type.addEventListener('change', () => patch({ typeName: type.value }));
         r0.appendChild(type);
         wrap.appendChild(r0);
         const r1 = this._distroGearRow();
         r1.classList.add('hw-pop-supply');
-        r1.appendChild(cap('System'));
+        r1.appendChild(cap(_t('System')));
         const sel = document.createElement('select');
         sel.className = 'info-select';
         sel.dataset.lrdField = `distro-system-${d.id}`;
-        sel.title = 'The service this distro is: its line-to-neutral and '
-            + 'line-to-line voltages and how many legs it has. US distros '
-            + 'label their legs X/Y/Z, EU distros L1/L2/L3.';
+        sel.title = _t('The service this distro is: its line-to-neutral and line-to-line voltages and how many legs it has. '
+            + 'US distros label their legs X/Y/Z, EU distros L1/L2/L3.');
         if (!sys) {
             const opt = document.createElement('option');
             opt.value = '';
-            opt.textContent = `${this.distroSystemName(d)}: pick a system`;
+            opt.textContent = _t('{system}: pick a system', { system: this.distroSystemName(d) });
             opt.selected = true;
             sel.appendChild(opt);
         }
@@ -2303,12 +2349,11 @@ class _DistroSystems {
 
         const r2 = this._distroGearRow();
         r2.classList.add('hw-pop-supply');
-        r2.appendChild(cap('Input'));
+        r2.appendChild(cap(_t('Input')));
         const input = document.createElement('select');
         input.className = 'info-select';
         input.dataset.lrdField = `distro-input-${d.id}`;
-        input.title = 'What powers the distro. Picking one sets the rating '
-            + 'per leg to the input\'s own figure.';
+        input.title = _t("What powers the distro. Picking one sets the rating per leg to the input's own figure.");
         const none = document.createElement('option');
         none.value = '';
         none.textContent = '';
@@ -2331,19 +2376,18 @@ class _DistroSystems {
             patch(pick ? { input: pick.id, ratingA: pick.ratingA } : { input: null });
         });
         r2.appendChild(input);
-        r2.appendChild(cap('Rating'));
+        r2.appendChild(cap(_t('Rating')));
         const rate = document.createElement('input');
         rate.type = 'number';
         rate.min = '1';
         rate.value = d.ratingA;
         rate.style.width = '56px';
         rate.dataset.lrdField = `distro-rating-${d.id}`;
-        rate.title = 'The rating of each leg in amps. The header reads the '
-            + 'worst leg against it.';
+        rate.title = _t('The rating of each leg in amps. The header reads the worst leg against it.');
         rate.addEventListener('change', () => patch({ ratingA: rate.value }));
         r2.appendChild(rate);
         const per = document.createElement('small');
-        per.textContent = 'A per leg';
+        per.textContent = _t('A per leg');
         per.style.color = 'var(--ps-faint, #969696)';
         r2.appendChild(per);
         wrap.appendChild(r2);
@@ -2376,17 +2420,14 @@ class _DistroSystems {
         if ((sys && sys.region === 'us') || (!sys && rule.us)) {
             const r3 = this._distroGearRow();
             if (sys) {
-                r3.appendChild(check('breakers100', d.breakers100, '100% rated breakers',
-                    'Off: every circuit is checked at 80% of its breaker '
-                    + '(NEC 210.20(A), continuous load). On: at the full breaker.',
+                r3.appendChild(check('breakers100', d.breakers100, _t('100% rated breakers'),
+                _t('Off: every circuit is checked at 80% of its breaker (NEC 210.20(A), continuous load). On: at the full breaker.'),
                     'breakers100'));
             }
-            r3.appendChild(check('main100', d.main100, 'Main 100% rated',
-                'Off: the busiest leg is held to 80% of the rating per leg. '
-                + 'A show load is continuous, and a standard main breaker '
-                + 'carries 80% of its rating continuously (NEC). On: the main '
-                + 'is 100% rated and carries the full rating. The circuits\' '
-                + 'breakers have their own switch.', 'main100'));
+            r3.appendChild(check('main100', d.main100, _t('Main 100% rated'),
+            _t('Off: the busiest leg is held to 80% of the rating per leg. A show load is continuous, and a standard main breaker '
+                + 'carries 80% of its rating continuously (NEC). On: the main is 100% rated and carries the full rating. '
+                + "The circuits' breakers have their own switch."), 'main100'));
             wrap.appendChild(r3);
         }
         const load = typeof this.getDistroLoads === 'function'
@@ -2398,7 +2439,7 @@ class _DistroSystems {
         if (this.distroLegNames(d).length === 3) {
             const r5 = this._distroGearRow();
             r5.classList.add('hw-pop-supply');
-            r5.appendChild(cap('Neutral'));
+            r5.appendChild(cap(_t('Neutral')));
             const ns = document.createElement('select');
             ns.className = 'info-select';
             ns.dataset.lrdField = `distro-neutral-${d.id}`;
@@ -2409,11 +2450,9 @@ class _DistroSystems {
                 if ((d.neutral200 ? '200' : '100') === v) opt.selected = true;
                 ns.appendChild(opt);
             });
-            ns.title = 'How big the neutral in this distro\'s power in is: 100% is the '
-                + 'same size as each leg, 200% is twice it. LED panel power supplies '
-                + 'put third-harmonic current on the neutral that adds up instead of '
-                + 'canceling, so a neutral can carry more than a leg even when the '
-                + 'legs are even. The Power tab warns when it is over.';
+            ns.title = _t("How big the neutral in this distro's power in is: 100% is the same size as each leg, 200% is twice it. "
+                + 'LED panel power supplies put third-harmonic current on the neutral that adds up instead of canceling, '
+                + 'so a neutral can carry more than a leg even when the legs are even. The Power tab warns when it is over.');
             ns.addEventListener('change', () => {
                 if (patch({ neutral200: ns.value === '200' }) === null) {
                     const live = this.getDistros().find(x => x.id === d.id);
@@ -2427,7 +2466,7 @@ class _DistroSystems {
             reads.style.color = N && N.over ? '#e05050'
                 : (N && N.pastLimit ? '#d8a13c' : 'var(--ps-faint, #969696)');
             reads.textContent = N
-                ? `${+this.distroNeutralRatingA(d).toFixed(1)} A, carrying about ${Math.round(N.amps)} A`
+                ? _t('{rating} A, carrying about {amps} A', { rating: +this.distroNeutralRatingA(d).toFixed(1), amps: Math.round(N.amps) })
                 : `${+this.distroNeutralRatingA(d).toFixed(1)} A`;
             if (N) reads.title = this.distroNeutralTitle(d, N);
             r5.appendChild(reads);
@@ -2438,15 +2477,14 @@ class _DistroSystems {
         // somebody unchecks it, whatever the load does after.
         if ((load && load.over) || d.overloadAccepted) {
             const r4 = this._distroGearRow();
-            const why = load && load.over
-                ? `busiest leg ${load.amps.toFixed(1)} A of ${+load.limitA.toFixed(1)} A`
-                    + (rule.pct < 1 ? ` (${this.distroMainLimitNote(rule)})` : '')
-                : 'under the limit now';
+            const say = { amps: load && load.amps.toFixed(1), limit: load && +load.limitA.toFixed(1), note: this.distroMainLimitNote(rule) };
+            const reads = !(load && load.over) ? _t('Accept overload: under the limit now')
+                : rule.pct < 1 ? _t('Accept overload: busiest leg {amps} A of {limit} A ({note})', say)
+                    : _t('Accept overload: busiest leg {amps} A of {limit} A', say);
             r4.appendChild(check('overload-accepted', d.overloadAccepted,
-                `Accept overload: ${why}`,
-                'Accept this distro\'s overload: its error turns amber and reads '
-                + 'accepted. The figures stay as they are, and the acceptance '
-                + 'stays until you uncheck it.', 'overloadAccepted'));
+                reads,
+                _t("Accept this distro's overload: its error turns amber and reads accepted. The figures stay as they are, "
+                    + 'and the acceptance stays until you uncheck it.'), 'overloadAccepted'));
             wrap.appendChild(r4);
         }
     }
@@ -2459,18 +2497,18 @@ class _DistroSystems {
         if (this.distroLegNames(d).length < 2) return;
         const r = this._distroGearRow();
         r.classList.add('hw-pop-supply');
-        r.appendChild(this._distroGearCap('Direct outputs'));
+        r.appendChild(this._distroGearCap(_t('Direct outputs')));
         const sel = document.createElement('select');
         sel.className = 'info-select';
         sel.dataset.lrdField = `distro-direct-phasing-${d.id}`;
-        sel.title = 'How the direct outputs land on the legs, in face order.';
+        sel.title = _t('How the direct outputs land on the legs, in face order.');
         const L = (k) => this.distroLegLabel(d, k);
         const three = this.distroLegNames(d).length === 3;
         const rot = three ? `${L('X')} ${L('Y')} ${L('Z')} ${L('X')} ${L('Y')} ${L('Z')}`
             : `${L('X')} ${L('Y')} ${L('X')} ${L('Y')}`;
         const pair = three ? `${L('X')} ${L('X')} ${L('Y')} ${L('Y')} ${L('Z')} ${L('Z')}`
             : `${L('X')} ${L('X')} ${L('Y')} ${L('Y')}`;
-        [['', `Rotating (${rot})`], ['paired', `Paired (${pair})`]].forEach(([v, t]) => {
+        [['', _t('Rotating ({pattern})', { pattern: rot })], ['paired', _t('Paired ({pattern})', { pattern: pair })]].forEach(([v, t]) => {
             const opt = document.createElement('option');
             opt.value = v;
             opt.textContent = t;
@@ -2493,10 +2531,9 @@ class _DistroSystems {
         sec.className = 'hw-pop-outs hw-pop-rows';
         const capRow = document.createElement('div');
         capRow.className = 'hw-pop-outs-cap';
-        capRow.appendChild(this._distroGearCap('Output rows'));
+        capRow.appendChild(this._distroGearCap(_t('Output rows')));
         const sub = document.createElement('small');
-        sub.textContent = sys ? 'the connectors on this distro\'s face'
-            : 'pick a system first';
+        sub.textContent = sys ? _t("the connectors on this distro's face") : _t('pick a system first');
         capRow.appendChild(sub);
         sec.appendChild(capRow);
         if (!sys) { wrap.appendChild(sec); return; }
@@ -2540,9 +2577,9 @@ class _DistroSystems {
                 const es = document.createElement('select');
                 es.className = 'info-select hw-pop-row-edison';
                 es.dataset.lrdField = `distro-row-edison-${d.id}-${r.id}`;
-                es.title = 'The receptacles on this row. A 5-15 carries 12 A continuous '
-                    + '(80% of 15 A), a 5-20 carries 16 A, and the screens on it pack to that.'
-                    + (et.picked ? '' : ' Not picked yet: it reads 5-15 until you pick.');
+                es.title = _t('The receptacles on this row. A 5-15 carries 12 A continuous (80% of 15 A), a 5-20 carries 16 A, '
+                        + 'and the screens on it pack to that.')
+                    + (et.picked ? '' : ` ${_t('Not picked yet: it reads 5-15 until you pick.')}`);
                 EDISON_TYPES.forEach(t => {
                     const opt = document.createElement('option');
                     opt.value = t.id;
@@ -2566,8 +2603,8 @@ class _DistroSystems {
             count.style.width = '44px';
             count.dataset.lrdField = `distro-row-count-${d.id}-${r.id}`;
             count.title = r.connector === 'edison'
-                ? 'How many receptacles. Each receptacle of a duplex is its own circuit.'
-                : 'How many of this connector the face carries.';
+                ? _t('How many receptacles. Each receptacle of a duplex is its own circuit.')
+                : _t('How many of this connector the face carries.');
             count.addEventListener('change', () => {
                 const next = rows.map(x => ({ ...x }));
                 next[i].count = count.value;
@@ -2579,7 +2616,7 @@ class _DistroSystems {
                 const cp = document.createElement('select');
                 cp.className = 'info-select';
                 cp.dataset.lrdField = `distro-row-coupling-${d.id}-${r.id}`;
-                cp.title = 'Line-to-neutral (one hot and the neutral) or line-to-line (two hots).';
+                cp.title = _t('Line-to-neutral (one hot and the neutral) or line-to-line (two hots).');
                 offered.forEach(o => {
                     const opt = document.createElement('option');
                     opt.value = o.coupling;
@@ -2605,7 +2642,7 @@ class _DistroSystems {
             brk.value = r.breakerA;
             brk.style.width = '44px';
             brk.dataset.lrdField = `distro-row-breaker-${d.id}-${r.id}`;
-            brk.title = 'The breaker on each of this row\'s circuits, in amps.';
+            brk.title = _t("The breaker on each of this row's circuits, in amps.");
             brk.disabled = !!r.pairedWith;
             brk.addEventListener('change', () => {
                 const next = rows.map(x => ({ ...x }));
@@ -2627,7 +2664,7 @@ class _DistroSystems {
                     : this.connectorRatingA(rconn, sys.region);
                 const top = this._faceMakerRatingA(d, { conn: rconn, row: r });
                 const rl = document.createElement('small');
-                rl.textContent = 'rated';
+                rl.textContent = _t('rated');
                 rl.style.color = 'var(--ps-faint, #969696)';
                 line.appendChild(rl);
                 const ca = document.createElement('input');
@@ -2637,11 +2674,13 @@ class _DistroSystems {
                 ca.placeholder = dflt != null ? String(dflt) : '';
                 ca.style.width = '44px';
                 ca.dataset.lrdField = `distro-row-connector-a-${d.id}-${r.id}`;
-                ca.title = `The rating of each ${rconn.short} on this row, in amps. `
-                    + (dflt != null ? `Blank is the default, ${dflt} A here. ` : 'Blank is no rating. ')
-                    + 'Type a figure to override it'
-                    + (top != null ? `, up to the ${rconn.short}'s own ${top} A; a figure past that is `
-                        + `shown as an error and the checks keep ${top} A.` : '.');
+                ca.title = [
+                    _t('The rating of each {connector} on this row, in amps.', { connector: rconn.short }),
+                    dflt != null ? _t('Blank is the default, {amps} A here.', { amps: dflt }) : _t('Blank is no rating.'),
+                    top != null
+                        ? _t("Type a figure to override it, up to the {connector}'s own {amps} A; a figure past that is shown as an error and the checks keep {amps} A.",
+                             { connector: rconn.short, amps: top })
+                        : _t('Type a figure to override it.')].join(' ');
                 ca.addEventListener('change', () => {
                     const next = rows.map(x => ({ ...x }));
                     next[i].connectorA = ca.value === '' ? null : ca.value;
@@ -2661,16 +2700,15 @@ class _DistroSystems {
                 const pw = document.createElement('select');
                 pw.className = 'info-select';
                 pw.dataset.lrdField = `distro-row-paired-${d.id}-${r.id}`;
-                pw.title = 'Paired: the same circuits on a second set of connectors. '
-                    + 'They count once, and a circuit can be patched to either, not both.';
+                pw.title = _t('Paired: the same circuits on a second set of connectors. They count once, and a circuit can be patched to either, not both.');
                 const noneOpt = document.createElement('option');
                 noneOpt.value = '';
-                noneOpt.textContent = 'not paired';
+                noneOpt.textContent = _t('not paired');
                 pw.appendChild(noneOpt);
                 partners.forEach(p => {
                     const opt = document.createElement('option');
                     opt.value = p.id;
-                    opt.textContent = `paired with ${p.count} × ${this.distroConnector(p.connector).short}`;
+                    opt.textContent = _t('paired with {n} × {connector}', { n: p.count, connector: this.distroConnector(p.connector).short });
                     if (r.pairedWith === p.id) opt.selected = true;
                     pw.appendChild(opt);
                 });
@@ -2684,7 +2722,7 @@ class _DistroSystems {
             const del = document.createElement('button');
             del.className = 'btn hw-dock-btn';
             del.textContent = '✕';
-            del.title = 'Remove this row.';
+            del.title = _t('Remove this row.');
             del.dataset.lrdField = `distro-row-del-${d.id}-${r.id}`;
             del.addEventListener('click', () => {
                 commit(rows.filter(x => x.id !== r.id)
@@ -2697,9 +2735,9 @@ class _DistroSystems {
         actions.className = 'hw-pop-row hw-pop-row-actions';
         const add = document.createElement('button');
         add.className = 'btn hw-dock-btn';
-        add.textContent = '+ Add output';
+        add.textContent = _t('+ Add output');
         add.dataset.lrdField = `distro-row-add-${d.id}`;
-        add.title = 'Add a row of connectors to this distro\'s face.';
+        add.title = _t("Add a row of connectors to this distro's face.");
         add.addEventListener('click', () => {
             const first = DISTRO_CONNECTORS.find(c => this.connectorCouplings(c, sys).length);
             const offered = this.connectorCouplings(first, sys);
@@ -2719,26 +2757,25 @@ class _DistroSystems {
         const ps = document.createElement('select');
         ps.className = 'info-select';
         ps.dataset.lrdField = `distro-preset-${d.id}`;
-        ps.title = 'Start from a preset: it sets the system, input, rating '
-            + 'and rows. One undo step.';
+        ps.title = _t('Start from a preset: it sets the system, input, rating and rows. One undo step.');
         const fill = (custom) => {
             ps.innerHTML = '';
             const head = document.createElement('option');
             head.value = '';
-            head.textContent = 'Start from a preset…';
+            head.textContent = _t('Start from a preset…');
             ps.appendChild(head);
             const gb = document.createElement('optgroup');
-            gb.label = 'Presets';
+            gb.label = _t('Presets');
             DISTRO_PRESETS.forEach(p => {
                 const opt = document.createElement('option');
                 opt.value = `b:${p.id}`;
-                opt.textContent = p.name;
+                opt.textContent = _t(p.name);
                 gb.appendChild(opt);
             });
             ps.appendChild(gb);
             if (custom && custom.length) {
                 const gc = document.createElement('optgroup');
-                gc.label = 'Saved';
+                gc.label = _t('Saved');
                 custom.forEach(p => {
                     const opt = document.createElement('option');
                     opt.value = `c:${p.name}`;
@@ -2777,18 +2814,17 @@ class _DistroSystems {
         pr.appendChild(ps);
         const save = document.createElement('button');
         save.className = 'btn hw-dock-btn';
-        save.textContent = 'Save as preset…';
+        save.textContent = _t('Save as preset…');
         save.dataset.lrdField = `distro-preset-save-${d.id}`;
-        save.title = 'Save this distro\'s system, input, rating and rows as a preset '
-            + 'everyone connected can pick.';
+        save.title = _t("Save this distro's system, input, rating and rows as a preset everyone connected can pick.");
         save.disabled = !rows.length;
         save.addEventListener('click', async () => {
-            const name = await this.appPrompt('Name this preset', d.name || '',
-                { id: 'distro-preset-name-modal', title: 'Save preset', okLabel: 'Save' });
+            const name = await this.appPrompt(_t('Name this preset'), d.name || '',
+                { id: 'distro-preset-name-modal', title: _t('Save preset'), okLabel: _t('Save') });
             if (!name || !name.trim()) return;
             this.saveDistroPreset(d.id, name).then(list => {
                 relist(list);
-                this._dockSay && this._dockSay(`Saved preset "${name.trim()}".`);
+                this._dockSay && this._dockSay(_t('Saved preset "{name}".', { name: name.trim() }));
             }).catch(err => this._dockSay && this._dockSay(String(err.message || err)));
         });
         pr.appendChild(save);
@@ -2802,13 +2838,12 @@ class _DistroSystems {
         const del = document.createElement('select');
         del.className = 'info-select';
         del.dataset.lrdField = `distro-preset-delete-${d.id}`;
-        del.title = 'Delete a saved preset for everyone connected. '
-            + 'Distros already set from it keep their outputs.';
+        del.title = _t('Delete a saved preset for everyone connected. Distros already set from it keep their outputs.');
         const fillDelete = (custom) => {
             del.innerHTML = '';
             const head = document.createElement('option');
             head.value = '';
-            head.textContent = 'Delete a saved preset…';
+            head.textContent = _t('Delete a saved preset…');
             del.appendChild(head);
             (custom || []).forEach(p => {
                 const opt = document.createElement('option');
@@ -2823,12 +2858,11 @@ class _DistroSystems {
             const name = del.value;
             del.value = '';
             if (!name) return;
-            if (!(await this.appConfirm(`Delete the preset "${name}"? `
-                    + 'Distros already set from it keep their outputs.',
-                    { id: 'distro-preset-delete-modal', title: 'Delete preset', okLabel: 'Delete', danger: true }))) return;
+            if (!(await this.appConfirm(_t('Delete the preset "{name}"? Distros already set from it keep their outputs.', { name }),
+                    { id: 'distro-preset-delete-modal', title: _t('Delete preset'), okLabel: _t('Delete'), danger: true }))) return;
             this.deleteDistroPreset(name).then(list => {
                 relist(list);
-                this._dockSay && this._dockSay(`Deleted preset "${name}".`);
+                this._dockSay && this._dockSay(_t('Deleted preset "{name}".', { name }));
             }).catch(err => this._dockSay && this._dockSay(String(err.message || err)));
         });
         dr.appendChild(del);

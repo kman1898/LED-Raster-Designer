@@ -53,7 +53,7 @@ const PLANES = { xy: ['x', 'y', BLUE], xz: ['x', 'z', GREEN], yz: ['y', 'z', RED
 const PLANE_AT = 30, PLANE_SIZE = 18, PLANE_OPACITY = 0.55;
 // G and R: the axis keys, and the angle each locks R to.
 const KEY_AXES = { x: 'pitch', y: 'yaw', z: 'roll' };
-const ANGLE_NAMES = { pitch: 'Pitch', yaw: 'Yaw', roll: 'Roll' };
+const ANGLE_NAMES = { pitch: _tk('Pitch'), yaw: _tk('Yaw'), roll: _tk('Roll') };
 // Sizes on the page, px.
 const SHAFT_FROM = 24, SHAFT_TO = 92, TIP = 22, SHAFT_R = 2.2, TIP_R = 8, ARROW_PICK_R = 10;
 const RING_R = 86, RING_TUBE = 2, RING_PICK = 9;
@@ -474,7 +474,7 @@ class _Stage3DHandles {
             let turn = d.angle;
             if (snap) turn = Math.round((d.startAngle + turn) / 15) * 15 - d.startAngle;
             this._s3dTurnPreview(d, turn);
-            text = `${ANGLE_NAMES[d.handle.name]} ${this._s3dAngleText(d.startAngle + turn)}`;
+            text = `${_t(ANGLE_NAMES[d.handle.name])} ${this._s3dAngleText(d.startAngle + turn)}`;
         }
         this._s3dLiveFields(d);
         this._s3dReadout(text, ev.clientX, ev.clientY);
@@ -652,8 +652,7 @@ class _Stage3DHandles {
         const k = st.keyX;
         const d = st.drag;
         if (!k || !d) return;
-        const lock = k.kind === 'move' ? (k.axis ? k.axis.toUpperCase() : 'free')
-            : ({ pitch: 'Pitch', yaw: 'Yaw', roll: 'Roll' })[KEY_AXES[k.axis] || 'yaw'];
+
         let what;
         if (k.kind === 'move') {
             const i = k.axis ? 'xyz'.indexOf(k.axis) : -1;
@@ -661,9 +660,16 @@ class _Stage3DHandles {
         } else {
             what = `${round(d.turn || 0, 2)}°`;
         }
-        const typed = k.typed ? ` (typed ${k.typed})` : '';
-        this._s3dReadout(`${k.kind === 'move' ? 'Move' : 'Turn'} ${lock}: ${what}${typed}. Enter keeps it, Esc puts it back.`,
-            k.last.clientX, k.last.clientY);
+        if (k.typed) what = _t('{value} (typed {typed})', { value: what, typed: k.typed });
+        let said;
+        if (k.kind !== 'move') {
+            said = _t('Turn {axis}: {value}. Enter keeps it, Esc puts it back.', { axis: _t(ANGLE_NAMES[KEY_AXES[k.axis] || 'yaw']), value: what });
+        } else if (k.axis) {
+            said = _t('Move {axis}: {value}. Enter keeps it, Esc puts it back.', { axis: k.axis.toUpperCase(), value: what });
+        } else {
+            said = _t('Move free: {value}. Enter keeps it, Esc puts it back.', { value: what });
+        }
+        this._s3dReadout(said, k.last.clientX, k.last.clientY);
     }
 
     _s3dKeyXKey(ev) {

@@ -25,19 +25,22 @@ import sys
 
 import pytest
 
+from conftest import NODE
+
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), '..', 'src'))
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 NET_JS = os.path.join(ROOT, 'src', 'static', 'js', 'network-ip.js')
+I18N_JS = os.path.join(ROOT, 'src', 'static', 'js', 'i18n.js')
 
 needs_node = pytest.mark.skipif(shutil.which('node') is None, reason='node is not installed')
 
 
 def _js(expr, *args):
     """Evaluate `expr` with N bound to NetworkIp and A to the arguments."""
-    script = (f"const N = require({json.dumps(NET_JS)}); const A = {json.dumps(list(args))};"
+    script = (f"require({json.dumps(I18N_JS)}); const N = require({json.dumps(NET_JS)}); const A = {json.dumps(list(args))};"
               f"console.log(JSON.stringify({expr}));")
-    out = subprocess.run(['node', '-e', script], capture_output=True, text=True, check=True)
+    out = subprocess.run([*NODE, '-e', script], capture_output=True, text=True, check=True)
     return json.loads(out.stdout)
 
 

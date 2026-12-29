@@ -184,8 +184,8 @@ class _Services {
             // system under them would feed distros it cannot.
             const on = this.serviceDistros(s.id);
             if (on.length) {
-                this._sayServiceRefusal(`${s.name || s.id} powers ${on.map(d => this.distroLabel(d)).join(', ')}. `
-                    + 'Take them off before changing its system.');
+                this._sayServiceRefusal(() => _t('{service} powers {distros}. Take them off before changing its system.',
+                    { service: s.name || s.id, distros: on.map(d => this.distroLabel(d)).join(', ') }));
                 return null;
             }
             s.system = sys.id;
@@ -227,35 +227,37 @@ class _Services {
         const sn = s.name || s.id;
         const sys = this.distroSystem(d);
         if (!sys) {
-            return `${dn} has no system yet. Pick its system behind its ⚙, then put it on ${sn}.`;
+            return _t('{distro} has no system yet. Pick its system behind its ⚙, then put it on {service}.', { distro: dn, service: sn });
         }
         if (sys.id !== s.system) {
-            return `${dn} is ${sys.name} and ${sn} is ${this.distroSystemName(s)}. `
-                + 'A distro goes only on a service of the same system.';
+            return _t('{distro} is {system} and {service} is {other}. A distro goes only on a service of the same system.',
+                { distro: dn, system: sys.name, service: sn, other: this.distroSystemName(s) });
         }
         // fed thru a distro on another service, or feeding one that is
         const up = this._feedUpstreamService(d);
         if (up && up.id !== s.id) {
             const src = this._feederSource(d);
-            return `${dn} is powered thru ${src ? this.distroLabel(src) : 'another distro'}, which is on `
-                + `${up.name || up.id}. A distro powered thru another counts on that distro's service: `
-                + `power it from ${sn} directly, or leave it off a service.`;
+            return _t("{distro} is powered thru {source}, which is on {other}. A distro powered thru another counts on that distro's service: "
+                + 'power it from {service} directly, or leave it off a service.',
+                { distro: dn, source: src ? this.distroLabel(src) : _t('another distro'), other: up.name || up.id, service: sn });
         }
         for (const x of this._feedDownstream(d)) {
             const xs = this.distroService(x);
             if (xs && xs.id !== s.id) {
-                return `${this.distroLabel(x)} is powered thru ${dn} and is on ${xs.name || xs.id}. `
-                    + `Take ${this.distroLabel(x)} off ${xs.name || xs.id}, or power it from its service, `
-                    + `before putting ${dn} on ${sn}.`;
+                return _t('{fed} is powered thru {distro} and is on {other}. Take {fed} off {other}, or power it from its service, '
+                    + 'before putting {distro} on {service}.',
+                    { fed: this.distroLabel(x), distro: dn, other: xs.name || xs.id, service: sn });
             }
         }
         return null;
     }
 
-    _sayServiceRefusal(text) {
+    // (`say` gives the sentence; the log keeps it in English)
+    _sayServiceRefusal(say) {
+        const text = say();
         if (typeof this._toast === 'function') this._toast(text, true, 4000);
         if (typeof this._dockSay === 'function') this._dockSay(text);
-        sendClientLog('service_refused', { text });
+        sendClientLog('service_refused', { text: lrdI18n.within('en', say) });
     }
 
     // Put a distro on a service, or take it off (`serviceId` null). One
@@ -277,9 +279,8 @@ class _Services {
         if (!s) return false;
         const cur = this.distroService(d);
         if (cur && cur.id === s.id) return false;
-        const why = this._serviceRefusal(d, s);
-        if (why) {
-            this._sayServiceRefusal(why);
+        if (this._serviceRefusal(d, s)) {
+            this._sayServiceRefusal(() => this._serviceRefusal(d, s));
             return false;
         }
         d.serviceId = s.id;
@@ -314,26 +315,30 @@ class _Services {
         const dn = this.distroLabel(d);
         const s = this.distroService(d);
         if (s && next !== s.system) {
-            this._sayServiceRefusal(`${dn} is on ${s.name || s.id} (${this.distroSystemName(s)}). `
-                + 'Take it off the service before changing its system.');
+            this._sayServiceRefusal(() => _t('{distro} is on {service} ({system}). Take it off the service before changing its system.',
+                { distro: dn, service: s.name || s.id, system: this.distroSystemName(s) }));
             return true;
         }
         const src = this._feederSource(d);
         if (src && this._distroSystemId(src) !== next) {
-            const sn = this.distroLabel(src);
-            this._sayServiceRefusal(`${dn} is powered thru ${sn}, which is ${this._systemWords(src)}. `
-                + `Power ${dn} from its service before changing its system.`);
+            const sys = this.distroSystem(src);
+            const say = { distro: dn, source: this.distroLabel(src), system: sys ? sys.name : '' };
+            this._sayServiceRefusal(() => (sys
+                ? _t('{distro} is powered thru {source}, which is {system}. Power {distro} from its service before changing its system.', say)
+                : _t('{distro} is powered thru {source}, which is of no system. Power {distro} from its service before changing its system.', say)));
             return true;
         }
         const all = typeof this.getDistros === 'function' ? this.getDistros() : [];
         const fed = all.filter(x => x.id !== d.id && this._feederSource(x) === d
             && this._distroSystemId(x) !== next);
         if (fed.length) {
-            const names = fed.map(x => this.distroLabel(x)).join(', ');
-            this._sayServiceRefusal(`${names} ${fed.length > 1 ? 'are' : 'is'} powered thru ${dn} and `
-                + `${fed.length > 1 ? 'are' : 'is'} ${this._systemWords(fed[0])}. `
-                + `Power ${names} from ${fed.length > 1 ? 'their' : 'its'} service before changing `
-                + `${dn}'s system.`);
+            const sys = this.distroSystem(fed[0]);
+            const say = { distros: fed.map(x => this.distroLabel(x)).join(', '), distro: dn, system: sys ? sys.name : '' };
+            this._sayServiceRefusal(() => (fed.length > 1
+                ? (sys ? _t("{distros} are powered thru {distro} and are {system}. Power {distros} from their service before changing {distro}'s system.", say)
+                    : _t("{distros} are powered thru {distro} and are of no system. Power {distros} from their service before changing {distro}'s system.", say))
+                : (sys ? _t("{distros} is powered thru {distro} and is {system}. Power {distros} from its service before changing {distro}'s system.", say)
+                    : _t("{distros} is powered thru {distro} and is of no system. Power {distros} from its service before changing {distro}'s system.", say))));
             return true;
         }
         return false;
@@ -345,12 +350,6 @@ class _Services {
     _distroSystemId(d) {
         const sys = d && typeof this.distroSystem === 'function' ? this.distroSystem(d) : null;
         return sys ? sys.id : null;
-    }
-
-    // "120/208V 3φ", or "of no system" for a record whose system is unknown.
-    _systemWords(d) {
-        const sys = typeof this.distroSystem === 'function' ? this.distroSystem(d) : null;
-        return sys ? sys.name : 'of no system';
     }
 
     // ---- the feeder ---------------------------------------------------------
@@ -399,9 +398,14 @@ class _Services {
     // `paper`: the pull sheet's word for it, where that is another.
     feederTypeOf(d) {
         const input = this.distroFeeder(d).input;
-        if (input && /^cam\d+$/.test(input.id)) return { type: `${input.name} cam set`, notes: '5-wire', cam: true };
-        if (input) return { type: `${input.name} power in`, notes: '', cam: false };
-        return { type: 'Power in', paper: 'Feeder', notes: '', cam: false };
+        if (input && /^cam\d+$/.test(input.id)) {
+            const words = _t('{input} cam set', { input: input.name });
+            return { words, bare: words, notes: _t('5-wire'), cam: true };
+        }
+        if (input) {
+            return { words: _t('{input} power in', { input: input.name }), bare: input.name, notes: '', cam: false };
+        }
+        return { words: _t('Power in'), bare: '', paper: _t('Feeder'), notes: '', cam: false };
     }
 
     // The feeder's pull-sheet row (buildPullList lands it where the
@@ -412,8 +416,9 @@ class _Services {
         const f = this.distroFeeder(d);
         const t = this.feederTypeOf(d);
         const cell = this.pullCableLength(f.ft, 'feeder');
-        const r = { type: t.paper || t.type, length: cell.text, qty: 1, label: this.distroLabel(d),
-                    notes: [t.notes, f.ft ? '' : 'no length'].filter(Boolean).join(' · '),
+        const words = () => { const w = this.feederTypeOf(d); return w.paper || w.words; };
+        const r = { type: this.pullType(words), length: cell.text, qty: 1, label: this.distroLabel(d),
+                    notes: [t.notes, f.ft ? '' : _t('no length')].filter(Boolean).join(' · '),
                     side: 'power' };
         if (cell.pieces) r._pieces = cell.pieces.slice();
         return r;
@@ -425,15 +430,19 @@ class _Services {
         const f = this.distroFeeder(d);
         // "thru", the word the tray, the ⚙ and the service card use for a
         // distro powered from another; "daisy chain" said the same thing.
-        if (f.from) return `${this.distroLabel(f.from)}, ${this.feederTypeOf(d).cam ? 'cam thru' : 'thru'}`;
+        if (f.from) return this.feederTypeOf(d).cam ? _t('{distro}, cam thru', { distro: this.distroLabel(f.from) })
+            : _t('{distro}, thru', { distro: this.distroLabel(f.from) });
         return f.service ? this.serviceLabel(f.service) : null;
     }
 
     // The feeder in a few words: "400 A cam set 100'" ("... no length").
-    feederText(d) {
+    // `bare` for a line already headed Power in: "L21-30 50'", "50'".
+    feederText(d, bare = false) {
         const f = this.distroFeeder(d);
         const t = this.feederTypeOf(d);
-        return f.ft ? `${t.type} ${this.cableStockText(f.ft, 'feeder')}` : `${t.type}, no length`;
+        const cable = bare ? t.bare : t.words;
+        if (f.ft) return [cable, this.cableStockText(f.ft, 'feeder')].filter(Boolean).join(' ');
+        return cable ? _t('{cable}, no length', { cable }) : _t('no length');
     }
 
     // The distros `d` can be fed from: every other distro of the same
@@ -482,9 +491,8 @@ class _Services {
             const id = patch.from && patch.from !== 'service' ? String(patch.from) : null;
             const src = id ? this.feederSources(d).find(x => x.id === id) : null;
             if (src) {
-                const why = this._feederRefusal(d, src);
-                if (why) {
-                    this._sayServiceRefusal(why);
+                if (this._feederRefusal(d, src)) {
+                    this._sayServiceRefusal(() => this._feederRefusal(d, src));
                     return false;
                 }
                 next.from = id;
@@ -508,10 +516,13 @@ class _Services {
         for (const x of [d, ...this._feedDownstream(d)]) {
             const xs = this.distroService(x);
             if (xs && xs.id !== up.id) {
-                const via = x === d ? '' : ` (powered thru ${this.distroLabel(d)})`;
-                return `${this.distroLabel(x)}${via} is on ${xs.name || xs.id} and ${this.distroLabel(src)} `
-                    + `draws from ${up.name || up.id}. A distro powered thru another counts on that `
-                    + `distro's service: take ${this.distroLabel(x)} off ${xs.name || xs.id} first.`;
+                const say = { distro: this.distroLabel(x), via: this.distroLabel(d), service: xs.name || xs.id,
+                              source: this.distroLabel(src), other: up.name || up.id };
+                return x === d
+                    ? _t("{distro} is on {service} and {source} draws from {other}. A distro powered thru another counts on that distro's service: "
+                        + 'take {distro} off {service} first.', say)
+                    : _t("{distro} (powered thru {via}) is on {service} and {source} draws from {other}. A distro powered thru another counts on that "
+                        + "distro's service: take {distro} off {service} first.", say);
             }
         }
         return null;
@@ -521,7 +532,7 @@ class _Services {
     _buildDistroFeederRow(d, wrap) {
         const r = this._distroGearRow();
         r.classList.add('hw-pop-supply', 'hw-pop-feeder');
-        r.appendChild(this._distroGearCap('Power in'));
+        r.appendChild(this._distroGearCap(_t('Power in')));
         const t = this.feederTypeOf(d);
         const len = document.createElement('input');
         len.type = 'text';
@@ -532,8 +543,10 @@ class _Services {
         len.style.width = '56px';
         // mid-sentence the bare "Power in" reads lower case; "L21-30 power
         // in" as is
-        len.title = `The length of this distro's ${t.type === 'Power in' ? 'power in' : t.type}, in ${this.cableUnitWord()}. `
-            + 'It goes on the pull sheet where the distro sits; blank lists it with no length.'
+        len.title = (this.distroFeeder(d).input ? _t("The length of this distro's {cable}, in {unit}. It goes on the pull sheet where the distro sits; blank lists it with no length.",
+                 { cable: t.words, unit: this.cableUnitWord() })
+            : _t("The length of this distro's power in, in {unit}. It goes on the pull sheet where the distro sits; blank lists it with no length.",
+                 { unit: this.cableUnitWord() }))
             + this.cableStockHint(d.feeder && d.feeder.ft, 'feeder');
         len.addEventListener('change', () => {
             this.setDistroFeeder(d.id, { ft: len.value });
@@ -553,20 +566,19 @@ class _Services {
         sel.dataset.lrdField = `distro-feeder-from-${d.id}`;
         sel.style.flex = '1 1 0';
         sel.style.minWidth = '0';
-        sel.title = 'Where the power in comes from: the service (each distro on a service runs its '
-            + 'own power in from it), or another distro of the same system it is powered thru. '
-            + 'Its load then counts on that distro\'s service.';
+        sel.title = _t('Where the power in comes from: the service (each distro on a service runs its own power in from it), '
+            + "or another distro of the same system it is powered thru. Its load then counts on that distro's service.");
         const f = this.distroFeeder(d);
         const svc = document.createElement('option');
         svc.value = '';
         // no service to name: it says so rather than "from the service"
-        svc.textContent = f.service ? `from ${f.service.name || f.service.id}` : 'Powered from: none';
+        svc.textContent = f.service ? _t('from {service}', { service: f.service.name || f.service.id }) : _t('Powered from: none');
         if (!f.from) svc.selected = true;
         sel.appendChild(svc);
         this.feederSources(d).forEach(x => {
             const opt = document.createElement('option');
             opt.value = x.id;
-            opt.textContent = `thru ${this.distroLabel(x)}`;
+            opt.textContent = _t('thru {distro}', { distro: this.distroLabel(x) });
             if (f.from && f.from.id === x.id) opt.selected = true;
             sel.appendChild(opt);
         });
@@ -704,7 +716,8 @@ class _Services {
         // "SERVICE 1" - is not followed by the word again (QA
         // 1.6.0-beta.4: "SERVICE 1 service (400 A)").
         const raw = s.name || s.id;
-        const name = /\bservice\b/i.test(String(raw)) ? raw : `${raw} service`;
+        const named = /\bservice\b/i.test(String(raw));
+        const name = named ? raw : _t('{name} service', { name: raw });
         // The log's line when the service goes over its limit or comes
         // back under it (2026-11-19): once a change, never per render.
         // Screens planned by average count at their average (owner,
@@ -718,18 +731,21 @@ class _Services {
                               overMax: !!atMax.over } : {}),
             }), {
             area: 'distro', level: load.over ? 'warn' : 'info',
-            msg: `${name}: ${load.amps.toFixed(1)} A of ${+Number(load.limitA).toFixed(1)} A`
+            msg: `${named ? raw : `${raw} service`}: ${load.amps.toFixed(1)} A of ${+Number(load.limitA).toFixed(1)} A`
                 + (atMax ? ` (${atMax.amps.toFixed(1)} A at max)` : '')
                 + (load.over ? ', OVER' : ', back within its limit'),
         });
         if (load.over) {
-            const leg = load.legs && load.worstLeg
-                ? ` worst leg ${this.distroLegLabel(s, load.worstLeg)}` : '';
+            const leg = load.legs && load.worstLeg ? this.distroLegLabel(s, load.worstLeg) : '';
             const note = this.distroMainLimitNote(this.distroMainLimit(s));
             const maxText = typeof this.loadAtMaxText === 'function' ? this.loadAtMaxText(load, s) : '';
+            const say = { name, leg, amps: load.amps.toFixed(1), limit: +load.limitA.toFixed(1), note, pct: Math.round(load.pct) };
             this._dockPowerWarnings.push({
-                text: `${name}:${leg} ${load.amps.toFixed(1)} A / ${+load.limitA.toFixed(1)} A`
-                    + (note ? ` (${note}, continuous)` : ` (${Math.round(load.pct)}%)`) + ', OVER',
+                text: leg
+                    ? (note ? _t('{name}: worst leg {leg} {amps} A / {limit} A ({note}, continuous), OVER', say)
+                        : _t('{name}: worst leg {leg} {amps} A / {limit} A ({pct}%), OVER', say))
+                    : (note ? _t('{name}: {amps} A / {limit} A ({note}, continuous), OVER', say)
+                        : _t('{name}: {amps} A / {limit} A ({pct}%), OVER', say)),
                 ...(maxText ? { title: maxText } : {}),
             });
         }
@@ -762,20 +778,19 @@ class _Services {
         card.className = 'hw-dock-service';
         card.dataset.lrdService = s.id;
         card.dataset.hwdock = `service-${s.id}`;
-        card.title = `${s.name || s.id}: the house power these distros draw from. Drag a `
-            + 'distro\'s header bar here to put it on this service. The ⚙ sets its rating '
-            + 'and system and takes distros off.';
+        card.title = _t("{service}: the house power these distros draw from. Drag a distro's header bar here to put it on this service. "
+            + 'The ⚙ sets its rating and system and takes distros off.', { service: s.name || s.id });
         const head = document.createElement('div');
         head.className = 'hw-dock-svc-head';
         const tag = document.createElement('span');
         tag.className = 'hw-dock-svc-tag';
-        tag.textContent = 'SERVICE';
+        tag.textContent = _t('SERVICE');
         head.appendChild(tag);
         head.appendChild(this._dockHeadName({
             value: s.name,
-            placeholder: 'service',
+            placeholder: _t('service'),
             key: `service-name-${s.id}`,
-            title: 'Name this service, like House or Generator A.',
+            title: _t('Name this service, like House or Generator A.'),
             onCommit: (val) => {
                 this.updateService(s.id, { name: val }, 'Rename Service');
                 this.renderHardwareDock();
@@ -789,7 +804,7 @@ class _Services {
         const gear = document.createElement('button');
         gear.className = 'hw-dock-gear';
         gear.textContent = '⚙';
-        gear.title = 'Configure this service: rating, system, 100% rated, the distros on it, remove.';
+        gear.title = _t('Configure this service: rating, system, 100% rated, the distros on it, remove.');
         gear.dataset.hwpop = `service-${s.id}`;
         gear.dataset.lrdField = `hwgear-service-${s.id}`;
         gear.addEventListener('click', (e) => {
@@ -804,9 +819,8 @@ class _Services {
         const legs = load && load.distros.length ? this._dockDistroLegsLine(load) : null;
         if (legs) {
             const atMax = typeof this.loadLegsAtMaxText === 'function' ? this.loadLegsAtMaxText(load, s) : '';
-            legs.title = 'Each leg is its distros\' loads on that leg added together, read against '
-                + 'the service. Imbalance is NEMA-style: max deviation from the average, across '
-                + 'every distro on the service.' + (atMax ? ` ${atMax}` : '');
+            legs.title = _t("Each leg is its distros' loads on that leg added together, read against the service. "
+                + 'Imbalance is NEMA-style: max deviation from the average, across every distro on the service.') + (atMax ? ` ${atMax}` : '');
             card.appendChild(legs);
         }
         card.appendChild(this._dockServiceFeeds(s, load));
@@ -820,9 +834,11 @@ class _Services {
         const rule = this.distroMainLimit(s);
         const limit = load.limitA > 0 ? load.limitA : load.ratingA;
         const note = this.distroMainLimitNote(rule);
-        const title = `Busiest leg ${load.amps.toFixed(1)} A of a ${+limit.toFixed(1)} A limit`
-            + (note ? `, ${note}: a show load is continuous. Check 100% rated behind the ⚙ if `
-                + 'the service is.' : (rule.main100 ? '. The service is 100% rated.' : ', the rating.'))
+        const say = { amps: load.amps.toFixed(1), limit: +limit.toFixed(1), note };
+        const title = (note
+            ? _t('Busiest leg {amps} A of a {limit} A limit, {note}: a show load is continuous. Check 100% rated behind the ⚙ if the service is.', say)
+            : rule.main100 ? _t('Busiest leg {amps} A of a {limit} A limit. The service is 100% rated.', say)
+                : _t('Busiest leg {amps} A of a {limit} A limit, the rating.', say))
             // the figure at max where screens planned by average count at
             // their average (owner, 2026-12-17): no mark, the max here
             + (typeof this.loadAtMaxText === 'function' && this.loadAtMaxText(load, s)
@@ -842,8 +858,8 @@ class _Services {
         if (load.over) {
             const flag = document.createElement('span');
             flag.className = 'hw-dock-unit-flag';
-            flag.textContent = 'OVER';
-            flag.title = 'The busiest leg is past the service\'s limit.';
+            flag.textContent = _t('OVER');
+            flag.title = _t("The busiest leg is past the service's limit.");
             head.appendChild(flag);
         }
         const bar = document.createElement('span');
@@ -863,13 +879,13 @@ class _Services {
         row.className = 'hw-dock-svc-feeds';
         const cap = document.createElement('span');
         cap.className = 'hw-dock-legs-cap';
-        cap.textContent = 'POWERS';
+        cap.textContent = _t('POWERS');
         row.appendChild(cap);
         const rows = load ? load.distros : [];
         if (!rows.length) {
             const empty = document.createElement('span');
             empty.className = 'hw-dock-svc-empty';
-            empty.textContent = 'Drag a distro\'s header bar here.';
+            empty.textContent = _t("Drag a distro's header bar here.");
             row.appendChild(empty);
             return row;
         }
@@ -877,8 +893,10 @@ class _Services {
             const chip = document.createElement('span');
             chip.className = 'hw-dock-svc-chip';
             chip.dataset.lrdSvcDistro = d.id;
-            chip.textContent = `${this.distroLabel(d)} ${+(Number(d.ratingA) || 0).toFixed(1)} A`
-                + (thru ? ` thru ${this.distroLabel(thru)}` : '');
+            const rated = { distro: this.distroLabel(d), amps: +(Number(d.ratingA) || 0).toFixed(1) };
+            const idle = !thru && !this._distroConnected(d);
+            chip.textContent = thru ? _t('{distro} {amps} A thru {source}', { ...rated, source: this.distroLabel(thru) })
+                : idle ? _t('{distro} {amps} A · nothing connected', rated) : `${rated.distro} ${rated.amps} A`;
             // A distro others are powered thru says what its power in
             // carries, plainly (owner, 2026-11-11): "Feeds D2: 99.9 A per
             // leg on an 80 A limit", red past it.
@@ -891,18 +909,16 @@ class _Services {
             }
             if (thru) {
                 chip.dataset.lrdSvcThru = thru.id;
-                chip.title = `${this.distroLabel(d)} is powered thru ${this.distroLabel(thru)}: its load counts `
-                    + 'on this service, not on that distro\'s legs.';
-            } else if (!this._distroConnected(d)) {
+                chip.title = _t("{distro} is powered thru {source}: its load counts on this service, not on that distro's legs.",
+                    { distro: rated.distro, source: this.distroLabel(thru) });
+            } else if (idle) {
                 // Still on the service (it can be plugged into), but a
                 // service counts only the distros with something connected
                 // (the owner, 2026-11-03), as the sum beside it and the
                 // binder's Service sheet do: muted, and saying why.
                 chip.classList.add('hw-dock-svc-chip-idle');
                 chip.dataset.lrdSvcIdle = '1';
-                chip.textContent += ' · nothing connected';
-                chip.title = `Nothing is connected to ${this.distroLabel(d)}, so this service `
-                    + 'does not count it.';
+                chip.title = _t('Nothing is connected to {distro}, so this service does not count it.', { distro: rated.distro });
             }
             row.appendChild(chip);
         });
@@ -910,9 +926,9 @@ class _Services {
         // problem while the load is under its limit (owner, 2026-11-03).
         const sum = document.createElement('span');
         sum.className = 'hw-dock-svc-sum';
-        sum.textContent = `ratings ${+load.ratingSum.toFixed(1)} A on ${+load.ratingA.toFixed(1)} A`;
-        sum.title = 'The ratings of the distros connected here, added up. The load is what is '
-            + 'held to the service\'s limit, leg by leg.';
+        sum.textContent = _t('ratings {sum} A on {rating} A', { sum: +load.ratingSum.toFixed(1), rating: +load.ratingA.toFixed(1) });
+        sum.title = _t('The ratings of the distros connected here, added up. The load is what is '
+            + "held to the service's limit, leg by leg.");
         row.appendChild(sum);
         return row;
     }
@@ -924,18 +940,18 @@ class _Services {
         const wrap = document.createElement('div');
         const heading = document.createElement('div');
         heading.className = 'hw-pop-heading';
-        heading.textContent = s.name || 'service';
+        heading.textContent = s.name || _t('service');
         wrap.appendChild(heading);
         const cap = (t) => this._distroGearCap(t);
         const done = () => this.renderHardwareDock();
 
         const r1 = this._distroGearRow();
         r1.classList.add('hw-pop-supply');
-        r1.appendChild(cap('System'));
+        r1.appendChild(cap(_t('System')));
         const sel = document.createElement('select');
         sel.className = 'info-select';
         sel.dataset.lrdField = `service-system-${s.id}`;
-        sel.title = 'The service\'s system. Only distros of the same system go on it.';
+        sel.title = _t("The service's system. Only distros of the same system go on it.");
         this.distroSystems().forEach(sys => {
             const opt = document.createElement('option');
             opt.value = sys.id;
@@ -952,22 +968,21 @@ class _Services {
 
         const r2 = this._distroGearRow();
         r2.classList.add('hw-pop-supply');
-        r2.appendChild(cap('Rating'));
+        r2.appendChild(cap(_t('Rating')));
         const rate = document.createElement('input');
         rate.type = 'number';
         rate.min = '1';
         rate.value = s.ratingA;
         rate.style.width = '64px';
         rate.dataset.lrdField = `service-rating-${s.id}`;
-        rate.title = 'The service\'s rating per leg in amps. Its distros\' leg loads added up '
-            + 'are read against it.';
+        rate.title = _t("The service's rating per leg in amps. Its distros' leg loads added up are read against it.");
         rate.addEventListener('change', () => {
             this.updateService(s.id, { ratingA: rate.value }, 'Set Service Rating');
             done();
         });
         r2.appendChild(rate);
         const per = document.createElement('small');
-        per.textContent = 'A per leg';
+        per.textContent = _t('A per leg');
         per.style.color = 'var(--ps-faint, #969696)';
         r2.appendChild(per);
         wrap.appendChild(r2);
@@ -985,10 +1000,9 @@ class _Services {
                 done();
             });
             lab.appendChild(cb);
-            lab.appendChild(document.createTextNode('100% rated'));
-            lab.title = 'Off: the busiest leg is held to 80% of the rating per leg, the way a '
-                + 'distro\'s main is (a show load is continuous). On: the service carries its '
-                + 'full rating.';
+            lab.appendChild(document.createTextNode(_t('100% rated')));
+            lab.title = _t("Off: the busiest leg is held to 80% of the rating per leg, the way a distro's main is (a show load is continuous). "
+                + 'On: the service carries its full rating.');
             r3.appendChild(lab);
             wrap.appendChild(r3);
         }
@@ -996,14 +1010,13 @@ class _Services {
         const list = document.createElement('div');
         list.className = 'hw-pop-svc-list';
         const listCap = this._distroGearRow();
-        listCap.appendChild(cap('Distros on it'));
+        listCap.appendChild(cap(_t('Distros on it')));
         list.appendChild(listCap);
         const on = this.serviceDistros(s.id);
         if (!on.length) {
             const hint = document.createElement('div');
             hint.className = 'hw-pop-outs-hint';
-            hint.textContent = 'None yet. Drag a distro\'s header bar onto the card, or pick '
-                + 'this service behind the distro\'s ⚙.';
+            hint.textContent = _t("None yet. Drag a distro's header bar onto the card, or pick this service behind the distro's ⚙.");
             list.appendChild(hint);
         }
         on.forEach(d => {
@@ -1015,9 +1028,9 @@ class _Services {
             r.appendChild(name);
             const off = document.createElement('button');
             off.className = 'btn';
-            off.textContent = 'Take off';
+            off.textContent = _t('Take off');
             off.dataset.lrdField = `service-off-${s.id}-${d.id}`;
-            off.title = `Take ${this.distroLabel(d)} off ${s.name || s.id}. Undo puts it back.`;
+            off.title = _t('Take {distro} off {service}. Undo puts it back.', { distro: this.distroLabel(d), service: s.name || s.id });
             off.addEventListener('click', () => {
                 this.setDistroService(d.id, null);
                 done();
@@ -1033,10 +1046,10 @@ class _Services {
             const name = document.createElement('span');
             name.className = 'hw-pop-svc-name';
             name.dataset.lrdSvcThru = d.id;
-            name.textContent = `${this.distroLabel(d)} · ${+(Number(d.ratingA) || 0).toFixed(1)} A`
-                + (thru ? ` · thru ${this.distroLabel(thru)}` : '');
-            name.title = `${this.distroLabel(d)} is powered thru ${thru ? this.distroLabel(thru) : 'a distro on it'}: `
-                + 'its load counts on this service. Its power in, behind its ⚙, changes that.';
+            const say = { distro: this.distroLabel(d), amps: +(Number(d.ratingA) || 0).toFixed(1),
+                          source: thru ? this.distroLabel(thru) : _t('a distro on it') };
+            name.textContent = thru ? _t('{distro} · {amps} A · thru {source}', say) : `${say.distro} · ${say.amps} A`;
+            name.title = _t('{distro} is powered thru {source}: its load counts on this service. Its power in, behind its ⚙, changes that.', say);
             r.appendChild(name);
             list.appendChild(r);
         });
@@ -1044,9 +1057,8 @@ class _Services {
 
         const remove = document.createElement('button');
         remove.className = 'btn hw-pop-remove';
-        remove.textContent = 'Remove service';
-        remove.title = 'Remove this service. Its distros come off it and stay in the tray; '
-            + 'undo puts it back.';
+        remove.textContent = _t('Remove service');
+        remove.title = _t('Remove this service. Its distros come off it and stay in the tray; undo puts it back.');
         remove.dataset.lrdField = `service-del-${s.id}`;
         remove.addEventListener('click', () => {
             if (typeof this._hwPopoverClose === 'function') this._hwPopoverClose();
@@ -1066,16 +1078,15 @@ class _Services {
         if (!services.length && !d.serviceId) return;
         const r = this._distroGearRow();
         r.classList.add('hw-pop-supply');
-        r.appendChild(this._distroGearCap('Service'));
+        r.appendChild(this._distroGearCap(_t('Service')));
         const sel = document.createElement('select');
         sel.className = 'info-select';
         sel.dataset.lrdField = `distro-service-${d.id}`;
-        sel.title = 'The service this distro is powered from. Only a service of the distro\'s own '
-            + 'system takes it.';
+        sel.title = _t("The service this distro is powered from. Only a service of the distro's own system takes it.");
         const cur = this.distroService(d);
         const none = document.createElement('option');
         none.value = '';
-        none.textContent = 'None';
+        none.textContent = _t('None');
         if (!cur) none.selected = true;
         sel.appendChild(none);
         services.forEach(s => {

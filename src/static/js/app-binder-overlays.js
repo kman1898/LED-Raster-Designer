@@ -551,7 +551,9 @@ class _BinderOverlays {
             }
             return `${e.kind} ${e.n}` + (e.why ? ` (${e.why})` : '');
         };
-        const sheet = `${page.number} ${page.sheetTitle || page.title || ''}`.trim();
+        // (the log is in English: another language's sheet goes by its unit)
+        const title = (lrdI18n.lang() === 'en' ? page.sheetTitle || page.title : page.unitKey || page.unit || page.kind) || '';
+        const sheet = `${page.number} ${title}`.trim();
         const msg = `Binder ${sheet}: ` + (list.length ? list.map(say).join(', ') : 'no overlays');
         const overlays = list.map(e => ({ kind: e.kind, n: e.n, ...(e.why ? { why: e.why } : {}),
                                           ...(e.detail ? { detail: e.detail } : {}) }));
@@ -560,7 +562,7 @@ class _BinderOverlays {
             if (!e.boxes.length) continue;
             boxes[e.kind] = { union: round(e.union), at: e.boxes.map(round) };
         }
-        const summary = { page: page.number, sheet: page.sheetTitle || page.title || '', kind: page.kind || null,
+        const summary = { page: page.number, sheet: title, kind: page.kind || null,
                           overlays, boxes, msg };
         const book = L.book;
         (book.overlayLog || (book.overlayLog = [])).push(summary);

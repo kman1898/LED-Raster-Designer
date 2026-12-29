@@ -28,7 +28,7 @@ class _Wiring {
             const bad = v.match(/[\\/:*?"<>|]/g);
             if (bad && bad.length > 0) {
                 const unique = [...new Set(bad)].join(' ');
-                projectNameWarning.textContent = `Note: ${unique} will be replaced with _ in exported filenames.`;
+                projectNameWarning.textContent = _t('Note: {marks} will be replaced with _ in exported filenames.', { marks: unique });
                 projectNameWarning.style.display = 'block';
             } else {
                 projectNameWarning.style.display = 'none';
@@ -414,14 +414,13 @@ class _Wiring {
         const matching = list.every(l => showLookMatchesPixelMap(l) && canvasMatches(l));
         const off = list.length === 0 || matching;
         if (btn.disabled !== off) btn.disabled = off;
-        const lead = 'Reset Selected to Pixel Map, ';
         const tip = list.length === 0
-            ? lead + 'Select a screen to put its Show Look position back on its Pixel Map position.'
+            ? _t('Reset Selected to Pixel Map, Select a screen to put its Show Look position back on its Pixel Map position.')
             : matching
-                ? lead + (list.length === 1
-                    ? 'This screen already matches the Pixel Map. Its Show Look position, rotation and canvas are its Pixel Map ones, and it follows every Pixel Map move.'
-                    : 'The selected screens already match the Pixel Map. Their Show Look positions, rotations and canvases are their Pixel Map ones, and they follow every Pixel Map move.')
-                : lead + 'Put every selected screen\'s Show Look position back on its Pixel Map position, and its Rotation back to Same as Pixel Map, as one undo step. Its canvas\'s Show Look size goes back to its Pixel Map size too. From then on it follows the Pixel Map again.';
+                ? (list.length === 1
+                    ? _t('Reset Selected to Pixel Map, This screen already matches the Pixel Map. Its Show Look position, rotation and canvas are its Pixel Map ones, and it follows every Pixel Map move.')
+                    : _t('Reset Selected to Pixel Map, The selected screens already match the Pixel Map. Their Show Look positions, rotations and canvases are their Pixel Map ones, and they follow every Pixel Map move.'))
+                : _t("Reset Selected to Pixel Map, Put every selected screen's Show Look position back on its Pixel Map position, and its Rotation back to Same as Pixel Map, as one undo step. Its canvas's Show Look size goes back to its Pixel Map size too. From then on it follows the Pixel Map again.");
         if (btn.dataset.tooltip !== tip) btn.dataset.tooltip = tip;
     }
 
@@ -2896,14 +2895,14 @@ class _Wiring {
             // through the same picker path the PDF uses.
             if (format === 'pull-sheet') {
                 document.getElementById('export-modal').style.display = 'none';
-                document.getElementById('status-message').textContent = 'Exporting pull sheet...';
+                document.getElementById('status-message').textContent = _t('Exporting pull sheet...');
                 try {
                     await this.exportPullSheet(projectName);
-                    document.getElementById('status-message').textContent = 'Export complete!';
-                    setTimeout(() => { document.getElementById('status-message').textContent = 'Ready'; }, 3000);
+                    document.getElementById('status-message').textContent = _t('Export complete!');
+                    setTimeout(() => { document.getElementById('status-message').textContent = _t('Ready'); }, 3000);
                 } catch (error) {
                     console.error('Pull sheet export error:', error);
-                    document.getElementById('status-message').textContent = 'Export failed!';
+                    document.getElementById('status-message').textContent = _t('Export failed!');
                     sendClientLog('export_failed', { message: error.message, format: 'pull-sheet' });
                     if (typeof this._toast === 'function') this._toast(error.message, true, 6000);
                 }
@@ -2918,16 +2917,16 @@ class _Wiring {
                 // says so beside the box (app-fiber-code.js)
                 if (this.fiberCodePrints(this.readBinderOptions()) && !(await this.fiberCodeReady())) return;
                 document.getElementById('export-modal').style.display = 'none';
-                document.getElementById('status-message').textContent = 'Exporting binder...';
+                document.getElementById('status-message').textContent = _t('Exporting binder...');
                 try {
                     // the dialog's own export: a whole-show one keeps its
                     // palette, maps and sheet checkboxes on the show
                     await this.exportBinder(projectName, { remember: true });
-                    document.getElementById('status-message').textContent = 'Export complete!';
-                    setTimeout(() => { document.getElementById('status-message').textContent = 'Ready'; }, 3000);
+                    document.getElementById('status-message').textContent = _t('Export complete!');
+                    setTimeout(() => { document.getElementById('status-message').textContent = _t('Ready'); }, 3000);
                 } catch (error) {
                     console.error('Binder export error:', error);
-                    document.getElementById('status-message').textContent = 'Export failed!';
+                    document.getElementById('status-message').textContent = _t('Export failed!');
                     sendClientLog('export_failed', { message: error.message, format: 'binder' });
                     if (typeof this._toast === 'function') this._toast(error.message, true, 6000);
                 }
@@ -2938,14 +2937,14 @@ class _Wiring {
             // .mtl and the Pixel Map PNGs it points at (app-obj-export.js).
             if (format === 'obj') {
                 document.getElementById('export-modal').style.display = 'none';
-                document.getElementById('status-message').textContent = 'Exporting OBJ...';
+                document.getElementById('status-message').textContent = _t('Exporting OBJ...');
                 try {
                     await this.exportObj(projectName);
-                    document.getElementById('status-message').textContent = 'Export complete!';
-                    setTimeout(() => { document.getElementById('status-message').textContent = 'Ready'; }, 3000);
+                    document.getElementById('status-message').textContent = _t('Export complete!');
+                    setTimeout(() => { document.getElementById('status-message').textContent = _t('Ready'); }, 3000);
                 } catch (error) {
                     console.error('OBJ export error:', error);
-                    document.getElementById('status-message').textContent = 'Export failed!';
+                    document.getElementById('status-message').textContent = _t('Export failed!');
                     sendClientLog('export_failed', { message: error.message, format: 'obj' });
                     if (typeof this._toast === 'function') this._toast(error.message, true, 6000);
                 }
@@ -2962,14 +2961,14 @@ class _Wiring {
             // Resolume XML export, no views needed, just geometry
             if (format === 'resolume-xml') {
                 document.getElementById('export-modal').style.display = 'none';
-                document.getElementById('status-message').textContent = 'Exporting Resolume XML...';
+                document.getElementById('status-message').textContent = _t('Exporting Resolume XML...');
                 try {
                     await this.exportResolumeXml(projectName);
-                    document.getElementById('status-message').textContent = 'Export complete!';
-                    setTimeout(() => { document.getElementById('status-message').textContent = 'Ready'; }, 3000);
+                    document.getElementById('status-message').textContent = _t('Export complete!');
+                    setTimeout(() => { document.getElementById('status-message').textContent = _t('Ready'); }, 3000);
                 } catch (error) {
                     console.error('Resolume export error:', error);
-                    document.getElementById('status-message').textContent = 'Export failed!';
+                    document.getElementById('status-message').textContent = _t('Export failed!');
                     sendClientLog('export_failed', { message: error.message, format: 'resolume-xml' });
                 }
                 return;
@@ -2985,7 +2984,7 @@ class _Wiring {
             if (document.getElementById('export-rigging') && document.getElementById('export-rigging').checked) views.push('rigging');
 
             if (views.length === 0) {
-                this._toast('Pick at least one view to export.', true);
+                this._toast(_t('Pick at least one view to export.'), true);
                 return;
             }
             if (views.includes('rigging')) {
@@ -3000,7 +2999,7 @@ class _Wiring {
             // matching v0.7 export behavior exactly.
             const canvasIds = this.getSelectedExportCanvasIds();
             if (canvasIds.length === 0) {
-                this._toast('Pick at least one canvas to export.', true);
+                this._toast(_t('Pick at least one canvas to export.'), true);
                 return;
             }
 
@@ -3010,18 +3009,18 @@ class _Wiring {
             }
 
             document.getElementById('export-modal').style.display = 'none';
-            document.getElementById('status-message').textContent = 'Exporting...';
+            document.getElementById('status-message').textContent = _t('Exporting...');
 
             try {
                 await this.performExport(projectName, format, views, canvasIds);
                 
-                document.getElementById('status-message').textContent = 'Export complete!';
+                document.getElementById('status-message').textContent = _t('Export complete!');
                 setTimeout(() => {
-                    document.getElementById('status-message').textContent = 'Ready';
+                    document.getElementById('status-message').textContent = _t('Ready');
                 }, 3000);
             } catch (error) {
                 console.error('Export error:', error);
-                document.getElementById('status-message').textContent = 'Export failed!';
+                document.getElementById('status-message').textContent = _t('Export failed!');
                 sendClientLog('export_failed', { message: error.message });
             }
         });

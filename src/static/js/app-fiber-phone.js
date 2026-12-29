@@ -11,10 +11,10 @@ class _FiberPhone {
     openFiberPhoneDialog(cables = []) {
         const list = [].concat(cables).map(id => this.getFiberCable(id)).filter(Boolean);
         return this.openIdmPhoneDialog({
-            address: '/api/fiber-phone/address', title: 'Patch on a phone', log: 'fiber_phone_dialog',
+            address: '/api/fiber-phone/address', title: _t('Patch on a phone'), log: 'fiber_phone_dialog',
             pick: {
-                label: 'Fiber',
-                tooltip: 'Fiber, The fiber cable the code opens. The phone can switch to any other.',
+                label: _t('Fiber'),
+                tooltip: _t('Fiber, The fiber cable the code opens. The phone can switch to any other.'),
                 options: list.map(c => ({
                     query: `cable=${encodeURIComponent(c.id)}`,
                     text: c.name || this.fiberCableTypeText(c),
@@ -44,8 +44,8 @@ class _FiberPhone {
         const b = document.createElement('button');
         b.type = 'button';
         b.className = 'btn hw-dock-btn hw-dock-fiber-phone';
-        b.textContent = 'Patch on a phone';
-        b.title = 'Show a QR code. Scan it with a phone to check off each plug at either end and mark bad strands.';
+        b.textContent = _t('Patch on a phone');
+        b.title = _t('Show a QR code. Scan it with a phone to check off each plug at either end and mark bad strands.');
         b.dataset.lrdField = `fiber-phone-${boxes[0].id}`;
         b.addEventListener('click', (e) => {
             e.stopPropagation();

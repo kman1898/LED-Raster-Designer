@@ -111,7 +111,7 @@ class _Neutral {
     supplyHarmonicsText(h) {
         if (!h) return '';
         const pct = `${+Number(h.pct).toFixed(1)}%`;
-        return h.id === 'custom' ? `${pct}` : `${h.name.replace(/ \((low|high)\)$/, '')}, ${pct}`;
+        return h.id === 'custom' ? pct : h.id === 'nopfc' ? _t('No PFC, {pct}', { pct }) : _t('Active PFC, {pct}', { pct });
     }
 
     // The show's setting, changed: a preset id or a Custom percent. One
@@ -197,7 +197,7 @@ class _Neutral {
         const spct = document.getElementById('power-harmonics-screen-pct');
         if (ssel) {
             const follow = ssel.querySelector('option[value=""]');
-            if (follow) follow.textContent = `Same as show (${this.supplyHarmonicsText(show)})`;
+            if (follow) follow.textContent = _t('Same as show ({setting})', { setting: this.supplyHarmonicsText(show) });
             ssel.value = own ? own.id : '';
         }
         if (spct) {
@@ -324,7 +324,7 @@ class _Neutral {
             const h = this.screenSupplyHarmonics(layer);
             seen.set(`${h.id}:${h.pct}`, h);
         }
-        if (seen.size > 1) return 'mixed LED supply settings';
+        if (seen.size > 1) return _t('mixed LED supply settings');
         const h = seen.size ? [...seen.values()][0] : this.showSupplyHarmonics();
         return this.supplyHarmonicsText(h);
     }
@@ -348,11 +348,11 @@ class _Neutral {
                     // count at their average (owner, 2026-12-17)
                     ...(N && load.max && load.max.neutral
                         ? { ampsMax: Math.round(load.max.neutral.amps * 10) / 10 } : {}),
-                }), {
-                area: 'power', level: state === 'over' ? 'warn' : 'info',
-                msg: state === 'ok' ? `${this.distroLabel(d)}: power in neutral back within its rating`
-                    : out[0].text,
-            });
+                }), () => ({
+                    area: 'power', level: state === 'over' ? 'warn' : 'info',
+                    msg: state === 'ok' ? `${this.distroLabel(d)}: power in neutral back within its rating`
+                        : lrdI18n.within('en', () => this._distroNeutralWarningsNow(d, load)[0].text),
+                }));
         }
         return out;
     }
@@ -365,21 +365,20 @@ class _Neutral {
         const us = this.distroRegion(d) !== 'eu';
         if (N.over) {
             const fix = N.size < 200
-                ? (us ? 'Use a power in with a 200% neutral, or move 120V circuits to 208V.'
-                    : 'Use a power in with a 200% neutral, or spread the load over more distros.')
-                : (us ? 'Move 120V circuits to 208V, or spread the load over more distros.'
-                    : 'Spread the load over more distros.');
+                ? (us ? _t('Use a power in with a 200% neutral, or move 120V circuits to 208V.')
+                    : _t('Use a power in with a 200% neutral, or spread the load over more distros.'))
+                : (us ? _t('Move 120V circuits to 208V, or spread the load over more distros.')
+                    : _t('Spread the load over more distros.'));
             return [{
-                text: `${name}'s power in neutral carries about ${amps} A with LED supply `
-                    + `harmonics, over its ${N.size}% neutral (${+N.ratingA.toFixed(1)} A). ${fix}`,
+                text: `${_t("{distro}'s power in neutral carries about {amps} A with LED supply harmonics, over its {size}% neutral ({rating} A).",
+                          { distro: name, amps, size: N.size, rating: +N.ratingA.toFixed(1) })} ${fix}`,
             }];
         }
         if (N.pastLimit) {
             return [{
                 mild: true,
-                text: `${name}'s power in neutral carries about ${amps} A with LED supply `
-                    + `harmonics, past 80% of its ${N.size}% neutral (${+N.limitA.toFixed(1)} A `
-                    + `of ${+N.ratingA.toFixed(1)} A).`,
+                text: _t("{distro}'s power in neutral carries about {amps} A with LED supply harmonics, past 80% of its {size}% neutral ({limit} A of {rating} A).",
+                         { distro: name, amps, size: N.size, limit: +N.limitA.toFixed(1), rating: +N.ratingA.toFixed(1) }),
             }];
         }
         return [];
@@ -400,23 +399,21 @@ class _Neutral {
         // at max beside it, where screens planned by average count at
         // their average (owner, 2026-12-17)
         const M = load.max && load.max.neutral;
-        if (M && Math.abs(M.amps - N.amps) >= 0.05) el.title += ` At max: about ${M.amps.toFixed(1)} A.`;
+        if (M && Math.abs(M.amps - N.amps) >= 0.05) el.title += ` ${_t('At max: about {amps} A.', { amps: M.amps.toFixed(1) })}`;
         return el;
     }
 
     distroNeutralTitle(d, N) {
-        const fig = (a) => `${a.toFixed(1)} A`;
-        const lines = [`Neutral on the power in: about ${fig(N.amps)} with LED supply harmonics `
-            + `(${this.distroHarmonicsText(d)}).`];
+        const lines = [_t('Neutral on the power in: about {amps} A with LED supply harmonics ({setting}).',
+            { amps: N.amps.toFixed(1), setting: this.distroHarmonicsText(d) })];
         if (N.checked) {
-            lines.push(`Rated ${fig(N.ratingA)}, a ${N.size}% neutral`
-                + (N.limitPct < 1 ? `; 80% of it is ${fig(N.limitA)}.` : '.'));
-            lines.push('The 120V circuits\' currents partly cancel on the neutral, but the '
-                + 'supplies\' third-harmonic currents add up on it. Set 100% or 200% '
-                + 'neutral behind the distro\'s gear.');
+            const say = { rating: N.ratingA.toFixed(1), size: N.size, limit: N.limitPct < 1 ? N.limitA.toFixed(1) : '' };
+            lines.push(N.limitPct < 1 ? _t('Rated {rating} A, a {size}% neutral; 80% of it is {limit} A.', say)
+                : _t('Rated {rating} A, a {size}% neutral.', say));
+            lines.push(_t("The 120V circuits' currents partly cancel on the neutral, but the supplies' third-harmonic currents add up on it. "
+                + "Set 100% or 200% neutral behind the distro's gear."));
         } else {
-            lines.push('On a split-phase distro the neutral carries the difference between '
-                + 'the two legs, never more than the busier leg.');
+            lines.push(_t('On a split-phase distro the neutral carries the difference between the two legs, never more than the busier leg.'));
         }
         return lines.join(' ');
     }
@@ -425,13 +422,14 @@ class _Neutral {
     // OVER" - the binder's Neutral line.
     distroNeutralText(d, N, num = (x) => x.toFixed(1)) {
         if (!N) return '';
-        const parts = [`${num(N.amps)} A with LED supply harmonics (${this.distroHarmonicsText(d)})`];
+        const parts = [_t('{amps} A with LED supply harmonics ({setting})',
+            { amps: num(N.amps), setting: this.distroHarmonicsText(d) })];
         if (N.checked) {
-            parts.push(`${N.size}% neutral ${+N.ratingA.toFixed(1)} A`);
-            if (N.over) parts.push('OVER');
-            else if (N.pastLimit) parts.push(`past 80% (${+N.limitA.toFixed(1)} A)`);
+            parts.push(_t('{size}% neutral {rating} A', { size: N.size, rating: +N.ratingA.toFixed(1) }));
+            if (N.over) parts.push(_t('OVER'));
+            else if (N.pastLimit) parts.push(_t('past 80% ({limit} A)', { limit: +N.limitA.toFixed(1) }));
         } else {
-            parts.push('the difference between the legs');
+            parts.push(_t('the difference between the legs'));
         }
         return parts.join(' · ');
     }

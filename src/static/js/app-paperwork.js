@@ -71,37 +71,38 @@ class _Paperwork {
     _paperworkDialog() {
         let modal = document.getElementById('paperwork-modal');
         if (modal) return modal;
+        const key = _tKeys(MOD_KEY);
         modal = document.createElement('div');
         modal.id = 'paperwork-modal';
         modal.className = 'modal paperwork-modal';
         modal.style.display = 'none';
         modal.innerHTML = `
-            <div class="modal-content paperwork-dialog" role="dialog" aria-label="Show Paperwork">
+            <div class="modal-content paperwork-dialog" role="dialog" aria-label="${_h('Show Paperwork')}">
                 <header class="paperwork-head">
-                    <b id="paperwork-title">Paperwork</b>
+                    <b id="paperwork-title">${_h('Paperwork')}</b>
                     <span id="paperwork-count"></span>
-                    <span class="paperwork-views" role="group" aria-label="Pages shown">
-                        <button type="button" class="btn" id="paperwork-view-tab" aria-pressed="true" data-tooltip="This tab, The binder's pages for the tab you are on.">This tab</button>
-                        <button type="button" class="btn" id="paperwork-view-all" aria-pressed="false" data-tooltip="Whole binder, Every page of the binder, in the order it exports.">Whole binder</button>
+                    <span class="paperwork-views" role="group" aria-label="${_h('Pages shown')}">
+                        <button type="button" class="btn" id="paperwork-view-tab" aria-pressed="true" data-tooltip="${_h("This tab, The binder's pages for the tab you are on.")}">${_h('This tab')}</button>
+                        <button type="button" class="btn" id="paperwork-view-all" aria-pressed="false" data-tooltip="${_h('Whole binder, Every page of the binder, in the order it exports.')}">${_h('Whole binder')}</button>
                     </span>
-                    <label class="paperwork-size">Size <input id="paperwork-size" type="range" min="160" max="640" value="300"></label>
-                    <button type="button" class="btn" id="paperwork-combine" data-tooltip="Combine, Put the pages you picked on one page. Shift or ${MOD_KEY}-click pages to pick several.">Combine</button>
-                    <button type="button" class="btn" id="paperwork-split" data-tooltip="Split, Put a combined page back to its separate pages.">Split</button>
-                    <button type="button" class="btn" id="paperwork-reset" data-tooltip="Reset page order, Every page back in its normal place, every removed page back in, and every combined page split.">Reset page order</button>
-                    <button type="button" class="btn" id="paperwork-refresh" data-tooltip="Refresh, Paint the pages again from the show as it is now.">Refresh</button>
-                    <button type="button" class="btn btn-primary" id="paperwork-export" data-tooltip="Export Binder, Save the whole binder as a PDF: every page, in this order, with your combined and removed pages.">Export Binder</button>
-                    <button type="button" class="btn" id="paperwork-close">Close</button>
+                    <label class="paperwork-size">${_h('Size')} <input id="paperwork-size" type="range" min="160" max="640" value="300"></label>
+                    <button type="button" class="btn" id="paperwork-combine" data-tooltip="${_h('Combine, Put the pages you picked on one page. Shift or {key}-click pages to pick several.', { key })}">${_h('Combine')}</button>
+                    <button type="button" class="btn" id="paperwork-split" data-tooltip="${_h('Split, Put a combined page back to its separate pages.')}">${_h('Split')}</button>
+                    <button type="button" class="btn" id="paperwork-reset" data-tooltip="${_h('Reset page order, Every page back in its normal place, every removed page back in, and every combined page split.')}">${_h('Reset page order')}</button>
+                    <button type="button" class="btn" id="paperwork-refresh" data-tooltip="${_h('Refresh, Paint the pages again from the show as it is now.')}">${_h('Refresh')}</button>
+                    <button type="button" class="btn btn-primary" id="paperwork-export" data-tooltip="${_h('Export Binder, Save the whole binder as a PDF: every page, in this order, with your combined and removed pages.')}">${_h('Export Binder')}</button>
+                    <button type="button" class="btn" id="paperwork-close">${_h('Close')}</button>
                 </header>
-                <p class="paperwork-hint">Drag pages to reorder. Removed pages can be put back. Shift or ${MOD_KEY}-click pages, then Combine to put them on one page. Right-click a page for more. Double-click a page to see it large.</p>
+                <p class="paperwork-hint">${_h('Drag pages to reorder. Removed pages can be put back. Shift or {key}-click pages, then Combine to put them on one page. Right-click a page for more. Double-click a page to see it large.', { key })}</p>
                 <div id="paperwork-ask" class="paperwork-ask" hidden>
                     <span id="paperwork-ask-text"></span>
-                    <button type="button" class="btn" id="paperwork-shrink">Shrink to fit</button>
-                    <button type="button" class="btn" id="paperwork-ask-cancel">Cancel</button>
+                    <button type="button" class="btn" id="paperwork-shrink">${_h('Shrink to fit')}</button>
+                    <button type="button" class="btn" id="paperwork-ask-cancel">${_h('Cancel')}</button>
                 </div>
                 <p id="paperwork-note" class="paperwork-note" hidden></p>
                 <main id="paperwork-grid" class="paperwork-grid"></main>
                 <section id="paperwork-removed" class="paperwork-removed" hidden>
-                    <b>Removed pages</b>
+                    <b>${_h('Removed pages')}</b>
                     <div id="paperwork-removed-list" class="paperwork-removed-list"></div>
                 </section>
                 <div id="paperwork-big" class="paperwork-big" hidden><img alt=""></div>
@@ -256,11 +257,11 @@ class _Paperwork {
     _paperworkWants(plan, tab) {
         // (a combined page is the tab's where any of its sheets is)
         if (plan.kind === 'combined' && plan.combined) return plan.combined.members.some(m => this._paperworkWants(m, tab));
-        const text = `${plan.title || ''} ${plan.sheetTitle || ''}`.toLowerCase();
+        const sides = plan.sides || {};
         switch (tab) {
             case 'fiber-plan': return plan.kind === 'fiber';
-            case 'power': return plan.kind === 'power' || (plan.kind === 'wiring' && text.includes('power'));
-            case 'data-flow': return plan.kind === 'data' || (plan.kind === 'wiring' && text.includes('data'));
+            case 'power': return plan.kind === 'power' || (plan.kind === 'wiring' && !!sides.power);
+            case 'data-flow': return plan.kind === 'data' || (plan.kind === 'wiring' && !!sides.data);
             case 'rigging': return plan.kind === 'rigging';
             default: return plan.kind === 'overview' || plan.kind === 'facts';
         }
@@ -365,8 +366,9 @@ class _Paperwork {
     _paperworkWhyNot() {
         const picked = [...(this._paperworkPicked || [])];
         return {
-            combine: picked.length < 2 ? 'Pick two or more pages to combine: click a page, then Shift or ' + MOD_KEY + '-click more.' : '',
-            split: !picked.some(k => k.startsWith('combined:')) ? 'Pick a combined page to split it.' : '',
+            combine: picked.length < 2
+                ? _t('Pick two or more pages to combine: click a page, then Shift or {key}-click more.', { key: _tKeys(MOD_KEY) }) : '',
+            split: !picked.some(k => k.startsWith('combined:')) ? _t('Pick a combined page to split it.') : '',
         };
     }
 
@@ -377,7 +379,7 @@ class _Paperwork {
                       { area: 'binder', level: 'warn', msg: `Show Paperwork: ${what === 'split' ? 'not split' : 'not combined'}: ${message}` });
         this._paperworkSay(message, offer);
         if (typeof this._toast === 'function') {
-            this._toast(offer ? `${message} Shrink to fit, at the top of the panel, puts them on one page smaller.` : message, true, 8000);
+            this._toast(offer ? _t('{why} Shrink to fit, at the top of the panel, puts them on one page smaller.', { why: message }) : message, true, 8000);
         }
     }
 
@@ -407,27 +409,29 @@ class _Paperwork {
     // stays up, and says how it went.
     async _paperworkExport() {
         const b = document.getElementById('paperwork-export');
-        if (!this._pw) { this._paperworkSay('The pages are still being painted. Try again in a moment.'); return; }
+        if (!this._pw) { this._paperworkSay(_t('The pages are still being painted. Try again in a moment.')); return; }
         if (b.disabled || (typeof this._standInHoldsFiles === 'function' && this._standInHoldsFiles('export'))) return;
         const status = document.getElementById('status-message');
         const say = (panel, foot = panel) => { this._paperworkSay(panel); if (status) status.textContent = foot; };
         b.disabled = true;
-        say('Exporting the binder...');
+        say(_t('Exporting the binder...'));
         // (the words are painted before the sheets take the page)
         await new Promise(r => setTimeout(r, 30));
         try {
             const r = await this.exportBinder((this.project && this.project.name) || 'Project', { opts: this._pw.opts });
             const s = r.saved;
-            if (s && s.cancelled) say('', 'Ready');
-            else if (s && !s.saved) throw new Error('The binder could not be saved. Try again, or pick another folder.');
+            if (s && s.cancelled) say('', _t('Ready'));
+            else if (s && !s.saved) throw new Error(_t('The binder could not be saved. Try again, or pick another folder.'));
             else {
-                say(`Binder exported: ${r.pages} page${r.pages === 1 ? '' : 's'}${s && s.path ? `, ${s.path}` : ''}`, 'Export complete!');
-                if (status) setTimeout(() => { status.textContent = 'Ready'; }, 3000);
+                say(s && s.path
+                    ? _tn('Binder exported: {n} page, {path}', 'Binder exported: {n} pages, {path}', r.pages, { path: s.path })
+                    : _tn('Binder exported: {n} page', 'Binder exported: {n} pages', r.pages), _t('Export complete!'));
+                if (status) setTimeout(() => { status.textContent = _t('Ready'); }, 3000);
             }
         } catch (error) {
             console.error('Binder export error:', error);
             sendClientLog('export_failed', { message: error.message, format: 'binder', from: 'show-paperwork' });
-            say(error.message, 'Export failed!');
+            say(error.message, _t('Export failed!'));
             if (typeof this._toast === 'function') this._toast(error.message, true, 6000);
         } finally {
             b.disabled = false;
@@ -449,10 +453,10 @@ class _Paperwork {
         m.id = 'paperwork-ctx';
         m.className = 'context-menu';
         const line = '<div class="menu-divider"></div>';
-        m.innerHTML = (figure ? row('combine', n >= 2 ? `Combine ${n} pages` : 'Combine', why.combine) + row('split', 'Split', why.split)
-            + line + row('large', 'See it large') + row('remove', n >= 2 ? `Remove ${n} pages from the binder` : 'Remove from the binder') + line
-            : gone ? row('putback', 'Put back') + line : '')
-            + row('export', 'Export Binder');
+        m.innerHTML = (figure ? row('combine', n >= 2 ? _t('Combine {n} pages', { n }) : _t('Combine'), why.combine) + row('split', _t('Split'), why.split)
+            + line + row('large', _t('See it large')) + row('remove', n >= 2 ? _t('Remove {n} pages from the binder', { n }) : _t('Remove from the binder')) + line
+            : gone ? row('putback', _t('Put back')) + line : '')
+            + row('export', _t('Export Binder'));
         m.addEventListener('contextmenu', (e) => e.preventDefault());
         m.addEventListener('click', (e) => {
             const r = e.target.closest('[data-pw-act]');
@@ -519,7 +523,7 @@ class _Paperwork {
         try {
             r = this.binderCombinePages(keys, { shrink }, this._pw.all);
         } catch (err) {
-            refuse(`The pages could not be combined: ${err && err.message ? err.message : err}`);
+            refuse(_t('The pages could not be combined: {error}', { error: err && err.message ? err.message : err }));
             return;
         }
         if (!r.ok) {
@@ -559,10 +563,18 @@ class _Paperwork {
         const keys = [...this._paperworkPicked].filter(k => k.startsWith('combined:'));
         if (!keys.length) { this._paperworkRefuse('split', this._paperworkWhyNot().split); return; }
         const r = this.splitBinderPages(keys, this._pw.all);
-        if (!r.ok) { this._paperworkRefuse('split', 'That page is not a combined page any more. Refresh to see the pages as they are.'); return; }
+        if (!r.ok) { this._paperworkRefuse('split', _t('That page is not a combined page any more. Refresh to see the pages as they are.')); return; }
         this._paperworkSay('');
         this._paperworkPicked.clear();
         this._paperworkEdited({ all: r.all, dry: r.dry });
+    }
+
+    // The panel's line of words; data-painting marks the one said while the
+    // pages are painted for the first time.
+    _paperworkCountSay(text, painting = false) {
+        const count = document.getElementById('paperwork-count');
+        count.textContent = text;
+        count.dataset.painting = painting ? '1' : '';
     }
 
     // Everything painted again from the show as it stands (open, Refresh,
@@ -570,10 +582,10 @@ class _Paperwork {
     async _paperworkPaint() {
         const modal = document.getElementById('paperwork-modal');
         if (!modal || !this._paperworkOpen) return;
-        const name = (this.project && this.project.name) || 'Show';
+        const name = (this.project && this.project.name) || _tc('Show', 'the show');
         const seq = (this._paperworkSeq = (this._paperworkSeq || 0) + 1);
-        modal.querySelector('#paperwork-title').textContent = `Paperwork \u00b7 ${name}`;
-        modal.querySelector('#paperwork-count').textContent = `${this._paperworkLabel()}: painting the pages...`;
+        modal.querySelector('#paperwork-title').textContent = _t('Paperwork · {name}', { name });
+        this._paperworkCountSay(_t('{view}: painting the pages...', { view: this._paperworkLabel() }), true);
         modal.querySelector('#paperwork-grid').innerHTML = '';
         modal.querySelector('#paperwork-removed').hidden = true;
         modal.dataset.busy = '1';
@@ -587,6 +599,7 @@ class _Paperwork {
             // the Fiber Plan's gear drawings, for its run sheets
             if (typeof this._fpPreloadSprites === 'function') { try { await this._fpPreloadSprites(); } catch (_) {} }
             const opts = this.binderPageOptions();
+            await this._paperLanguageReady(opts);
             // the address its QR code carries (app-fiber-code.js)
             if (this.fiberCodePrints(opts)) await this._loadFiberCodeInfo();
             if (seq !== this._paperworkSeq) return;
@@ -602,7 +615,7 @@ class _Paperwork {
 
     // The tab's name, or Whole binder.
     _paperworkLabel() {
-        if (this._paperworkShows === 'all') return 'Whole binder';
+        if (this._paperworkShows === 'all') return _t('Whole binder');
         const tab = this._paperworkTab();
         return ((document.querySelector(`.view-tab[data-mode="${tab}"]`) || {}).textContent || tab).trim();
     }
@@ -611,7 +624,7 @@ class _Paperwork {
         sendClientLog('paperwork_failed', { error: String(err) });
         const modal = document.getElementById('paperwork-modal');
         if (modal && seq === this._paperworkSeq) {
-            modal.querySelector('#paperwork-count').textContent = `The pages could not be painted: ${err && err.message ? err.message : err}`;
+            this._paperworkCountSay(_t('The pages could not be painted: {error}', { error: err && err.message ? err.message : err }));
             modal.dataset.busy = '0';
         }
     }
@@ -622,11 +635,11 @@ class _Paperwork {
         const modal = document.getElementById('paperwork-modal');
         if (!modal || !this._pw || seq !== this._paperworkSeq) return;
         const label = this._paperworkLabel();
-        const count = modal.querySelector('#paperwork-count');
         const shown = this._paperworkLayout();
         const want = this._paperworkStale(shown);
         modal.dataset.busy = '1';
-        if (want.length) count.textContent = updating ? `${shown.words}, updating the page pictures...` : `${label}: painting the pages...`;
+        if (want.length) this._paperworkCountSay(updating
+            ? _t('{pages}, updating the page pictures...', { pages: shown.words }) : _t('{view}: painting the pages...', { view: label }), !updating);
         try {
             for (let i = 0; i < want.length; i += BATCH) {
                 const part = want.slice(i, i + BATCH);
@@ -649,7 +662,7 @@ class _Paperwork {
             return;
         }
         if (seq !== this._paperworkSeq || !this._paperworkOpen) return;
-        count.textContent = shown.words;
+        this._paperworkCountSay(shown.words);
         modal.dataset.busy = '0';
         sendClientLog('paperwork_shown', { tab: this._paperworkTab(), view: this._paperworkShows === 'all' ? 'all' : 'tab',
                                            pages: shown.pages, removed: shown.removed, painted: want.length });
@@ -684,32 +697,34 @@ class _Paperwork {
                 + ` src="${have ? have.src : BLANK}"${have ? '' : ` style="aspect-ratio: ${p.w} / ${p.h}"`}>`;
         };
         // (a combined page lists its sheets under its caption)
+        const joinedNote = (c) => (c.shrunk ? _h('Combined: {n} pages, shrunk to fit', { n: c.members.length })
+            : _h('Combined: {n} pages', { n: c.members.length }));
         const sheets = (p) => (p.kind === 'combined' && p.combined
-            ? `<div class="paperwork-combined-note">Combined: ${p.combined.members.length} pages${p.combined.shrunk ? ', shrunk to fit' : ''}</div><ol class="paperwork-sheets">${p.combined.members.map(m => `<li>${esc(m.title || m.sheetTitle || m.kind)}</li>`).join('')}</ol>`
+            ? `<div class="paperwork-combined-note">${joinedNote(p.combined)}</div><ol class="paperwork-sheets">${p.combined.members.map(m => `<li>${esc(m.title || m.sheetTitle || m.kind)}</li>`).join('')}</ol>`
             : '');
         grid.innerHTML = shown.map(pages => {
             const many = pages.length > 1;
             const joined = pages[0].kind === 'combined';
-            const x = many ? `Remove these ${pages.length} pages from the binder. They run on from each other, so they come out together.`
-                : 'Remove this page from the binder. Removed pages can be put back.';
+            const x = many ? _h('Remove these {n} pages from the binder. They run on from each other, so they come out together.', { n: pages.length })
+                : _h('Remove this page from the binder. Removed pages can be put back.');
             return `<div class="paperwork-unit${many ? ' paperwork-unit-many' : ''}${joined ? ' paperwork-unit-combined' : ''}"`
                 + ` draggable="true" data-unit="${esc(pages[0].unit)}">`
                 + pages.map(p => `<figure data-key="${esc(p.key)}"><div class="paperwork-sheet">${img(p)}`
-                    + `<button type="button" class="paperwork-remove" aria-label="Remove page" data-tooltip="${esc(x)}">&times;</button></div>`
+                    + `<button type="button" class="paperwork-remove" aria-label="${_h('Remove page')}" data-tooltip="${x}">&times;</button></div>`
                     + `<figcaption title="${esc(p.title || p.sheetTitle || p.kind)}"><b>${esc(p.number)}</b> ${esc(p.title || p.sheetTitle || p.kind)}</figcaption>`
                     + `${sheets(p)}</figure>`).join('')
                 + '</div>';
-        }).join('') || (all ? '<p class="paperwork-none">Every page is removed. Put pages back below, or Reset page order.</p>'
-            : gone.length ? '<p class="paperwork-none">Every page of this tab is removed. Put pages back below.</p>'
-                : '<p class="paperwork-none">This tab has no pages of its own in the binder.</p>');
+        }).join('') || (all ? `<p class="paperwork-none">${_h('Every page is removed. Put pages back below, or Reset page order.')}</p>`
+            : gone.length ? `<p class="paperwork-none">${_h('Every page of this tab is removed. Put pages back below.')}</p>`
+                : `<p class="paperwork-none">${_h('This tab has no pages of its own in the binder.')}</p>`);
         const box = modal.querySelector('#paperwork-removed');
         box.hidden = !gone.length;
         modal.querySelector('#paperwork-removed-list').innerHTML = gone.map(pages => {
             const p = pages[0];
             const name = p.title || p.sheetTitle || p.kind;
             return `<div class="paperwork-gone" data-unit="${esc(p.unit)}">${img(p, 'paperwork-gone-pic')}`
-                + `<span title="${esc(name)}">${esc(name)}${pages.length > 1 ? ` (${pages.length} pages)` : ''}</span>`
-                + '<button type="button" class="btn paperwork-putback">Put back</button></div>';
+                + `<span title="${esc(name)}">${pages.length > 1 ? _h('{name} ({n} pages)', { name, n: pages.length }) : esc(name)}</span>`
+                + `<button type="button" class="btn paperwork-putback">${_h('Put back')}</button></div>`;
         }).join('');
         const edits = this.getBinderPageEdits();
         modal.querySelector('#paperwork-reset').disabled = !this._binderHasPageEdits(edits);
@@ -717,7 +732,8 @@ class _Paperwork {
         this._paperworkMarkPicked();
         const n = shown.reduce((s, u) => s + u.length, 0);
         const r = gone.reduce((s, u) => s + u.length, 0);
-        const words = `${label}: ${n} page${n === 1 ? '' : 's'}${r ? `, ${r} removed` : ''}`;
+        const words = r ? _tn('{view}: {n} page, {r} removed', '{view}: {n} pages, {r} removed', n, { view: label, r })
+            : _tn('{view}: {n} page', '{view}: {n} pages', n, { view: label });
         return { pages: n, removed: r, words, sig: JSON.stringify(edits), list: [...shown.flat(), ...gone.map(u => u[0])] };
     }
 
@@ -754,7 +770,7 @@ class _Paperwork {
             }
         }
         const modal = document.getElementById('paperwork-modal');
-        if (modal) modal.querySelector('#paperwork-count').textContent = this._paperworkLayout().words;
+        if (modal) this._paperworkCountSay(this._paperworkLayout().words);
         this._pwStale = true;
         const seq = (this._paperworkSeq = (this._paperworkSeq || 0) + 1);
         clearTimeout(this._paperworkFixTimer);

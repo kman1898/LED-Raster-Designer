@@ -589,13 +589,13 @@ Object.assign(CanvasRenderer.prototype, {
         if (layer.showRasterSize && window.canvasRenderer) {
             const rw = window.canvasRenderer.rasterWidth || 1920;
             const rh = window.canvasRenderer.rasterHeight || 1080;
-            dynamicLines.push(`Canvas Size: ${rw} × ${rh}`);
+            dynamicLines.push(_t('Canvas Size: {width} × {height}', { width: rw, height: rh }));
         }
         if (layer.showProjectName && window.app && window.app.project) {
             dynamicLines.push(window.app.project.name || 'Untitled Project');
         }
         if (layer.showDate) {
-            dynamicLines.push(new Date().toLocaleDateString());
+            dynamicLines.push(new Date().toLocaleDateString(lrdI18n.dateLocale()));
         }
         // v0.8 Slice 10: dynamic data/power stats now honor a per-layer
         // scope: 'canvas' (text layer's parent canvas), 'project' (all
@@ -613,21 +613,21 @@ Object.assign(CanvasRenderer.prototype, {
                 : null;
             const canvasLabel = ownCanvas ? (ownCanvas.name || 'Canvas') : 'Canvas';
             const passes = []; // [{ key: 'canvas'|'project', label: '... (X)' or '... (Total)' }]
-            if (scope === 'canvas') passes.push({ key: 'canvas', suffix: ` (${canvasLabel})` });
+            if (scope === 'canvas') passes.push({ key: 'canvas', suffix: ` (${canvasLabel})`, which: canvasLabel });
             else if (scope === 'project') passes.push({ key: 'project', suffix: '' });
             else { // 'both'
-                passes.push({ key: 'canvas', suffix: ` (${canvasLabel})` });
-                passes.push({ key: 'project', suffix: ' (Total)' });
+                passes.push({ key: 'canvas', suffix: ` (${canvasLabel})`, which: canvasLabel });
+                passes.push({ key: 'project', suffix: ` (${_t('Total')})`, which: _t('Total') });
             }
             passes.forEach(pass => {
                 const filter = pass.key === 'canvas' ? ownCanvasId : undefined;
                 if (wantsData) {
                     const counts = window.app.getPortCounts(filter);
                     if (layer.showPrimaryPorts && counts.primary > 0) {
-                        dynamicLines.push(`Primary Ports${pass.suffix}: ${counts.primary}`);
+                        dynamicLines.push(`${_t('Primary Ports')}${pass.suffix}: ${counts.primary}`);
                     }
                     if (layer.showBackupPorts && counts.backup > 0) {
-                        dynamicLines.push(`Backup Ports${pass.suffix}: ${counts.backup}`);
+                        dynamicLines.push(`${_t('Backup Ports')}${pass.suffix}: ${counts.backup}`);
                     }
                 }
                 if (wantsPower) {
@@ -645,33 +645,31 @@ Object.assign(CanvasRenderer.prototype, {
                     if (perVoltage && perVoltage.length > 0) {
                         perVoltage.forEach(b => {
                             if (layer.showCircuits) {
-                                dynamicLines.push(`Circuits${pass.suffix} @ ${b.voltage}V: ${b.circuits}`);
+                                dynamicLines.push(`${_t('Circuits')}${pass.suffix} @ ${b.voltage}V: ${b.circuits}`);
                             }
                             if (layer.showSinglePhase) {
-                                dynamicLines.push(`1-Phase${pass.suffix} @ ${b.voltage}V: ${b.amps1ph.toFixed(2)}A`);
+                                dynamicLines.push(`${_t('1-Phase')}${pass.suffix} @ ${b.voltage}V: ${b.amps1ph.toFixed(2)}A`);
                             }
                             if (layer.showThreePhase && b.circuits >= 3) {
-                                dynamicLines.push(`3-Phase${pass.suffix} @ ${b.voltage}V: ${b.amps3ph.toFixed(2)}A`);
+                                dynamicLines.push(`${_t('3-Phase')}${pass.suffix} @ ${b.voltage}V: ${b.amps3ph.toFixed(2)}A`);
                             }
                         });
                     } else {
                         if (layer.showCircuits && pwr.circuits > 0) {
-                            dynamicLines.push(`Circuits${pass.suffix}: ${pwr.circuits} @ ${pwr.voltage}V`);
+                            dynamicLines.push(`${_t('Circuits')}${pass.suffix}: ${pwr.circuits} @ ${pwr.voltage}V`);
                         }
                         if (layer.showSinglePhase && pwr.circuits > 0 && pwr.singlePhaseAmps != null) {
-                            dynamicLines.push(`1-Phase${pass.suffix}: ${pwr.singlePhaseAmps.toFixed(2)}A`);
+                            dynamicLines.push(`${_t('1-Phase')}${pass.suffix}: ${pwr.singlePhaseAmps.toFixed(2)}A`);
                         }
                         if (layer.showThreePhase && pwr.circuits >= 3 && pwr.threePhaseAmps != null) {
-                            dynamicLines.push(`3-Phase${pass.suffix}: ${pwr.threePhaseAmps.toFixed(2)}A`);
+                            dynamicLines.push(`${_t('3-Phase')}${pass.suffix}: ${pwr.threePhaseAmps.toFixed(2)}A`);
                         }
                     }
                     // The screens left out of these figures, their panel
                     // having no power figure (owner, 2026-11-16), by name.
                     const unset = typeof window.app.noPowerText === 'function'
-                        ? window.app.noPowerText(pwr.wattsUnset) : '';
-                    if (unset) {
-                        dynamicLines.push(unset.replace(/^No power figure/, `No power figure${pass.suffix}`));
-                    }
+                        ? window.app.noPowerText(pwr.wattsUnset, pass.which) : '';
+                    if (unset) dynamicLines.push(unset);
                 }
             });
         }

@@ -188,6 +188,30 @@
         { name: 'Aluminum', hex: '#999999' }, { name: 'Silver', hex: '#CCCCCC' }, { name: 'Snow', hex: '#FFFFFF' }
     ];
 
+    // Their names as a person reads them (the lists' own are the English).
+    // A name that is not here, a color's own #RRGGBB, stays as it is.
+    const colorNames = () => ({
+        Licorice: _tc('Licorice', 'a color'), Lead: _tc('Lead', 'a color'), Tungsten: _tc('Tungsten', 'a color'),
+        Iron: _tc('Iron', 'a color'), Steel: _tc('Steel', 'a color'), Tin: _tc('Tin', 'a color'),
+        Nickel: _tc('Nickel', 'a color'), Aluminum: _tc('Aluminum', 'a color'),
+        Magnesium: _tc('Magnesium', 'a color'), Silver: _tc('Silver', 'a color'), Mercury: _tc('Mercury', 'a color'),
+        Snow: _tc('Snow', 'a color'), Cayenne: _tc('Cayenne', 'a color'), Mocha: _tc('Mocha', 'a color'),
+        Asparagus: _tc('Asparagus', 'a color'), Fern: _tc('Fern', 'a color'), Clover: _tc('Clover', 'a color'),
+        Moss: _tc('Moss', 'a color'), Teal: _tc('Teal', 'a color'), Ocean: _tc('Ocean', 'a color'),
+        Midnight: _tc('Midnight', 'a color'), Eggplant: _tc('Eggplant', 'a color'), Plum: _tc('Plum', 'a color'),
+        Maroon: _tc('Maroon', 'a color'), Maraschino: _tc('Maraschino', 'a color'),
+        Tangerine: _tc('Tangerine', 'a color'), Lemon: _tc('Lemon', 'a color'), Lime: _tc('Lime', 'a color'),
+        Spring: _tc('Spring', 'a color'), 'Sea Foam': _tc('Sea Foam', 'a color'),
+        Turquoise: _tc('Turquoise', 'a color'), Aqua: _tc('Aqua', 'a color'), Blueberry: _tc('Blueberry', 'a color'),
+        Grape: _tc('Grape', 'a color'), Magenta: _tc('Magenta', 'a color'), Strawberry: _tc('Strawberry', 'a color'),
+        Salmon: _tc('Salmon', 'a color'), Cantaloupe: _tc('Cantaloupe', 'a color'), Banana: _tc('Banana', 'a color'),
+        Honeydew: _tc('Honeydew', 'a color'), Flora: _tc('Flora', 'a color'), Spindrift: _tc('Spindrift', 'a color'),
+        Ice: _tc('Ice', 'a color'), Sky: _tc('Sky', 'a color'), Orchid: _tc('Orchid', 'a color'),
+        Lavender: _tc('Lavender', 'a color'), Bubblegum: _tc('Bubblegum', 'a color'),
+        Carnation: _tc('Carnation', 'a color'),
+    });
+    const colorName = (names, name) => names[name] || name;
+
     // ── The full Colors window (Sliders tab) ───────────────────────────
     const FullPanel = {
         el: null, target: null,
@@ -199,10 +223,10 @@
         _hexField: null,
 
         MODES: [
-            { key: 'gray', label: 'Grayscale Slider' },
-            { key: 'rgb', label: 'RGB Sliders' },
-            { key: 'cmyk', label: 'CMYK Sliders' },
-            { key: 'hsb', label: 'HSB Sliders' }
+            { key: 'gray', label: _tk('Grayscale Slider') },
+            { key: 'rgb', label: _tk('RGB Sliders') },
+            { key: 'cmyk', label: _tk('CMYK Sliders') },
+            { key: 'hsb', label: _tk('HSB Sliders') }
         ],
 
         ensureBuilt() {
@@ -220,12 +244,12 @@
             ['red'].forEach(c => {
                 const d = document.createElement('span');
                 d.className = 'lrd-cw-light ' + c;
-                d.title = 'Close';
+                d.title = _t('Close');
                 d.addEventListener('click', () => this.close());
                 lights.appendChild(d);
             });
             const title = document.createElement('div');
-            title.className = 'lrd-cw-title'; title.textContent = 'Colors';
+            title.className = 'lrd-cw-title'; title.textContent = _t('Colors');
             bar.appendChild(lights); bar.appendChild(title);
             this._wireDrag(bar, win);
 
@@ -233,11 +257,12 @@
             const tabs = document.createElement('div');
             tabs.className = 'lrd-cw-tabs';
             this._tabBtns = {};
+            const tips = { wheel: _t('Wheel'), sliders: _t('Sliders'), palettes: _t('Palettes'), image: _t('Image'), pencils: _t('Pencils') };
             ['wheel', 'sliders', 'palettes', 'image', 'pencils'].forEach(key => {
                 const b = document.createElement('button');
                 b.type = 'button'; b.className = 'lrd-cw-tab' + (key === this.tab ? ' active' : '');
                 b.innerHTML = TAB_ICONS[key];
-                b.title = key.charAt(0).toUpperCase() + key.slice(1);
+                b.title = tips[key];
                 b.addEventListener('click', () => this.selectTab(key));
                 tabs.appendChild(b); this._tabBtns[key] = b;
             });
@@ -253,7 +278,7 @@
             const well = document.createElement('div'); well.className = 'lrd-cw-well';
             const dropper = document.createElement('button');
             dropper.type = 'button'; dropper.className = 'lrd-cw-dropper';
-            dropper.title = 'Pick a color from the screen';
+            dropper.title = _t('Pick a color from the screen');
             dropper.innerHTML = '<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M13.5 3.5a2 2 0 0 1 3 3L9 14l-4 1 1-4z"/><path d="M12 5l3 3"/></svg>';
             if (!window.EyeDropper) dropper.setAttribute('hidden', '');
             dropper.addEventListener('click', () => this._useEyedropper());
@@ -317,15 +342,6 @@
             else if (key === 'palettes') this._renderPalettes();
             else if (key === 'image') this._renderImage();
             else if (key === 'pencils') this._renderPencils();
-            else this._renderPlaceholder(key);
-        },
-
-        _renderPlaceholder(key) {
-            this._controls = [];
-            this._wheel = null;
-            const names = { wheel: 'Color Wheel', palettes: 'Color Palettes', image: 'Image Palettes', pencils: 'Pencils' };
-            this._body.innerHTML = '<div class="lrd-cw-placeholder">' + (names[key] || key) +
-                '<br>coming in a later update.</div>';
         },
 
         // ── Sliders tab ────────────────────────────────────────────────
@@ -338,14 +354,14 @@
             const sel = document.createElement('select');
             sel.className = 'lrd-cw-mode';
             this.MODES.forEach(m => {
-                const o = document.createElement('option'); o.value = m.key; o.textContent = m.label;
+                const o = document.createElement('option'); o.value = m.key; o.textContent = _t(m.label);
                 sel.appendChild(o);
             });
             sel.value = this.mode;
             sel.addEventListener('change', () => { this.mode = sel.value; this._renderSliders(); });
             const opts = document.createElement('button');
             opts.type = 'button'; opts.className = 'lrd-cw-opts'; opts.textContent = '⋯';
-            opts.title = 'Options';
+            opts.title = _t('Options');
             moderow.appendChild(sel); moderow.appendChild(opts);
             this._body.appendChild(moderow);
 
@@ -388,7 +404,7 @@
             }
             if (this.mode === 'rgb') {
                 const hexrow = document.createElement('div'); hexrow.className = 'lrd-cw-hexrow';
-                const hl = document.createElement('span'); hl.className = 'lrd-cw-hexlabel'; hl.textContent = 'Hex Color #';
+                const hl = document.createElement('span'); hl.className = 'lrd-cw-hexlabel'; hl.textContent = _t('Hex Color #');
                 const hf = document.createElement('input'); hf.type = 'text'; hf.className = 'lrd-cw-hexfield'; hf.spellcheck = false; hf.maxLength = 7;
                 const applyHex = () => {
                     const n = normalizeHex(hf.value);
@@ -405,25 +421,25 @@
 
         _getChannels(mode) {
             if (mode === 'rgb') return [
-                { label: 'Red', min: 0, max: 255, val: this.rgb.r },
-                { label: 'Green', min: 0, max: 255, val: this.rgb.g },
-                { label: 'Blue', min: 0, max: 255, val: this.rgb.b }
+                { label: _t('Red'), min: 0, max: 255, val: this.rgb.r },
+                { label: _t('Green'), min: 0, max: 255, val: this.rgb.g },
+                { label: _t('Blue'), min: 0, max: 255, val: this.rgb.b }
             ];
             if (mode === 'gray') {
                 const g = Math.round((this.rgb.r + this.rgb.g + this.rgb.b) / 3 / 255 * 100);
-                return [{ label: 'Brightness', min: 0, max: 100, val: g }];
+                return [{ label: _t('Brightness'), min: 0, max: 100, val: g }];
             }
             if (mode === 'cmyk') return [
-                { label: 'Cyan', min: 0, max: 100, val: Math.round(this.cmyk.c) },
-                { label: 'Magenta', min: 0, max: 100, val: Math.round(this.cmyk.m) },
-                { label: 'Yellow', min: 0, max: 100, val: Math.round(this.cmyk.y) },
-                { label: 'Black', min: 0, max: 100, val: Math.round(this.cmyk.k) }
+                { label: _t('Cyan'), min: 0, max: 100, val: Math.round(this.cmyk.c) },
+                { label: _t('Magenta'), min: 0, max: 100, val: Math.round(this.cmyk.m) },
+                { label: _t('Yellow'), min: 0, max: 100, val: Math.round(this.cmyk.y) },
+                { label: _t('Black'), min: 0, max: 100, val: Math.round(this.cmyk.k) }
             ];
             // hsb
             return [
-                { label: 'Hue', min: 0, max: 360, val: Math.round(this.hsv.h) },
-                { label: 'Saturation', min: 0, max: 100, val: Math.round(this.hsv.s) },
-                { label: 'Brightness', min: 0, max: 100, val: Math.round(this.hsv.v) }
+                { label: _t('Hue'), min: 0, max: 360, val: Math.round(this.hsv.h) },
+                { label: _t('Saturation'), min: 0, max: 100, val: Math.round(this.hsv.s) },
+                { label: _t('Brightness'), min: 0, max: 100, val: Math.round(this.hsv.v) }
             ];
         },
 
@@ -493,7 +509,7 @@
             const brow = document.createElement('div');
             brow.className = 'lrd-cw-slider';
             const blab = document.createElement('div');
-            blab.className = 'lrd-cw-slabel'; blab.textContent = 'Brightness';
+            blab.className = 'lrd-cw-slabel'; blab.textContent = _t('Brightness');
             const srow = document.createElement('div'); srow.className = 'lrd-cw-srow';
             const range = document.createElement('input');
             range.type = 'range'; range.className = 'lrd-cw-range'; range.min = 0; range.max = 100;
@@ -583,12 +599,12 @@
             row.className = 'lrd-cw-moderow';
             const sel = document.createElement('select');
             sel.className = 'lrd-cw-mode';
-            const palettes = ['System', 'Web Safe Colors', 'Custom'];
-            palettes.forEach(p => { const o = document.createElement('option'); o.value = p; o.textContent = p; sel.appendChild(o); });
+            const palettes = { 'System': _t('System'), 'Web Safe Colors': _t('Web Safe Colors'), 'Custom': _t('Custom') };
+            Object.keys(palettes).forEach(p => { const o = document.createElement('option'); o.value = p; o.textContent = palettes[p]; sel.appendChild(o); });
             sel.value = this._paletteName || 'System';
             const addBtn = document.createElement('button');
             addBtn.type = 'button'; addBtn.className = 'lrd-cw-opts'; addBtn.textContent = '+';
-            addBtn.title = 'Add the current color to the Custom palette';
+            addBtn.title = _t('Add the current color to the Custom palette');
             row.appendChild(sel); row.appendChild(addBtn);
             this._body.appendChild(row);
 
@@ -603,14 +619,15 @@
                 if (!items.length) {
                     const e = document.createElement('div');
                     e.className = 'lrd-cw-placeholder'; e.style.padding = '20px 8px';
-                    e.textContent = 'No colors yet, click + to add the current color.';
+                    e.textContent = _t('No colors yet, click + to add the current color.');
                     list.appendChild(e); return;
                 }
+                const names = colorNames();
                 items.forEach(it => {
                     const r2 = document.createElement('div');
                     r2.className = 'lrd-cw-paletterow';
                     const sw = document.createElement('span'); sw.className = 'lrd-cw-paletteswatch'; sw.style.background = it.hex;
-                    const nm = document.createElement('span'); nm.className = 'lrd-cw-palettename'; nm.textContent = it.name;
+                    const nm = document.createElement('span'); nm.className = 'lrd-cw-palettename'; nm.textContent = colorName(names, it.name);
                     r2.appendChild(sw); r2.appendChild(nm);
                     r2.addEventListener('click', () => { this.rgb = hexToRgb(it.hex); this._afterRgbChange(); });
                     list.appendChild(r2);
@@ -644,7 +661,7 @@
             this._body.innerHTML = '';
             const row = document.createElement('div'); row.className = 'lrd-cw-moderow';
             const sel = document.createElement('select'); sel.className = 'lrd-cw-mode';
-            const o = document.createElement('option'); o.textContent = 'Spectrum'; sel.appendChild(o);
+            const o = document.createElement('option'); o.textContent = _t('Spectrum'); sel.appendChild(o);
             row.appendChild(sel); this._body.appendChild(row);
 
             const W = 222, H = 150;
@@ -689,21 +706,23 @@
             this._body.innerHTML = '';
             const grid = document.createElement('div'); grid.className = 'lrd-cw-pencils';
             const nameEl = document.createElement('div'); nameEl.className = 'lrd-cw-pencilname';
+            const names = colorNames();
             CRAYONS.forEach(c => {
+                const name = colorName(names, c.name);
                 const cell = document.createElement('div');
-                cell.className = 'lrd-cw-pencil'; cell.style.background = c.hex; cell.title = c.name;
+                cell.className = 'lrd-cw-pencil'; cell.style.background = c.hex; cell.title = name;
                 cell.addEventListener('click', () => {
-                    nameEl.textContent = c.name;
+                    nameEl.textContent = name;
                     this.rgb = hexToRgb(c.hex); this._afterRgbChange();
                 });
-                cell.addEventListener('mouseenter', () => { nameEl.textContent = c.name; });
+                cell.addEventListener('mouseenter', () => { nameEl.textContent = name; });
                 grid.appendChild(cell);
             });
             this._body.appendChild(grid);
             this._body.appendChild(nameEl);
             const cur = toHex(this.rgb.r, this.rgb.g, this.rgb.b);
             const match = CRAYONS.find(c => c.hex.toUpperCase() === cur);
-            nameEl.textContent = match ? match.name : 'Pick a crayon';
+            nameEl.textContent = match ? colorName(names, match.name) : _t('Pick a crayon');
         },
 
         // Push current state into the visible controls without disturbing the
@@ -820,7 +839,7 @@
             const showBtn = document.createElement('button');
             showBtn.type = 'button';
             showBtn.className = 'lrd-cp-show';
-            showBtn.textContent = 'Show Colors…';
+            showBtn.textContent = _t('Show Colors…');
 
             pop.appendChild(rowVivid);
             pop.appendChild(rowGray);
@@ -852,7 +871,7 @@
                 if (hex === 'none') {
                     cell.classList.add('lrd-cp-none');
                     cell.dataset.color = '#FFFFFF';
-                    cell.title = 'White';
+                    cell.title = _t('White');
                 } else {
                     cell.style.background = hex;
                     cell.dataset.color = hex;

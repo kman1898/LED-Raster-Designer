@@ -54,7 +54,9 @@ that cross into a group peer, Low Latency derating); a second implementation
 would agree in the office and disagree on a wall.
 """
 import copy as _copy
+import functools
 
+import i18n
 import processor_catalog as catalog
 # The per-port capacity tables (app-core.js portCapacityTables' twin): the
 # one source the link cap below multiplies, never a table of its own.
@@ -99,9 +101,9 @@ def is_retired(state):
 # What the Processing dropdown calls each value. A refusal speaks the label
 # the user picked, not the stored token.
 PLATFORM_LABELS = {
-    'novastar-armor': 'NovaStar (Legacy)',
-    'novastar-coex-1g': 'NovaStar COEX A10s/A8s (1G)',
-    'novastar-5g': 'NovaStar COEX CX40 (5G)',
+    'novastar-armor': i18n.say('NovaStar (Legacy)'),
+    'novastar-coex-1g': i18n.say('NovaStar COEX A10s/A8s (1G)'),
+    'novastar-5g': i18n.say('NovaStar COEX CX40 (5G)'),
     'brompton': 'Brompton',
     'megapixel-1g': 'Megapixel HELIOS (1G)',
     'megapixel-2.5g': 'Megapixel HELIOS (2.5G)',
@@ -142,18 +144,18 @@ DEVICE_PLATFORMS = {
 
 # What a refusal calls the card's side of the disagreement.
 _FAMILY_GEAR = {
-    'novastar-mx': 'COEX gear',
-    'novastar-cx': '5G COEX gear',
-    'novastar-vx': 'NovaStar legacy gear',
-    'novastar-mctrl': 'NovaStar legacy gear',
-    'novastar-novapro': 'NovaStar legacy gear',
-    'novastar-h': 'NovaStar legacy gear',
-    'novastar-prime': 'NovaStar legacy gear',
-    'brompton': 'Brompton gear',
-    'megapixel': 'Megapixel gear',
+    'novastar-mx': i18n.say('COEX gear'),
+    'novastar-cx': i18n.say('5G COEX gear'),
+    'novastar-vx': i18n.say('NovaStar legacy gear'),
+    'novastar-mctrl': i18n.say('NovaStar legacy gear'),
+    'novastar-novapro': i18n.say('NovaStar legacy gear'),
+    'novastar-h': i18n.say('NovaStar legacy gear'),
+    'novastar-prime': i18n.say('NovaStar legacy gear'),
+    'brompton': i18n.say('Brompton gear'),
+    'megapixel': i18n.say('Megapixel gear'),
 }
 _DEVICE_GEAR = {
-    'novastar-card-mx-1x40g': '5G fiber gear',
+    'novastar-card-mx-1x40g': i18n.say('5G fiber gear'),
 }
 
 # The dropdown's retired tokens, folded onto their successors the same way
@@ -212,7 +214,7 @@ def _gear(device_id):
     if device_id in _DEVICE_GEAR:
         return _DEVICE_GEAR[device_id]
     family = (catalog.get_device(device_id) or {}).get('family')
-    return _FAMILY_GEAR.get(family, "a different line's gear")
+    return _FAMILY_GEAR.get(family, i18n.say("a different line's gear"))
 
 
 def platform_allows(card, platform):
@@ -227,8 +229,8 @@ def _platform_refusal(name, platform, card):
     """The refusal, naming both sides in the user's own words for each:
     "IMAG SR is programmed NovaStar (Legacy); MX40 Pro is COEX gear." """
     label = PLATFORM_LABELS.get(platform, platform)
-    return (f'{name} is programmed {label}; '
-            f'{_card_title(card)} is {card["gear"]}.')
+    return i18n.say('{name} is programmed {platform}; {unit} is {gear}.', name=name,
+                    platform=label, unit=_card_title(card), gear=card['gear'])
 
 
 # ── The cards ports can land on ───────────────────────────────────────────
@@ -433,7 +435,7 @@ def _link_caps(card):
         if per and takes > 1:
             for k in range(takes):
                 out[f"{c['id']}#{k + 1}"] = dict(
-                    spec, title=f'{title} link {k + 1}',
+                    spec, title=i18n.say('{box} link {n}', box=title, n=k + 1),
                     sockets=numbers[k * per:(k + 1) * per])
         else:
             out[c['id']] = dict(spec, sockets=numbers)
@@ -457,6 +459,43 @@ def _show_unit_word(cards):
     return 'card or processor' if len(words) > 1 else 'card'
 
 
+def _by_unit(word, card, processor, other):
+    """A sentence that names the unit, whole for each: `word` is
+    _unit_word's or _show_unit_word's, `other` the sentence for any word
+    but the two."""
+    return {'card': card, 'processor': processor}.get(word, other)
+
+
+def _unit_gone(cards):
+    """The refusal of a unit id the project does not hold."""
+    word = _show_unit_word(cards)
+    return _by_unit(word, i18n.say('That card is not in this project.'),
+                    i18n.say('That processor is not in this project.'),
+                    i18n.say('That {unit} is not in this project.', unit=i18n.say(word)))
+
+
+# (the one word of _show_unit_word's a sentence above takes as a value)
+_BOTH_UNITS = i18n.say('card or processor')
+
+
+def _joined(names, pattern):
+    """Names two by two through `pattern`, "{a} and {b}": three read "A and
+    B and C"."""
+    return functools.reduce(lambda a, b: i18n.say(pattern, a=a, b=b), names)
+
+
+def _and(names):
+    return _joined(names, '{a} and {b}')
+
+
+def _or(names):
+    return _joined(names, '{a} or {b}')
+
+
+# (what the two above say)
+_JOINS = (i18n.say('{a} and {b}'), i18n.say('{a} or {b}'))
+
+
 def _card_title(card):
     """What to call a card in a message. The name a person gave it wins, the
     same way it wins for a port label - it is what is written on the case."""
@@ -469,7 +508,8 @@ def _card_title(card):
     if card['processorName'] and card.get('slotTitle'):
         return f"{card['processorName']} {card['slotTitle']}"
     if card['processorName']:
-        return f"{card['processorName']} slot {(card['slot'] or 0) + 1}"
+        return i18n.say('{processor} slot {n}', processor=card['processorName'],
+                        n=(card['slot'] or 0) + 1)
     return card['deviceName']
 
 
@@ -527,18 +567,18 @@ def _port_title(card, port):
         # four different sockets.
         spoken = (card.get('localNumbers') or {}).get(port, port)
         box = (card.get('boxTitles') or {}).get(port)
-        where = f'{title} {box}' if box else title
+        where = i18n.put('{unit} {box}', unit=title, box=box) if box else title
         unit = card.get('unitTitle')
         if box and unit and title.endswith(f' {unit}') \
                 and box.startswith(f'{unit} '):
             # "SQ200 QD 1" + "QD 1 A" says QD 1 once: "SQ200 QD 1 A".
             where = f'{title[:-len(unit) - 1]} {box}'
-        return f'{where} port {spoken}'
+        return i18n.say('{unit} port {n}', unit=where, n=spoken)
     # A label is usually built out of the card's own name - the template is
     # {name}-# - so naming both would read "SR SR-1". Where it is not, because
     # a box in front of the card named it or somebody typed it, both halves are
     # what it takes to find the socket.
-    return label if label.startswith(title) else f'{title} {label}'
+    return label if label.startswith(title) else i18n.put('{unit} {port}', unit=title, port=label)
 
 
 # ── Inputs ────────────────────────────────────────────────────────────────
@@ -783,11 +823,11 @@ def resolve(processors, screens, state=None, _legacy_auto=False):
                 'layerId': pin['layerId'],
                 'cardId': pin['cardId'],
                 'port': pin['port'],
-                'message': 'A pinned port belongs to a screen that is no '
-                           'longer in the project. It still holds its port '
-                           'number until the pin is released.',
+                'message': i18n.say('A pinned port belongs to a screen that is no '
+                                    'longer in the project. It still holds its port '
+                                    'number until the pin is released.'),
                 'offers': [{'action': 'release', 'layerId': pin['layerId'],
-                            'label': 'Release pin'}],
+                            'label': i18n.say('Release pin')}],
             })
             continue
         card = by_id.get(pin['cardId'])
@@ -797,11 +837,16 @@ def resolve(processors, screens, state=None, _legacy_auto=False):
                 'layerId': pin['layerId'],
                 'cardId': pin['cardId'],
                 'port': pin['port'],
-                'message': f'A port is pinned to a {_show_unit_word(cards)} that is no longer in '
-                           'this project. Release the pin, then place the '
-                           'port where it should go.',
+                'message': _by_unit(
+                    _show_unit_word(cards),
+                    i18n.say('A port is pinned to a card that is no longer in this project. '
+                             'Release the pin, then place the port where it should go.'),
+                    i18n.say('A port is pinned to a processor that is no longer in this project. '
+                             'Release the pin, then place the port where it should go.'),
+                    i18n.say('A port is pinned to a card or processor that is no longer in this project. '
+                             'Release the pin, then place the port where it should go.')),
                 'offers': [{'action': 'release', 'layerId': pin['layerId'],
-                            'index': pin['index'], 'label': 'Release pin'}],
+                            'index': pin['index'], 'label': i18n.say('Release pin')}],
             })
             continue
         if pin['index'] >= required.get(pin['layerId'], 0):
@@ -1155,7 +1200,9 @@ def _mode_phrase(label):
     label = (label or '').strip()
     if not label:
         return ''
-    return label if label.lower().endswith(' mode') else f'{label} mode'
+    if label.lower().endswith(' mode'):
+        return i18n.say(label)
+    return i18n.say('{mode} mode', mode=i18n.say(label))
 
 
 def _mirror_missing(card, port):
@@ -1170,24 +1217,24 @@ def _mirror_missing(card, port):
                       if m.get('copyTrunks') in ('mirror', 'per-box')]
         now = _mode_words(card)
         if copy_modes:
-            return (f'{title} is in {now or "a mode with no copies"}. Set '
-                    f'it to {" or ".join(copy_modes)} to feed a mirror '
-                    f'screen')
-        return f'{title} has no copy outputs to feed a mirror screen'
+            return i18n.say('{unit} is in {mode}. Set it to {modes} to feed a mirror screen',
+                            unit=title, mode=now or i18n.say('a mode with no copies'),
+                            modes=_or(copy_modes))
+        return i18n.say('{unit} has no copy outputs to feed a mirror screen', unit=title)
     per = card.get('portsPerTrunk') or 0
     block = (int(port) - 1) // per if per else 0
     entry = next((t for t in card.get('copyTrunkList') or []
                   if t['copiesTrunk'] == block), None)
     if entry is None:
-        return f'{title} has no copy of the output carrying that port'
+        return i18n.say('{unit} has no copy of the output carrying that port', unit=title)
     if not entry.get('boxId'):
-        return (f'{entry["trunkTitle"]} on {title} has no box (it copies '
-                f'{entry["copiesTitle"]})')
+        return i18n.say('{output} on {unit} has no box (it copies {copied})',
+                        output=entry['trunkTitle'], unit=title, copied=entry['copiesTitle'])
     if entry.get('role') != 'mirror':
-        return (f'the box on {entry["trunkTitle"]} of {title} is set to '
-                f'Backup. Set it to Mirror to feed a mirror screen')
-    return (f'the box on {entry["trunkTitle"]} of {title} has no socket '
-            f'copying that port')
+        return i18n.say('the box on {output} of {unit} is set to Backup. Set it to Mirror to feed a mirror screen',
+                        output=entry['trunkTitle'], unit=title)
+    return i18n.say('the box on {output} of {unit} has no socket copying that port',
+                    output=entry['trunkTitle'], unit=title)
 
 
 def _stop_mirroring_offer(layer_id):
@@ -1195,7 +1242,7 @@ def _stop_mirroring_offer(layer_id):
     screen, which the unpin route reads as "unplug the copy" (it clears the
     screen's dataMirrorOf - routes_port_assignment.unpin_port)."""
     return {'action': 'release', 'layerId': layer_id,
-            'label': 'Stop mirroring'}
+            'label': i18n.say('Stop mirroring')}
 
 
 def _mirror_pass(screens, mirrors, by_id, placed, mirror_claims):
@@ -1213,8 +1260,9 @@ def _mirror_pass(screens, mirrors, by_id, placed, mirror_claims):
                 'kind': 'mirror-mismatch',
                 'layerId': layer_id,
                 'sourceLayerId': scr.get('mirrorOf'),
-                'message': (f'{scr["mirrorMismatch"]} {scr["name"]} is not '
-                            f'mirroring until they match again.'),
+                'message': i18n.say_all([
+                    scr['mirrorMismatch'],
+                    i18n.say('{name} is not mirroring until they match again.', name=scr['name'])]),
                 'offers': [_stop_mirroring_offer(layer_id)],
             })
             continue
@@ -1223,12 +1271,10 @@ def _mirror_pass(screens, mirrors, by_id, placed, mirror_claims):
                 issues.append({
                     'kind': 'mirror-source-gone',
                     'layerId': layer_id,
-                    'message': (f'{scr["name"]} mirrors a screen that is '
-                                f'not in this project, or that mirrors '
-                                f'another screen itself. Stop mirroring, '
-                                f'then drag a card in Copy mode onto the '
-                                f'screen to copy and then onto '
-                                f'{scr["name"]}.'),
+                    'message': i18n.say(
+                        '{name} mirrors a screen that is not in this project, or that mirrors '
+                        'another screen itself. Stop mirroring, then drag a card in Copy mode onto '
+                        'the screen to copy and then onto {name}.', name=scr['name']),
                     'offers': [_stop_mirroring_offer(layer_id)],
                 })
             continue
@@ -1242,10 +1288,9 @@ def _mirror_pass(screens, mirrors, by_id, placed, mirror_claims):
                 'kind': 'mirror-source-unplaced',
                 'layerId': layer_id,
                 'sourceLayerId': src,
-                'message': (f'{scr["name"]} mirrors {names.get(src, src)}, '
-                            f'but {names.get(src, src)} is not on a '
-                            f'processor, so {scr["name"]} has nowhere to '
-                            f'plug in.'),
+                'message': i18n.say(
+                    '{name} mirrors {source}, but {source} is not on a processor, so {name} has '
+                    'nowhere to plug in.', name=scr['name'], source=names.get(src, src)),
                 'offers': [_stop_mirroring_offer(layer_id)],
             })
             continue
@@ -1268,19 +1313,17 @@ def _mirror_pass(screens, mirrors, by_id, placed, mirror_claims):
             why = _mirror_missing(card, spot['port'])
             missing.setdefault((card['cardId'], why), []).append(index + 1)
         for (card_id, why), numbers in missing.items():
-            many = len(numbers) > 1
             issues.append({
                 'kind': 'mirror-unfed',
                 'layerId': layer_id,
                 'sourceLayerId': src,
                 'cardId': card_id,
                 'ports': numbers,
-                'message': (
-                    f'{scr["name"]} mirrors {names.get(src, src)}, but '
-                    f'{why}. {scr["name"]} '
-                    f'{"ports" if many else "port"} '
-                    f'{catalog._number_spans(numbers)} '
-                    f'{"have" if many else "has"} nowhere to plug in.'),
+                'message': i18n.sayn(
+                    '{name} mirrors {source}, but {why}. {name} port {ports} has nowhere to plug in.',
+                    '{name} mirrors {source}, but {why}. {name} ports {ports} have nowhere to plug in.',
+                    len(numbers), name=scr['name'], source=names.get(src, src), why=why,
+                    ports=catalog._number_spans(numbers)),
                 'offers': [_stop_mirroring_offer(layer_id)],
             })
     return issues
@@ -1371,6 +1414,10 @@ def clean_mirror_shape(value):
     }
 
 
+def _layer_name(layer):
+    return layer.get('name') or i18n.say('Screen {n}', n=layer.get('id'))
+
+
 def mirror_mismatch(source, mirror, shapes=None):
     """Why `mirror` (a layer) cannot copy `source` cabinet for cabinet, or
     None. Owner, 2026-11-01, the match rule: the same columns x rows, the
@@ -1386,26 +1433,29 @@ def mirror_mismatch(source, mirror, shapes=None):
     a_shape, b_shape = shapes or (None, None)
     a = a_shape or mirror_shape(source)
     b = b_shape or mirror_shape(mirror)
-    a_name = (source or {}).get('name') or f'Screen {(source or {}).get("id")}'
-    b_name = (mirror or {}).get('name') or f'Screen {(mirror or {}).get("id")}'
-    tail = 'A mirror screen must match the screen it copies.'
+    a_name = _layer_name(source or {})
+    b_name = _layer_name(mirror or {})
+    tail = i18n.say('A mirror screen must match the screen it copies.')
+    names = {'name': b_name, 'source': a_name}
     if (a['columns'], a['rows']) != (b['columns'], b['rows']):
-        return (f'{b_name} is {b["columns"]} x {b["rows"]} cabinets and '
-                f'{a_name} is {a["columns"]} x {a["rows"]}. {tail}')
+        return i18n.say_all([i18n.say(
+            '{name} is {columns} x {rows} cabinets and {source} is {a} x {b}.',
+            columns=b['columns'], rows=b['rows'], a=a['columns'], b=a['rows'], **names), tail])
     if (a['cabinet_width'], a['cabinet_height']) \
             != (b['cabinet_width'], b['cabinet_height']):
-        return (f'{b_name}\'s cabinets are {b["cabinet_width"]} x '
-                f'{b["cabinet_height"]} px and {a_name}\'s are '
-                f'{a["cabinet_width"]} x {a["cabinet_height"]} px. {tail}')
+        return i18n.say_all([i18n.say(
+            "{name}'s cabinets are {width} x {height} px and {source}'s are {a} x {b} px.",
+            width=b['cabinet_width'], height=b['cabinet_height'],
+            a=a['cabinet_width'], b=a['cabinet_height'], **names), tail])
     if a['halves'] != b['halves'] or a['marks'] != b['marks']:
-        return (f'{b_name} and {a_name} have different blank, hidden or '
-                f'half cabinets, so their ports would not run in the same '
-                f'order. {tail}')
+        return i18n.say_all([i18n.say(
+            '{name} and {source} have different blank, hidden or half cabinets, so their ports '
+            'would not run in the same order.', **names), tail])
     # A run drawn across onto another screen's cabinets is not a map the
     # mirror can copy cabinet for cabinet.
     if a['crossRuns']:
-        return (f'{a_name}\'s custom runs cross onto another screen. A '
-                f'mirror screen copies a screen whose runs stay on it.')
+        return i18n.say("{source}'s custom runs cross onto another screen. A mirror screen copies "
+                        "a screen whose runs stay on it.", source=a_name)
     return None
 
 
@@ -1487,27 +1537,28 @@ def copy_mirror_maps(project, only=None):
             changed.append(layer)
     return changed
 
-_MIRROR_FLOW_CORNERS = {'tl': 'Top-left', 'tr': 'Top-right',
-                        'bl': 'Bottom-left', 'br': 'Bottom-right'}
+# A flow pattern as its button's tooltip says it (app-mirror-screens.js
+# MIRROR_FLOW_WORDS, the same words).
+_MIRROR_FLOW_WORDS = {
+    'custom': i18n.say('Custom'),
+    'tl-h': i18n.say('Top-left, horizontal first'), 'tl-v': i18n.say('Top-left, vertical first'),
+    'tr-h': i18n.say('Top-right, horizontal first'), 'tr-v': i18n.say('Top-right, vertical first'),
+    'bl-h': i18n.say('Bottom-left, horizontal first'), 'bl-v': i18n.say('Bottom-left, vertical first'),
+    'br-h': i18n.say('Bottom-right, horizontal first'), 'br-v': i18n.say('Bottom-right, vertical first'),
+    'tl-h-z': i18n.say('Top-left, horizontal first, every row starts at the left'),
+    'tl-v-z': i18n.say('Top-left, vertical first, every column starts at the top'),
+    'tr-h-z': i18n.say('Top-right, horizontal first, every row starts at the right'),
+    'tr-v-z': i18n.say('Top-right, vertical first, every column starts at the top'),
+    'bl-h-z': i18n.say('Bottom-left, horizontal first, every row starts at the left'),
+    'bl-v-z': i18n.say('Bottom-left, vertical first, every column starts at the bottom'),
+    'br-h-z': i18n.say('Bottom-right, horizontal first, every row starts at the right'),
+    'br-v-z': i18n.say('Bottom-right, vertical first, every column starts at the bottom'),
+}
 
 
 def _mirror_flow_words(flow):
     """A flow pattern as its button's tooltip says it."""
-    if flow == 'custom':
-        return 'Custom'
-    bits = str(flow).split('-')
-    if bits[0] not in _MIRROR_FLOW_CORNERS or len(bits) < 2:
-        return str(flow)
-    vertical = bits[1] == 'v'
-    words = (f'{_MIRROR_FLOW_CORNERS[bits[0]]}, '
-             f'{"vertical" if vertical else "horizontal"} first')
-    if len(bits) < 3:
-        return words
-    if vertical:
-        return (f'{words}, every column starts at the '
-                f'{"top" if bits[0][0] == "t" else "bottom"}')
-    return (f'{words}, every row starts at the '
-            f'{"left" if bits[0][1] == "l" else "right"}')
+    return _MIRROR_FLOW_WORDS.get(str(flow), str(flow))
 
 
 def _mirror_runs(layer):
@@ -1579,46 +1630,47 @@ def mirror_setting_differences(source, mirror):
     hidden everywhere else, and nothing moves."""
     from scr_project import port_number_order_matters
     a, b = mirror_settings(source), mirror_settings(mirror)
-    a_name = (source or {}).get('name') or f'Screen {(source or {}).get("id")}'
-    b_name = (mirror or {}).get('name') or f'Screen {(mirror or {}).get("id")}'
+    a_name = _layer_name(source or {})
+    b_name = _layer_name(mirror or {})
     out = []
+
+    # (the sentences the page says too, _mirrorSettingDifferences: `own` the
+    # mirror's value, `want` the source's)
+    def differ(text, own=None, want=None):
+        out.append(i18n.say(text, name=b_name, source=a_name, own=own, want=want))
     if a['processor'] != b['processor']:
-        out.append(f'{b_name} is on '
-                   f'{PLATFORM_LABELS.get(b["processor"], b["processor"])} '
-                   f'and {a_name} is on '
-                   f'{PLATFORM_LABELS.get(a["processor"], a["processor"])}')
+        differ('{name} is on {own} and {source} is on {want}',
+               PLATFORM_LABELS.get(b['processor'], b['processor']),
+               PLATFORM_LABELS.get(a['processor'], a['processor']))
     if a['bitDepth'] != b['bitDepth']:
-        out.append(f'{b_name} is {b["bitDepth"]}-bit and {a_name} is '
-                   f'{a["bitDepth"]}-bit')
+        differ('{name} is {own}-bit and {source} is {want}-bit', b['bitDepth'], a['bitDepth'])
     if a['frameRate'] != b['frameRate']:
-        out.append(f'{b_name} runs at {b["frameRate"]} fps and {a_name} at '
-                   f'{a["frameRate"]}')
+        differ('{name} runs at {own} fps and {source} at {want}', b['frameRate'], a['frameRate'])
     if a['lowLatency'] != b['lowLatency']:
-        out.append(f'{b_name} has Low Latency {"on" if b["lowLatency"] else "off"}'
-                   f' and {a_name} has it {"on" if a["lowLatency"] else "off"}')
+        differ('{name} has Low Latency on and {source} has it off' if b['lowLatency']
+               else '{name} has Low Latency off and {source} has it on')
     if a['mapping'] != b['mapping']:
-        words = {'organized': 'Organized', 'max-capacity': 'Max Capacity'}
-        out.append(f'{b_name}\'s Port Mapping is {words[b["mapping"]]} and '
-                   f'{a_name}\'s is {words[a["mapping"]]}')
+        words = {'organized': i18n.say('Organized'), 'max-capacity': i18n.say('Max Capacity')}
+        differ("{name}'s Port Mapping is {own} and {source}'s is {want}",
+               words[b['mapping']], words[a['mapping']])
     if a['flow'] != b['flow']:
-        out.append(f'{b_name}\'s data flow is {_mirror_flow_words(b["flow"])} '
-                   f'and {a_name}\'s is {_mirror_flow_words(a["flow"])}')
+        differ("{name}'s data flow is {own} and {source}'s is {want}",
+               _mirror_flow_words(b['flow']), _mirror_flow_words(a['flow']))
     if 'custom' not in (a['flow'], b['flow']) \
             and a['mapping'] == b['mapping'] == 'organized' \
             and a['order'] != b['order'] \
             and (port_number_order_matters(source)
                  or port_number_order_matters(mirror)):
-        out.append(f'{b_name}\'s Port order is {b["order"].capitalize()} first '
-                   f'and {a_name}\'s is {a["order"].capitalize()} first')
+        words = {'across': i18n.say('Across first'), 'down': i18n.say('Down first')}
+        differ("{name}'s Port order is {own} and {source}'s is {want}", words[b['order']], words[a['order']])
     if a['runs'] != b['runs']:
         def count(n):
-            if not n:
-                return 'no custom runs'
-            return f'{n} custom run{"" if n == 1 else "s"}'
+            return i18n.sayn('{n} custom run', '{n} custom runs', n) if n else i18n.say('no custom runs')
         a_n, b_n = len(a['runs']), len(b['runs'])
-        out.append(f'{b_name} and {a_name} have different custom runs'
-                   if a_n == b_n else
-                   f'{b_name} has {count(b_n)} and {a_name} has {count(a_n)}')
+        if a_n == b_n:
+            differ('{name} and {source} have different custom runs')
+        else:
+            differ('{name} has {own} and {source} has {want}', count(b_n), count(a_n))
     return out
 
 
@@ -1632,22 +1684,22 @@ def mirror_set_refusal(project, layer, source_id):
     to match those and comes back here with them equal."""
     layers = [l for l in (project or {}).get('layers') or []
               if isinstance(l, dict)]
-    name = layer.get('name') or f'Screen {layer.get("id")}'
+    name = _layer_name(layer)
     source = next((l for l in layers if str(l.get('id')) == str(source_id)),
                   None)
     if source is None or (source.get('type') or 'screen') != 'screen':
-        return 'That screen is not in this project.'
+        return i18n.say('That screen is not in this project.')
     if str(source.get('id')) == str(layer.get('id')):
-        return f'{name} cannot mirror itself.'
-    src_name = source.get('name') or f'Screen {source.get("id")}'
+        return i18n.say('{name} cannot mirror itself.', name=name)
+    src_name = _layer_name(source)
     if source.get('dataMirrorOf') not in (None, ''):
-        return (f'{src_name} mirrors another screen itself. Set {name} to '
-                f'mirror the screen {src_name} copies.')
+        return i18n.say('{source} mirrors another screen itself. Set {name} to mirror the screen '
+                        '{source} copies.', source=src_name, name=name)
     copied_by = [l for l in layers if str(l.get('dataMirrorOf'))
                  == str(layer.get('id')) and l is not layer]
     if copied_by:
-        return (f'{copied_by[0].get("name") or "Another screen"} mirrors '
-                f'{name}, so {name} cannot mirror another screen.')
+        return i18n.say('{other} mirrors {name}, so {name} cannot mirror another screen.',
+                        other=copied_by[0].get('name') or i18n.say('Another screen'), name=name)
     why = mirror_mismatch(source, layer)
     if why:
         return why
@@ -1657,21 +1709,20 @@ def mirror_set_refusal(project, layer, source_id):
                   and str(l.get('dataMirrorOf')) == str(source.get('id'))),
                  None)
     if rival is not None:
-        return (f'{rival.get("name") or "Another screen"} already mirrors '
-                f'{src_name}. A screen has one mirror, on its copy '
-                f'outputs.')
+        return i18n.say('{other} already mirrors {source}. A screen has one mirror, on its copy outputs.',
+                        other=rival.get('name') or i18n.say('Another screen'), source=src_name)
     from scr_project import crossing_groups
     for group, members in crossing_groups(project):
         ids = {str(m.get('id')) for m in members}
         for one in (layer, source):
             if str(one.get('id')) in ids:
-                return (f'{one.get("name") or "That screen"} routes its data '
-                        f'as one screen with the group '
-                        f'{group.get("name") or group.get("id")}. Turn off '
-                        f'Route group as one screen first.')
+                return i18n.say('{name} routes its data as one screen with the group {group}. Turn off '
+                                'Route group as one screen first.',
+                                name=one.get('name') or i18n.say('That screen'),
+                                group=group.get('name') or group.get('id'))
     differs = mirror_setting_differences(source, layer)
     if differs:
-        return f'Not allowed: {differs[0]}'
+        return i18n.say('Not allowed: {why}', why=differs[0])
     return None
 
 
@@ -1696,14 +1747,20 @@ def mirror_refusal(screens, layer_id, processors=None, state=None):
         # Nothing is plugged into it, so there is nothing to unplug: the
         # way out is the tray's line (_mirror_pass), the words the client's
         # _mirrorErrorText says.
-        return (f'{name} mirrors {source}. Its ports follow {source}\'s and '
-                f'cannot be placed on their own. Nothing is plugged into '
-                f'{name} to unplug: press Stop mirroring on its line in the '
-                f'tray.')
+        return i18n.say("{name} mirrors {source}. Its ports follow {source}'s and cannot be placed on "
+                        "their own. Nothing is plugged into {name} to unplug: press Stop mirroring on "
+                        "its line in the tray.", name=name, source=source)
     word = mirror_unit_word(processors, state, src)
-    return (f'{name} mirrors {source}. Its ports follow {source}\'s and '
-            f'cannot be placed on their own. Place {source}\'s ports, or '
-            f'unplug the {word} from {name} to stop mirroring.')
+    said = {'name': name, 'source': source}
+    return _by_unit(
+        word,
+        i18n.say("{name} mirrors {source}. Its ports follow {source}'s and cannot be placed on their own. "
+                 "Place {source}'s ports, or unplug the card from {name} to stop mirroring.", **said),
+        i18n.say("{name} mirrors {source}. Its ports follow {source}'s and cannot be placed on their own. "
+                 "Place {source}'s ports, or unplug the processor from {name} to stop mirroring.", **said),
+        i18n.say("{name} mirrors {source}. Its ports follow {source}'s and cannot be placed on their own. "
+                 "Place {source}'s ports, or unplug the {unit} from {name} to stop mirroring.",
+                 unit=word, **said))
 
 
 def mirror_unit_word(processors, state, source_id):
@@ -1842,10 +1899,10 @@ def _mix_reason(name, cards):
         excludes = set(device.get('screenExcludes') or [])
         other = next((c for c in seen if c['deviceId'] in excludes), None)
         if other:
-            return (f'{name} cannot be loaded by both {card["deviceName"]} '
-                    f'({_card_title(card)}) and {other["deviceName"]} '
-                    f'({_card_title(other)}). NovaStar does not allow '
-                    f'those cards to load the same screen.')
+            return i18n.say('{name} cannot be loaded by both {model} ({card}) and {other_model} '
+                            '({other_card}). NovaStar does not allow those cards to load the same screen.',
+                            name=name, model=card['deviceName'], card=_card_title(card),
+                            other_model=other['deviceName'], other_card=_card_title(other))
     for card in seen:
         device = catalog.get_device(card['deviceId']) or {}
         if not device.get('screenSameMode'):
@@ -1855,11 +1912,12 @@ def _mix_reason(name, cards):
                       != catalog.canonical_mode(device, card.get('mode'))),
                      None)
         if other:
-            return (f'{name} cannot be loaded by {card["deviceName"]} cards '
-                    f'in different modes: {_card_title(card)} is in '
-                    f'{_mode_words(card)} and {_card_title(other)} is in '
-                    f'{_mode_words(other)}. Only cards set in the same mode '
-                    f'can load one screen.')
+            return i18n.say('{name} cannot be loaded by {model} cards in different modes: {card} is in '
+                            '{mode} and {other_card} is in {other_mode}. Only cards set in the same mode '
+                            'can load one screen.',
+                            name=name, model=card['deviceName'], card=_card_title(card),
+                            mode=_mode_words(card), other_card=_card_title(other),
+                            other_mode=_mode_words(other))
     return None
 
 
@@ -1887,7 +1945,7 @@ def mix_refusal(processors_before, state_before, processors_after,
     after = _cards_by_layer(cards_in(processors_after),
                             (state_after or {}).get('pins'))
     for layer_id, cards in after.items():
-        name = names.get(layer_id) or f'Screen {layer_id}'
+        name = names.get(layer_id) or i18n.say('Screen {n}', n=layer_id)
         why = _mix_reason(name, cards)
         if not why:
             continue
@@ -1907,11 +1965,11 @@ def _mix_issues(resolved_screens, by_id):
         why = _mix_reason(scr['name'], cards)
         if why:
             out.append({'kind': 'card-mix', 'layerId': scr['layerId'],
-                        'message': f'{why} Nothing has been unpinned. '
-                                   f'Move the run onto one kind of card.',
+                        'message': i18n.say_all([why, i18n.say(
+                            'Nothing has been unpinned. Move the run onto one kind of card.')]),
                         'offers': [{'action': 'move-block',
                                     'layerId': scr['layerId'],
-                                    'label': f'Move {scr["name"]}'}]})
+                                    'label': i18n.say('Move {name}', name=scr['name'])}]})
     return out
 
 
@@ -2031,13 +2089,14 @@ def _overlap_issues(overlapping, claims, by_id, screens):
             'cardId': card_id,
             'port': port,
             'layerIds': layer_ids,
-            'message': (
-                f'{_and_list(names)} {"both" if len(names) == 2 else "all"} '
-                f'claim port {port} on '
-                f'{_card_title(card) if card else card_id}. Nothing has been '
-                f'renumbered. Move one of them if the clash is wrong.'),
+            'message': i18n.say(
+                '{names} both claim port {port} on {unit}. Nothing has been renumbered. Move one of '
+                'them if the clash is wrong.' if len(names) == 2 else
+                '{names} all claim port {port} on {unit}. Nothing has been renumbered. Move one of '
+                'them if the clash is wrong.',
+                names=names, port=port, unit=_card_title(card) if card else card_id),
             'offers': [{'action': 'move-block', 'layerId': lid,
-                        'label': f'Move {_screen_name(screens, lid)}'}
+                        'label': i18n.say('Move {name}', name=_screen_name(screens, lid))}
                        for lid in layer_ids],
         })
     return out
@@ -2069,15 +2128,14 @@ def _platform_issues(resolved_screens, by_id):
                 'kind': 'platform-mismatch',
                 'layerId': scr['layerId'],
                 'cardId': card['cardId'],
-                'message': (
-                    f'{_platform_refusal(scr["name"], scr["platform"], card)}'
-                    f' Nothing has been unpinned. Move the run to matching '
-                    f'gear, or release the pins.'),
+                'message': i18n.say_all([
+                    _platform_refusal(scr['name'], scr['platform'], card),
+                    i18n.say('Nothing has been unpinned. Move the run to matching gear, or release the pins.')]),
                 'offers': [
                     {'action': 'move-block', 'layerId': scr['layerId'],
-                     'label': f'Move {scr["name"]}'},
+                     'label': i18n.say('Move {name}', name=scr['name'])},
                     {'action': 'release', 'layerId': scr['layerId'],
-                     'label': 'Release pins'},
+                     'label': i18n.say('Release pins')},
                 ],
             })
     return out
@@ -2180,10 +2238,11 @@ def _overflow_issues(resolved_screens, cards):
             'layerId': scr['layerId'],
             'ports': numbers,
             'cardIds': scr['cardIds'],
-            'message': (
-                f'{scr["name"]} needs {scr["required"]} ports and '
-                f'{len(numbers)} of them '
-                f'({", ".join(str(n) for n in numbers)}) are not attached.'),
+            'message': i18n.sayn(
+                '{name} needs {ports} ports and {n} of them ({numbers}) are not attached.',
+                '{name} needs {ports} ports and {n} of them ({numbers}) are not attached.',
+                len(numbers), name=scr['name'], ports=scr['required'],
+                numbers=', '.join(str(n) for n in numbers)),
             'offers': [],
         })
     return out
@@ -2202,14 +2261,17 @@ def _capacity_issues(cards, screens):
                 'cardId': card['cardId'],
                 'delivered': short['delivered'],
                 'capacity': short['ceiling'],
-                'message': (
-                    f'{_card_title(card)} has {short["ceiling"]} ports but the '
-                    f'boxes on it deliver {short["delivered"]}, and every OPT '
-                    f'is used. '
-                    + (f'It reaches {short["ceiling"]} with '
-                       f'{" or ".join(reach)}.' if reach else
-                       'No box in the catalog reaches its full count on this '
-                       f'{_unit_word(card)}.')),
+                'message': i18n.say_all([
+                    i18n.say('{unit} has {n} ports but the boxes on it deliver {delivered}, and every OPT '
+                             'is used.', unit=_card_title(card), n=short['ceiling'],
+                             delivered=short['delivered']),
+                    i18n.say('It reaches {n} with {boxes}.', n=short['ceiling'], boxes=_or(reach))
+                    if reach else _by_unit(
+                        _unit_word(card),
+                        i18n.say('No box in the catalog reaches its full count on this card.'),
+                        i18n.say('No box in the catalog reaches its full count on this processor.'),
+                        i18n.say('No box in the catalog reaches its full count on this {unit}.',
+                                 unit=_unit_word(card)))]),
                 'offers': [],
             })
         # A box missing between boxes on a box-fed card: an error, not a
@@ -2223,7 +2285,7 @@ def _capacity_issues(cards, screens):
                 'cardId': card['cardId'],
                 'trunkIndex': gap['trunkIndex'],
                 'ports': gap['ports'],
-                'message': f'{_card_title(card)}: {gap["message"]}',
+                'message': i18n.put('{unit}: {gap}', unit=_card_title(card), gap=gap['message']),
                 'offers': [],
             })
         if card['capacityKnown']:
@@ -2231,10 +2293,14 @@ def _capacity_issues(cards, screens):
         out.append({
             'kind': 'capacity-unknown',
             'cardId': card['cardId'],
-            'message': (
-                f'{_card_title(card)} has no settled port count, so a whole-'
-                f'{_unit_word(card)} fill cannot use it. Ports can still be placed on it '
-                f'one at a time.'),
+            'message': _by_unit(
+                _unit_word(card),
+                i18n.say('{name} has no settled port count, so a whole-card fill cannot use it. Ports can '
+                         'still be placed on it one at a time.', name=_card_title(card)),
+                i18n.say('{name} has no settled port count, so a whole-processor fill cannot use it. Ports '
+                         'can still be placed on it one at a time.', name=_card_title(card)),
+                i18n.say('{name} has no settled port count, so a whole-{unit} fill cannot use it. Ports can '
+                         'still be placed on it one at a time.', name=_card_title(card), unit=_unit_word(card))),
             'reason': card['capacityReason'],
             'offers': [],
         })
@@ -2269,8 +2335,8 @@ def _mpx(n):
 
 def _settings_text(settings):
     bit_depth, frame_rate, low_latency = settings
-    return (f'{bit_depth:g}-bit {frame_rate:g} Hz'
-            + (' ULL' if low_latency else ''))
+    said = i18n.say('{bits}-bit {rate} Hz', bits=f'{bit_depth:g}', rate=f'{frame_rate:g}')
+    return i18n.chain(said, ' ULL') if low_latency else said
 
 
 def link_loads(processors, screens, state):
@@ -2326,11 +2392,8 @@ def link_loads(processors, screens, state):
 
 
 def _names_text(names):
-    """"WALL", "WALL and LEFT", "WALL, LEFT and IMAG"."""
-    names = [n for n in names if n]
-    if len(names) <= 1:
-        return ''.join(names)
-    return ', '.join(names[:-1]) + ' and ' + names[-1]
+    """The names a sentence lists, "WALL, LEFT and IMAG" (i18n.say)."""
+    return [n for n in names if n]
 
 
 def link_cap_check(processors, screens_before, state_before,
@@ -2374,18 +2437,17 @@ def _link_over(before, after):
         load_text, cap_text = _mpx(rec['load']), _mpx(cap)
         if load_text == cap_text:
             load_text, cap_text = f'{rec["load"]:,}', f'{cap:,}'
-        link = f'{rec["rate"]} link' if rec['rate'] else 'link'
+        said = {'box': rec['title'], 'load': load_text, 'cap': cap_text,
+                'link': i18n.say('{rate} link', rate=rec['rate']) if rec['rate'] else i18n.say('link'),
+                'settings': _settings_text(rec['settings'])}
         if rec.get('named'):
-            return {'toast': True, 'error': (
-                f'{rec["title"]} would carry {load_text} px from '
-                f'{_names_text(rec["screens"])}, over its {link}\'s '
-                f'{cap_text} at {_settings_text(rec["settings"])}. Move '
-                f'ports to another switch, or lower the frame rate or bit '
-                f'depth.')}
-        return {'toast': False, 'error': (
-            f'{rec["title"]} carries {load_text} px, over its {link}\'s '
-            f'{cap_text} at {_settings_text(rec["settings"])}. Lower the '
-            f'frame rate or bit depth.')}
+            return {'toast': True, 'error': i18n.say(
+                "{box} would carry {load} px from {screens}, over its {link}'s {cap} at {settings}. Move "
+                "ports to another switch, or lower the frame rate or bit depth.",
+                screens=_names_text(rec['screens']), **said)}
+        return {'toast': False, 'error': i18n.say(
+            "{box} carries {load} px, over its {link}'s {cap} at {settings}. Lower the frame rate or bit "
+            "depth.", **said)}
     return None
 
 
@@ -2451,9 +2513,9 @@ def pixel_limit_refusal(processors, screens_before, state_before,
         load_text, cap_text = _mpx(rec['load']), _mpx(rec['limit'])
         if load_text == cap_text:
             load_text, cap_text = f'{rec["load"]:,}', f'{rec["limit"]:,}'
-        return (f'{rec["title"]} would process {load_text} px from '
-                f'{_names_text(rec["screens"])}, over its {cap_text} px '
-                f'limit. Move a screen to another processor.')
+        return i18n.say('{processor} would process {load} px from {screens}, over its {cap} px limit. '
+                        'Move a screen to another processor.', processor=rec['title'], load=load_text,
+                        screens=_names_text(rec['screens']), cap=cap_text)
     return None
 
 
@@ -2521,9 +2583,12 @@ def canvas_spans(processors, screens, state):
                  if s['layerId'] in rec['layers']]
         message = catalog.canvas_fit(device, width, height, rec['ull'],
                                      title=title, present=True, screens=named)
-        out[proc_id] = {'title': title, 'width': width, 'height': height,
-                        'ull': rec['ull'], 'fits': message is None,
-                        'message': message, 'screens': named}
+        # (with the message's parts for any page: the binder prints it, in a
+        # language of its own)
+        out[proc_id] = i18n.with_parts({
+            'title': title, 'width': width, 'height': height,
+            'ull': rec['ull'], 'fits': message is None,
+            'message': message, 'screens': named})
     return out
 
 
@@ -2866,7 +2931,7 @@ def pin_to_card(processors, screens, state, layer_id, index, card_id,
     by_id = {c['cardId']: c for c in cards_in(processors)}
     card = by_id.get(str(card_id))
     if card is None:
-        return None, f'That {_show_unit_word(by_id.values())} is not in this project.'
+        return None, _unit_gone(by_id.values())
     # Wrong-line gear is refused outright, with both sides named. No confirm
     # path, unlike an occupied port: sharing a socket is a real rig, driving
     # a Brompton wall off a NovaStar card is not.
@@ -2885,7 +2950,7 @@ def pin_to_card(processors, screens, state, layer_id, index, card_id,
                      if (card['cardId'], n) not in taken and n not in roles),
                     None)
         if port is None:
-            return None, f'{_card_title(card)} has no free ports.'
+            return None, i18n.say('{unit} has no free ports.', unit=_card_title(card))
         skipped = [n for n in (card.get('sockets') or []) if n < port]
         _say(reasons, f'lowest free port on {_card_title(card)} is {port}'
              + (f' ({len(skipped)} before it taken or held for backup)'
@@ -2934,16 +2999,16 @@ def _placement_note(after, scr, index, card, port):
     only, and every other pin stays where it was.
     """
     name = scr['name']
-    parts = [f'{name} port {index + 1} is now on {_port_title(card, port)}.']
+    parts = [i18n.say('{name} port {n} is now on {socket}.', name=name, n=index + 1,
+                      socket=_port_title(card, port))]
 
     mine = _resolved_screen(after, scr['layerId'])
     if mine and len(mine['cardIds']) > 1:
-        parts.append(f'{name} now spans {len(mine["cardIds"])} cards, which is '
-                     f'that many trunks to one wall.')
+        parts.append(i18n.say('{name} now spans {n} cards, which is that many trunks to one wall.',
+                              name=name, n=len(mine['cardIds'])))
     if mine and any(p['overlap'] for p in mine['ports']):
-        parts.append('It shares the port with what was already there; nothing '
-                     'was displaced.')
-    return ' '.join(parts)
+        parts.append(i18n.say('It shares the port with what was already there; nothing was displaced.'))
+    return i18n.say_all(parts)
 
 
 def place_port(processors, screens, state, layer_id, index, card_id, port,
@@ -2964,15 +3029,15 @@ def place_port(processors, screens, state, layer_id, index, card_id, port,
     by_id = {c['cardId']: c for c in cards_in(processors)}
     card = by_id.get(str(card_id))
     if card is None:
-        return None, f'That {_show_unit_word(by_id.values())} is not in this project.', None
+        return None, _unit_gone(by_id.values()), None
     scr = next((s for s in _clean_screens(screens)
                 if s['layerId'] == layer_id), None)
     if scr is None:
-        return None, 'That screen is not in this project.', None
+        return None, i18n.say('That screen is not in this project.'), None
     if index < 0 or index >= scr['ports']:
-        return None, f'{scr["name"]} has no port {index + 1}.', None
+        return None, i18n.say('{name} has no port {n}.', name=scr['name'], n=index + 1), None
     if port < 1:
-        return None, 'Port numbers start at 1.', None
+        return None, i18n.say('Port numbers start at 1.'), None
     # Wrong-line gear is refused OUTRIGHT, like the return-end refusal below
     # and unlike the occupied-port question: two screens on one socket is a
     # rig somebody may mean, a Legacy screen on COEX gear is not a rig at
@@ -2998,11 +3063,10 @@ def place_port(processors, screens, state, layer_id, index, card_id, port,
             # A box-fed device has no port outside a box (the 2026-09-24
             # ruling): the number may be inside the ceiling and still be
             # nobody's socket - box B's 11-20 with B removed.
-            return None, (f'{_card_title(card)} has no port {port}. On '
-                          f'this device a port is only inside a breakout '
-                          f'box.'), None
-        return None, (f'{_card_title(card)} has {card["capacity"]} ports, so '
-                      f'there is no port {port} on it.'), None
+            return None, i18n.say('{unit} has no port {n}. On this device a port is only inside a breakout '
+                                  'box.', unit=_card_title(card), n=port), None
+        return None, i18n.say('{unit} has {ports} ports, so there is no port {n} on it.',
+                              unit=_card_title(card), ports=card['capacity'], n=port), None
     # A port consumed as a return is refused OUTRIGHT - no confirm, unlike
     # the occupied-port question below. Sharing a socket with another screen
     # is a real rig (a hot spare); sharing it with its own backup role is
@@ -3011,26 +3075,26 @@ def place_port(processors, screens, state, layer_id, index, card_id, port,
     role = (card.get('backupRoles') or {}).get(port)
     if role:
         main = role.get('label') \
-            or (f'port {role.get("localPort", role.get("port"))} on '
-                f'{role.get("boxTitle") or role.get("cardTitle")}')
-        return None, (f'{_port_title(card, port)} backs up {main}. It is '
-                      f'that port\'s return end, not a free port.'), None
+            or i18n.say('port {n} on {unit}', n=role.get('localPort', role.get('port')),
+                        unit=role.get('boxTitle') or role.get('cardTitle'))
+        return None, i18n.say("{socket} backs up {main}. It is that port's return end, not a free port.",
+                              socket=_port_title(card, port), main=main), None
 
     before, taken = _foreign_claims(processors, screens, state, layer_id, index)
     if (card['cardId'], port) in taken and not confirm:
         here = _foreign_occupants(before, card['cardId'], port, layer_id, index)
-        names = _and_list([f'{o["name"]} port {o["number"]}' for o in here])
+        names = [i18n.say('{name} port {n}', name=o['name'], n=o['number']) for o in here]
         # The sitting tenant is somebody's decision - every claim is a pin -
         # and stays: both claims are kept and the socket draws as a clash.
         # Nothing gets out of the way, because nothing here ever moves a
         # port the user did not point at.
-        return None, (
-            f'{names} {"is" if len(here) == 1 else "are"} already on '
-            f'{_port_title(card, port)}. Nothing has been moved: '
-            f'{"they keep their claims" if len(here) > 1 else "it keeps its claim"}'
-            f', so the socket would draw as a clash. Place '
-            f'{scr["name"]} port {index + 1} here anyway, or choose a port '
-            f'nobody is on.'
+        return None, i18n.say(
+            '{ports} is already on {socket}. Nothing has been moved: it keeps its claim, so the socket '
+            'would draw as a clash. Place {name} port {n} here anyway, or choose a port nobody is on.'
+            if len(here) == 1 else
+            '{ports} are already on {socket}. Nothing has been moved: they keep their claims, so the socket '
+            'would draw as a clash. Place {name} port {n} here anyway, or choose a port nobody is on.',
+            ports=names, socket=_port_title(card, port), name=scr['name'], n=index + 1,
         ), {'cardId': card['cardId'], 'port': port, 'occupants': here}
 
     shared = (card['cardId'], port) in taken
@@ -3092,11 +3156,11 @@ def move_block(processors, screens, state, layer_id, card_id=None,
     layer_id = str(layer_id)
     cards = cards_in(processors)
     if not cards:
-        return None, 'This project has no sending cards to move onto.'
+        return None, i18n.say('This project has no sending cards to move onto.')
     scr = next((s for s in _clean_screens(screens) if s['layerId'] == layer_id),
                None)
     if scr is None or scr['ports'] <= 0:
-        return None, 'That screen needs no ports.'
+        return None, i18n.say('That screen needs no ports.')
 
     resolution, taken = _foreign_claims(processors, screens, state, layer_id)
     current = next((s for s in resolution['screens']
@@ -3109,7 +3173,7 @@ def move_block(processors, screens, state, layer_id, card_id=None,
     by_id = {c['cardId']: c for c in cards}
 
     if card_id and card_id not in by_id:
-        return None, f'That {_show_unit_word(by_id.values())} is not in this project.'
+        return None, _unit_gone(by_id.values())
     # A named destination on the wrong side of the platform wall is refused
     # before any fit is looked for - a free run on gear the screen cannot
     # drive is not an answer.
@@ -3124,8 +3188,8 @@ def move_block(processors, screens, state, layer_id, card_id=None,
         if not platform_allows(card, scr['platform']):
             return None, _platform_refusal(scr['name'], scr['platform'], card)
         if not _fits(card, int(start_port), size, taken):
-            return None, (f'Ports {start_port}-{int(start_port) + size - 1} on '
-                          f'{_card_title(card)} are not all free.')
+            return None, i18n.say('Ports {a}-{b} on {unit} are not all free.', a=start_port,
+                                  b=int(start_port) + size - 1, unit=_card_title(card))
         _say(reasons, f'start port {int(start_port)} on {_card_title(card)} named')
         _say(reasons, f'whole run of {size} ports moved together')
         return _pin_block(state, layer_id, card['cardId'], int(start_port),
@@ -3154,8 +3218,13 @@ def move_block(processors, screens, state, layer_id, card_id=None,
                           f'(another platform)')
         if not search:
             label = PLATFORM_LABELS.get(scr['platform'], scr['platform'])
-            return None, (f'{scr["name"]} is programmed {label}, and no {_show_unit_word(cards)} '
-                          f'in this project matches it.')
+            said = {'name': scr['name'], 'platform': label}
+            return None, _by_unit(
+                _show_unit_word(cards),
+                i18n.say('{name} is programmed {platform}, and no card in this project matches it.', **said),
+                i18n.say('{name} is programmed {platform}, and no processor in this project matches it.', **said),
+                i18n.say('{name} is programmed {platform}, and no card or processor in this project matches '
+                         'it.', **said))
 
     # A window narrows the scan to the box's span of card ports; outside it
     # the loop below simply never starts a block.
@@ -3197,12 +3266,23 @@ def move_block(processors, screens, state, layer_id, card_id=None,
                 return _pin_block(state, layer_id, cid, start, size), None
 
     if lo is not None or hi is not None:
-        return None, (f'No run of {size} consecutive free ports between ports '
-                      f'{lo or 1}-{hi or "end"} on that '
-                      f'{_unit_word(by_id.get(card_id)) if card_id else _show_unit_word(cards)}. Free up a run, '
-                      f'or place the ports by hand.')
-    return None, (f'No {_show_unit_word(cards)} has {size} consecutive free ports. Free up a run, '
-                  f'or place the ports by hand.')
+        word = _unit_word(by_id.get(card_id)) if card_id else _show_unit_word(cards)
+        said = {'n': size, 'a': lo or 1, 'b': hi or i18n.say('end')}
+        return None, _by_unit(
+            word,
+            i18n.say('No run of {n} consecutive free ports between ports {a}-{b} on that card. Free up a run, '
+                     'or place the ports by hand.', **said),
+            i18n.say('No run of {n} consecutive free ports between ports {a}-{b} on that processor. Free up a '
+                     'run, or place the ports by hand.', **said),
+            i18n.say('No run of {n} consecutive free ports between ports {a}-{b} on that {unit}. Free up a run, '
+                     'or place the ports by hand.', unit=i18n.say(word), **said))
+    return None, _by_unit(
+        _show_unit_word(cards),
+        i18n.say('No card has {n} consecutive free ports. Free up a run, or place the ports by hand.', n=size),
+        i18n.say('No processor has {n} consecutive free ports. Free up a run, or place the ports by hand.',
+                 n=size),
+        i18n.say('No card or processor has {n} consecutive free ports. Free up a run, or place the ports by '
+                 'hand.', n=size))
 
 
 def mirror_box_refusal(card, numbers, screens, socket=None):
@@ -3220,7 +3300,7 @@ def mirror_box_refusal(card, numbers, screens, socket=None):
     numbers = [int(n) for n in numbers]
     if not numbers or not all(n in roles for n in numbers):
         return None
-    box = roles[numbers[0]].get('boxTitle') or 'That box'
+    box = roles[numbers[0]].get('boxTitle') or i18n.say('That box')
     primaries = sorted({int(roles[n]['port']) for n in numbers})
     titles = card.get('boxTitles') or {}
     boxes = []
@@ -3228,18 +3308,19 @@ def mirror_box_refusal(card, numbers, screens, socket=None):
         title = titles.get(n)
         if title and title not in boxes:
             boxes.append(title)
-    copied = (' and '.join(boxes) if boxes else
-              f'{_card_title(card)} ports {primaries[0]}-{primaries[-1]}')
+    copied = (_and(boxes) if boxes else
+              i18n.say('{unit} ports {a}-{b}', unit=_card_title(card), a=primaries[0], b=primaries[-1]))
     wanted = set(primaries)
     on = [s for s in screens or [] if not s.get('mirrorOf') and any(
         p.get('cardId') == card['cardId'] and p.get('port') in wanted
         and p.get('source') != 'mirror' for p in s.get('ports') or [])]
-    lead = f'{socket or box} copies {copied} for a mirror screen.'
+    lead = i18n.say('{box} copies {copied} for a mirror screen.', box=socket or box, copied=copied)
     if not on:
-        return (f'{lead} Put a screen on {copied} first, then drag {box} '
-                f'onto the screen that should copy it.')
-    return (f'{lead} Drag {box} onto the screen that should copy '
-            f'{on[0]["name"]}.')
+        return i18n.say_all([lead, i18n.say(
+            'Put a screen on {copied} first, then drag {box} onto the screen that should copy it.',
+            copied=copied, box=box)])
+    return i18n.say_all([lead, i18n.say('Drag {box} onto the screen that should copy {name}.',
+                                        box=box, name=on[0]['name'])])
 
 
 def _pin_block(state, layer_id, card_id, start, size):
@@ -3280,13 +3361,13 @@ def place_overflow(processors, screens, state, layer_id, card_id,
     by_id = {c['cardId']: c for c in cards_in(processors)}
     card = by_id.get(str(card_id))
     if card is None:
-        return None, f'That {_show_unit_word(by_id.values())} is not in this project.'
+        return None, _unit_gone(by_id.values())
 
     resolution, taken = _foreign_claims(processors, screens, state, layer_id)
     current = next((s for s in resolution['screens']
                     if s['layerId'] == layer_id), None)
     if current is None:
-        return None, 'That screen is not in this project.'
+        return None, i18n.say('That screen is not in this project.')
     # The tail of a run obeys the same wall its head does: overflow may
     # cross onto a second card, never onto a second product line.
     if not platform_allows(card, current.get('platform')):
@@ -3299,15 +3380,15 @@ def place_overflow(processors, screens, state, layer_id, card_id,
         if refusal:
             return None, refusal
     if not current['unplaced']:
-        return None, (f'Every port of {current["name"]} is already on a '
-                      f'processor. Clear it first.')
+        return None, i18n.say('Every port of {name} is already on a processor. Clear it first.',
+                              name=current['name'])
     spare = [i for i in current['unplaced']
              if last_index is None or i <= int(last_index)]
     if not spare:
         # The cursor was on a port already placed, with nothing unplaced
         # before it: there is nothing up to there to land.
-        return None, (f'Port {int(last_index) + 1} of {current["name"]} is '
-                      f'already on a processor.')
+        return None, i18n.say('Port {n} of {name} is already on a processor.', n=int(last_index) + 1,
+                              name=current['name'])
     # The screen's OWN placed ports are not free either. _foreign_claims
     # leaves the whole screen out (a block move vacates all of it), but a
     # fill only moves the tail, and dropping a half-placed screen on its
@@ -3335,9 +3416,9 @@ def place_overflow(processors, screens, state, layer_id, card_id,
             and (card['cardId'], n) not in taken and n not in roles]
     if not free:
         if first_port is not None or last_port is not None:
-            return None, (f'No free ports between {lo} and {hi} on '
-                          f'{_card_title(card)}.')
-        return None, f'{_card_title(card)} has no free ports.'
+            return None, i18n.say('No free ports between {a} and {b} on {unit}.', a=lo, b=hi,
+                                  unit=_card_title(card))
+        return None, i18n.say('{unit} has no free ports.', unit=_card_title(card))
 
     moved = []
     for index, port in zip(spare, free):
@@ -3366,6 +3447,7 @@ def place_overflow(processors, screens, state, layer_id, card_id,
                           f'{left} left not attached')
     note = None
     if left:
-        note = (f'{_card_title(card)} took {len(moved)} of {len(spare)} ports. '
-                f'{left} still have nowhere to go.')
+        note = i18n.sayn('{unit} took {taken} of {ports} ports. {n} still have nowhere to go.',
+                         '{unit} took {taken} of {ports} ports. {n} still have nowhere to go.',
+                         left, unit=_card_title(card), taken=len(moved), ports=len(spare))
     return {'cardId': card['cardId'], 'moved': moved, 'note': note}, None

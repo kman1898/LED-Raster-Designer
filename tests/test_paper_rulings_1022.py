@@ -263,16 +263,16 @@ def test_feeder_said_once_and_kv_separators_end_their_line(page):
     b = pg.evaluate(BINDER_JS, {})
     block = next(dict(k['pairs']) for k in b['kv'] if k['title'] == 'Distro')
     assert block.get('Power in') == "50'" and 'Feeder' not in block and 'Feed' not in block, block
-    # the word is said once whatever the text leads with ("Power in" since
-    # 2026-11-02)
-    for old, want in (("Power in 50'", "50'"), ("L21-30 power in 50'", "L21-30 50'")):
-        pg.evaluate("(t) => { window.app.feederText = () => t; }", old)
-        try:
-            b = pg.evaluate(BINDER_JS, {})
-        finally:
-            pg.evaluate("() => { delete window.app.feederText; }")
+    # the word is said once whatever the input is ("Power in" since
+    # 2026-11-02), with a length and without
+    for name, ft, want in ((None, None, 'no length'), ('L21-30', 50, "L21-30 50'"), ('L21-30', None, 'L21-30, no length'),
+                           ('400 A', 100, "400 A cam set 100'"), ('400 A', None, '400 A cam set, no length')):
+        pg.evaluate("""([name, ft]) => { const app = window.app, d = app.getDistros()[0];
+            d.input = name ? app.distroInputs().find(i => i.name === name).id : null;
+            d.feeder = ft ? { ft } : {}; app._distroFaceMemo = null; }""", [name, ft])
+        b = pg.evaluate(BINDER_JS, {})
         block = next(dict(k['pairs']) for k in b['kv'] if k['title'] == 'Distro')
-        assert block.get('Power in') == want, (old, block)
+        assert block.get('Power in') == want, (name, ft, block)
     words = ev(pg, "return app._bKvWords('SL · 400 A · X 87.1 · Y 81.4 · Z 20.7 A');")
     assert words == ['SL ·', '400 A ·', 'X 87.1 ·', 'Y 81.4 ·', 'Z 20.7 A'], words
     assert not [w for w in words if w.startswith('·')], words

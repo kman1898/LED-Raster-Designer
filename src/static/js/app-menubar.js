@@ -35,20 +35,35 @@ class _MenuBar {
     // every menu (owner, 2026-12-22): on the way to an entry further down,
     // the pointer crosses the rows below, and that closed the list before
     // it got there. Another row with a list of its own takes over at once,
-    // so two never show together.
+    // so two never show together; crossed on the way to the open list, it
+    // waits until the pointer has stayed on it.
     _bindSubmenuHold() {
         if (this._submenuHoldBound) return;
         this._submenuHoldBound = true;
-        let held = null, timer = null;
+        let held = null, timer = null, waiting = null, last = null;
         const drop = () => {
             clearTimeout(timer);
             if (held) held.classList.remove('menu-submenu-held');
-            held = null;
+            if (waiting) waiting.classList.remove('menu-submenu-wait');
+            held = waiting = null;
+        };
+        document.addEventListener('mousemove', (e) => { last = e.clientX; }, { passive: true });
+        // is the pointer on its way across to the open list?
+        const heading = (e) => {
+            const list = held.querySelector(':scope > .menu-submenu');
+            const r = list && last !== null && list.getBoundingClientRect();
+            if (!r || !r.width) return false;
+            return r.left >= e.clientX ? e.clientX > last : r.right <= e.clientX && e.clientX < last;
         };
         this._dropSubmenuHold = drop;      // (a menu that closes lets go of its list)
         document.addEventListener('mouseout', (e) => {
             const row = e.target.closest && e.target.closest('.menu-has-submenu');
             if (!row || (e.relatedTarget && row.contains(e.relatedTarget))) return;
+            if (row === waiting) {       // only crossed: the open list keeps its moment
+                row.classList.remove('menu-submenu-wait');
+                waiting = null;
+                return;
+            }
             drop();
             if (!row.getClientRects().length) return;    // its menu just closed
             held = row;
@@ -56,7 +71,12 @@ class _MenuBar {
             timer = setTimeout(drop, SUBMENU_HOLD_MS);
         });
         document.addEventListener('mouseover', (e) => {
-            if (held && e.target.closest && e.target.closest('.menu-has-submenu')) drop();
+            const row = held && e.target.closest && e.target.closest('.menu-has-submenu');
+            if (!row || row === waiting) return;
+            if (row === held || !heading(e)) { drop(); return; }
+            if (waiting) waiting.classList.remove('menu-submenu-wait');
+            waiting = row;
+            row.classList.add('menu-submenu-wait');
         });
     }
 
@@ -157,6 +177,8 @@ class _MenuBar {
 
         // Populate recent files submenu
         this.updateRecentFilesMenu();
+        // ...and Help > Language's (app-language.js)
+        this.initLanguageMenu();
     }
 
     // Esc closes what is on top: the right-click menu, or a dialog the way
@@ -312,7 +334,7 @@ class _MenuBar {
                 ? this.controlMenuShortcut(option, isMac)
                 : (isMac ? option.getAttribute('data-shortcut-mac') : option.getAttribute('data-shortcut-win'));
             if (shortcut) {
-                option.textContent = `${label} (${shortcut})`;
+                option.textContent = `${label} (${_tKeys(shortcut)})`;
             } else {
                 option.textContent = label;
             }
@@ -735,6 +757,8 @@ class _MenuBar {
                     const idx = parseInt(action.replace('recent-file-', ''), 10);
                     this.loadRecentFile(idx);
                 }
+                // Help > Language (app-language.js).
+                if (action && action.startsWith('language-')) this.changeLanguage(action.slice('language-'.length));
                 // The outputs submenu's entries, armed at open time on the
                 // screen the cursor named (showContextMenu stored them),
                 // re-checked here like every hw item - a disabled entry is
@@ -796,7 +820,7 @@ class _MenuBar {
         if (!modal) return;
         // The modifier reads the way the menus print it (updateShortcutLabels):
         // every [data-sc-mod] span in the modal is Cmd on a Mac, Ctrl elsewhere.
-        var mod = this._isMacPlatform() ? 'Cmd' : 'Ctrl';
+        var mod = _tKeys(this._isMacPlatform() ? 'Cmd' : 'Ctrl');
         // The keys named are the person's (Preferences > Controls).
         if (typeof this.fillShortcutsHelp === 'function') this.fillShortcutsHelp(modal);
         modal.querySelectorAll('[data-sc-mod]').forEach(function(el) {
@@ -845,9 +869,9 @@ class _MenuBar {
         var tabs = modal.querySelectorAll('.pm-tabstrip .view-tab');
         var sources = {
             license: { url: '/api/license',
-                       missing: 'The license file is missing from this build.' },
+                       missing: _t('The license file is missing from this build.') },
             notices: { url: '/api/third-party-notices',
-                       missing: 'The third-party notices are missing from this build.' }
+                       missing: _t('The third-party notices are missing from this build.') }
         };
         if (!this._licenseTexts) this._licenseTexts = {};
         if (!this._licensePending) this._licensePending = {};
@@ -864,7 +888,7 @@ class _MenuBar {
                 contentEl.textContent = self._licenseTexts[key];
                 return;
             }
-            contentEl.textContent = 'Loading…';
+            contentEl.textContent = _t('Loading…');
             if (self._licensePending[key]) return;
             var src = sources[key];
             self._licensePending[key] = fetch(src.url)

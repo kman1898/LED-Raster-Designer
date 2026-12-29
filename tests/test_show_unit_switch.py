@@ -202,7 +202,7 @@ def test_the_typed_lengths_note_rides_the_one_preferences_question(page):
     assert len(state['asked']) == 1, state['asked']
     q = state['asked'][0]
     assert q.startswith('Also switch the open show to meters?'), q
-    assert '1 cable length already typed keep their numbers: 25 ft becomes 25 m.' in q, q
+    assert '1 cable length already typed keeps its number: 25 ft becomes 25 m.' in q, q
     _wait_all_read(pg, 'm')
     _wait_server_unit(pg, 'm')
     # the typed number keeps (relabeled, not converted)

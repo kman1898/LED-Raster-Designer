@@ -320,16 +320,18 @@ class _Capacity {
             // v0.11.0: stand down once the rules list is up. This note used to
             // show in both states, which put a short version of the rules
             // directly above the long version and read as two half-answers.
-            let text = (supported && !enabled) ? (profile.note || '') : '';
+            // (the profiles' own texts are marked where they are written:
+            // app-core.js lowLatencyProfiles)
+            let text = (supported && !enabled && profile.note) ? _t(profile.note) : '';
             if (text && this.isLowLatencyCapacityPending(processorType)) {
-                text += ' Not applied to the figures below yet.';
+                text += ` ${_t('Not applied to the figures below yet.')}`;
             }
             note.textContent = text;
             // v0.11.0: the receiving-card list is a tooltip - too long for the
             // note itself, and the MRV328/MRV336 trap is already in the note.
             // Set in both states: the rules list carries the same tooltip on
             // its own card line, and this one is what the checkbox row offers.
-            note.title = supported ? (profile.cards || '') : '';
+            note.title = supported && profile.cards ? _t(profile.cards) : '';
         }
         if (enabled) this.setLowLatencyRules(profile);
     }
@@ -361,8 +363,8 @@ class _Capacity {
         }
         rules.forEach(rule => {
             const item = document.createElement('li');
-            item.textContent = (rule && rule.text) || '';
-            if (rule && rule.tip) item.title = rule.tip;
+            item.textContent = rule && rule.text ? _t(rule.text) : '';
+            if (rule && rule.tip) item.title = _t(rule.tip);
             el.appendChild(item);
         });
         el.style.display = '';
@@ -382,12 +384,16 @@ class _Capacity {
             el.style.display = 'none';
             return;
         }
-        const verb = derate.deratedPorts === 1 ? 'port starts' : 'ports start';
-        el.textContent = `Low Latency: ${derate.deratedPorts} of ${derate.totalPorts} `
-            + `${verb} below the top of the ${derate.canvasHeight.toLocaleString('en-US')} px `
-            + `canvas, so capacity there drops to as little as `
-            + `${derate.worstCapacity.toLocaleString('en-US')} px, from `
-            + `${derate.portCapacity.toLocaleString('en-US')} px.`;
+        el.textContent = _tn('Low Latency: {n} of {total} port starts below the top of the {height} px '
+                + 'canvas, so capacity there drops to as little as {low} px, from {full} px.',
+            'Low Latency: {n} of {total} ports start below the top of the {height} px '
+                + 'canvas, so capacity there drops to as little as {low} px, from {full} px.',
+            derate.deratedPorts, {
+                total: derate.totalPorts,
+                height: derate.canvasHeight.toLocaleString('en-US'),
+                low: derate.worstCapacity.toLocaleString('en-US'),
+                full: derate.portCapacity.toLocaleString('en-US'),
+            });
         el.style.display = '';
     }
 

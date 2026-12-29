@@ -442,7 +442,7 @@ def _shipped_keys():
     """{Controls action id: its shipped chords} from controls.js ACTIONS."""
     src = _read(CONTROLS_JS)
     return {m.group(1): re.findall(r"'([\w+]+)'", m.group(2))
-            for m in re.finditer(r"\{ id: '(\w+)', area: '[^']+', label: '[^']*', keys: \[([^\]]*)\]", src)}
+            for m in re.finditer(r"\{ id: '(\w+)', area: '[^']+', label: _tk\('[^']*'\), keys: \[([^\]]*)\]", src)}
 
 
 def _dispatcher_cases():

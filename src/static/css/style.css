@@ -63,6 +63,10 @@ body { font-family: Arial, sans-serif; background: #1a1a1a; color: #e0e0e0; over
 #view-tabs { background: #252525; border-bottom: 1px solid #3a3a3a; padding: 0 20px; display: flex; gap: 4px; height: 42px; align-items: flex-end; }
 .view-tab { background: transparent; border: none; color: #888; padding: 8px 20px; cursor: pointer; font-size: 13px; border-top-left-radius: 6px; border-top-right-radius: 6px; border-bottom: 2px solid transparent; transition: all 0.2s; }
 .view-tab:hover { background: #2a2a2a; color: #e0e0e0; }
+/* Longer words than English: a second row of tabs, not words cut in two. */
+html:not([lang="en"]) #view-tabs { height: auto; min-height: 42px; flex-wrap: wrap; }
+html:not([lang="en"]) :is(#preferences-modal, #license-modal) .pm-tabstrip { height: auto; min-height: 40px; flex-wrap: wrap; }
+html:not([lang="en"]) .view-tab { white-space: nowrap; }
 .view-tab.active { background: #1a1a1a; color: #4A90E2; border-bottom-color: #4A90E2; }
 
 .toolbar-label { color: #888; font-size: 12px; }
@@ -634,6 +638,22 @@ input::-webkit-credentials-auto-fill-button { visibility: hidden; display: none 
     #canvas-size-pick { width: 98px; }
     #canvas-size-pick .canvas-size-name { padding-left: 5px; font-size: 11px; }
 }
+/* The strip on one row in a laptop's window in every language. */
+@media (max-width: 1799px) {
+    html:not(:lang(en)) #canvas-controls { column-gap: 5px; }
+    html:not(:lang(en)) #canvas-controls > button { padding-left: 6px; padding-right: 6px; }
+    html:not(:lang(en)) #canvas-controls .magnet-toggle { margin-left: 2px !important; }
+}
+/* The longer words leave the run readout no room: it hangs under the strip,
+   over the canvas, so the canvas never moves in a drag. (Below 1120 the strip
+   scrolls and would hide it there: it stays in the strip, as in English.) */
+@media (min-width: 1120px) and (max-width: 1799px) {
+    html:not(:lang(en)) #canvas-controls { position: relative; }
+    html:not(:lang(en)) #custom-run-readout {
+        position: absolute; top: 100%; right: 8px; z-index: 30; margin: 6px 0 0; padding: 4px 8px;
+        background: #252525; border: 1px solid #3a3a3a; border-radius: 4px; pointer-events: none;
+    }
+}
 #zoom-level { color: #888; font-size: 13px; min-width: 50px; text-align: center; }
 #canvas-wrapper { flex: 1; overflow: hidden; position: relative; background: #0a0a0a; }
 #main-canvas { position: absolute; cursor: default; }
@@ -990,7 +1010,7 @@ input::-webkit-credentials-auto-fill-button { visibility: hidden; display: none 
     min-width: 280px;
     z-index: 2001;
 }
-.menu-has-submenu:hover > .menu-submenu,
+.menu-has-submenu:hover:not(.menu-submenu-wait) > .menu-submenu,
 .menu-submenu-held > .menu-submenu,
 .menu-submenu-pinned > .menu-submenu {
     display: block;
@@ -998,7 +1018,7 @@ input::-webkit-credentials-auto-fill-button { visibility: hidden; display: none 
 /* The right-click menus: a list a click holds open gives way while another
    row's is open under the pointer, or on the way to it, so two never lie on
    each other. */
-:is(.context-menu, #fp-ctx):has(> .menu-has-submenu:hover) > .menu-submenu-pinned:not(:hover) > .menu-submenu,
+:is(.context-menu, #fp-ctx):has(> .menu-has-submenu:hover:not(.menu-submenu-wait)) > .menu-submenu-pinned:not(:hover) > .menu-submenu,
 :is(.context-menu, #fp-ctx):has(> .menu-submenu-held) > .menu-submenu-pinned:not(.menu-submenu-held) > .menu-submenu {
     display: none;
 }
@@ -1024,6 +1044,13 @@ input::-webkit-credentials-auto-fill-button { visibility: hidden; display: none 
     position: absolute;
     left: 12px;
     color: inherit;
+}
+/* A short word after a row's name ("New" beside a language). */
+.menu-note {
+    float: right;
+    margin-left: 18px;
+    color: #9a9a9a;
+    font-size: 11px;
 }
 .recent-file-item {
     display: flex;
@@ -1436,6 +1463,8 @@ input::-webkit-credentials-auto-fill-button { visibility: hidden; display: none 
     padding: 4px 0;
 }
 #preferences-modal .pm-row > label:first-child { margin: 0; white-space: nowrap; }
+html:not([lang="en"]) #preferences-modal .pm-row > label:first-child { white-space: normal; }
+#shortcuts-modal [data-sc-mod] { white-space: nowrap; }
 #preferences-modal .pm-row .prefs-row { min-width: 0; }
 /* Cable stock: a list for each kind of cable and the fiber list stand in
    one tab, so its list rows sit a step closer and the tab still fits the
@@ -1846,6 +1875,7 @@ input::-webkit-credentials-auto-fill-button { visibility: hidden; display: none 
    selection across the title */
 .lrd-sec-click { user-select: none; -webkit-user-select: none; }
 .panel-header.lrd-sec-click { position: relative; }
+html:not(:lang(en)) .panel-header.lrd-sec-click { padding-right: 24px !important; }
 /* The arrow: the one ▾ that was always drawn on these bars, now clickable,
    bigger and brighter than the decorative 10px glyph it replaces, and
    rotated a quarter-turn while the section is folded (▾ open, ▸ closed). */
@@ -2372,6 +2402,7 @@ input::-webkit-credentials-auto-fill-button { visibility: hidden; display: none 
 .power-totals-grid > span:nth-child(3n+2),
 .power-totals-grid > span:nth-child(3n) { text-align: right; white-space: nowrap; }
 .power-totals-grid > .power-totals-head { color: #888; font-size: 11px; }
+html:not(:lang(en)) .power-totals-grid > span { white-space: normal; }
 .hw-dock-legs-bad { color: #e05050; }
 .hw-dock-legs-cap { letter-spacing: 0.5px; color: #777; }
 /* The power in's neutral at the end of the LEGS line: red past its
@@ -3215,7 +3246,9 @@ button.hw-dock-typechip:focus-visible { outline: 1px solid var(--ps-accent, #ef3
 }
 #left-sidebar:is([data-lrd-edge="top"],[data-lrd-edge="bottom"]) > .lrd-panel-head { grid-column: 1 / -1; margin-bottom: 0; }
 .lrd-panel-head .lrd-grip { color: #666; letter-spacing: -3px; font-size: 12px; }
+.lrd-panel-head .lrd-panel-title, .lrd-panel-head .lrd-panel-sub { flex: none; white-space: nowrap; }
 .lrd-panel-head .lrd-panel-sub { color: #777; font-weight: 400; text-transform: none; letter-spacing: 0; }
+html:not([lang="en"]) .lrd-panel-head { height: auto; min-height: 24px; flex-wrap: wrap; row-gap: 0; }
 .lrd-panel-head .lrd-panel-sub:not(:empty)::before { content: "\00b7"; margin: 0 6px 0 2px; }
 #right-sidebar > .panel > .panel-header[data-lrd-grip],
 #hardware-dock .hw-dock-head[data-lrd-grip] { cursor: grab; }
@@ -3264,6 +3297,10 @@ body.lrd-panel-dragging, body.lrd-panel-dragging * { cursor: grabbing !important
 #s3d-toolbar[hidden] { display: none; }
 #s3d-toolbar button { padding: 4px 6px; }
 #s3d-toolbar .s3d-bar-gap { width: 6px; }
+@media (max-width: 1799px) {
+    html:not(:lang(en)) #canvas-controls #s3d-toolbar { gap: 2px; }
+    html:not(:lang(en)) #canvas-controls #s3d-toolbar button { padding-left: 3px; padding-right: 3px; font-size: 12px; }
+}
 #s3d-hint { position: absolute; left: 8px; bottom: 6px; max-width: calc(100% - 16px); box-sizing: border-box;
     padding: 2px 6px; border-radius: 3px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
     font-size: 11px; line-height: 15px; color: var(--ps-faint, #969696); background: var(--ps-canvas, #1b1b1b); }
@@ -3478,6 +3515,12 @@ body.s3d-scrubbing .s3d-field { border-color: var(--ps-accent, #e22330); }
 @keyframes idm-flash { 0% { box-shadow: 0 0 0 3px var(--ps-accent-hi, #ef3340); } 100% { box-shadow: 0 0 0 0 transparent; } }
 .idm-side-label { flex: 1 1 auto; min-width: 0; font-size: 11px; color: var(--ps-faint, #969696); }
 .idm-side-bar .idm-seg { flex: 0 0 auto; margin: 0; }
+html:not(:lang(en)) .idm-side-bar,
+html:not(:lang(en)) .name-display-row > div { flex-wrap: wrap; }
+html:not(:lang(en)) .name-display-row .name-display-btn { padding-left: 3px !important; padding-right: 3px !important; white-space: nowrap; }
+html:not(:lang(en)) .idm-pad { gap: 5px; }
+html:not(:lang(en)) .idm-pad-arrows { gap: 1px; }
+html:not(:lang(en)) .idm-pad-side .btn { padding: 6px 1px !important; font-size: 11px !important; }
 .idm-side-bar .idm-seg .idm-seg-btn { padding: 4px 10px; }
 /* the tab's labels are capitals; the checkbox's word is not */
 .idm-row .idm-swap { text-transform: none; letter-spacing: 0; }
@@ -3547,6 +3590,9 @@ body.s3d-scrubbing .s3d-field { border-color: var(--ps-accent, #e22330); }
     border-radius: 3px; background: transparent; cursor: pointer; }
 .idm-seg { display: flex; margin-bottom: 4px; }
 .idm-seg .idm-seg-btn { flex: 1 1 0; min-width: 0; padding: 4px 2px; border-radius: 0; }
+html:not(:lang(en)) .idm-seg { flex-wrap: wrap; }
+html:not(:lang(en)) .idm-seg .idm-seg-btn { flex: 1 1 auto; min-width: min-content; }
+html:not(:lang(en)) .idm-color-row .idm-color-label { white-space: normal; }
 .idm-seg .idm-seg-btn:first-child { border-radius: 4px 0 0 4px; }
 .idm-seg .idm-seg-btn:last-child { border-radius: 0 4px 4px 0; }
 .idm-seg .idm-seg-btn.active { background: linear-gradient(var(--ps-accent-hi, #ef3340), var(--ps-accent, #e22330)) !important;
@@ -3772,6 +3818,9 @@ body.s3d-scrubbing .s3d-field { border-color: var(--ps-accent, #e22330); }
 .strands-dialog.strands-wide {
     --strands-cols: 22px minmax(300px, 1.5fr) minmax(130px, 1fr) minmax(150px, 1.2fr) minmax(110px, 0.8fr) minmax(80px, 0.8fr);
 }
+/* (longer words than English's: a striped strand's two colors in full) */
+html:not(:lang(en)) .strands-dialog { --strands-cols: 22px minmax(400px, 2fr) minmax(100px, 0.9fr) minmax(130px, 1.2fr) minmax(50px, 0.4fr) minmax(80px, 0.8fr); }
+html:not(:lang(en)) .strands-strand > span, html:not(:lang(en)) .strands-legs { white-space: normal; line-height: 1.15; }
 .strands-wide .strands-input { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .strands-dialog > .strands-head { display: flex; align-items: center; gap: 12px; margin: 0; padding: 9px 12px 9px 14px; }
 #strands-title { font-size: 15px; white-space: nowrap; }
@@ -3843,3 +3892,27 @@ body.strands-dragging, body.strands-dragging * { cursor: grabbing !important; }
 #strands-menu button small { display: block; margin-top: 2px; font-size: 12px; opacity: 0.8; }
 #strands-menu button:hover, #strands-menu button:focus { background: var(--ps-accent, #e22330); color: var(--ps-on-accent, #fff); outline: none; }
 .strands-said { flex: 0 0 auto; min-height: 18px; margin: 6px 14px 0; line-height: 18px; }
+
+/* the phase leg help: the words it leans on, brighter than the rest */
+.phasing-help-lead strong { color: #e8eef5; }
+.phasing-help td strong { color: #c3ccd6; }
+.phasing-help-warn strong { color: #f5cdc4; }
+
+/* longer words in another language: the line under the Amperage folds, and
+   the two pick lists are as wide as their longest choice */
+html:not([lang="en"]) #power-amperage-usable { white-space: normal !important; }
+html:not([lang="en"]) #power-panel-watts-idle { width: 124px !important; }
+html:not([lang="en"]) #export-pull-sheet-section .export-views > div > span:first-child { white-space: normal !important; }
+/* the closed list of formats shows its words whole in any computer's font */
+html:not([lang="en"]) #export-modal .modal-content { max-width: 530px !important; }
+html:not([lang="en"]) .export-canvas-sides { margin-left: 8px !important; gap: 6px !important; flex-wrap: wrap; }
+html:not([lang="en"]) .export-view-row:has(> .export-canvas-sides) { flex-wrap: wrap; row-gap: 4px; }
+html:not([lang="en"]) :is(#power-voltage-select, #power-amperage-select) { width: auto !important; max-width: 140px; }
+/* the supply harmonics lists: under their caption, as wide as the card */
+html:not([lang="en"]) :is(#power-harmonics-show, #power-harmonics-screen) { flex: 1 1 100% !important; }
+/* where a power in comes from, beside its caption and its length */
+html:not([lang="en"]) #hw-gear-popover .hw-pop-feeder { flex-wrap: wrap; }
+html:not([lang="en"]) #hw-gear-popover .hw-pop-feeder select { min-width: 120px !important; }
+/* a line breaks between words, not inside one */
+html:lang(ja) body { word-break: auto-phrase; overflow-wrap: break-word; }
+html:lang(ko) body { word-break: keep-all; overflow-wrap: break-word; }

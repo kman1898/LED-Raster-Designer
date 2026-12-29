@@ -38,7 +38,9 @@ Three entry points:
                              fill a copy of the template with the client's
                              pull list (app-pull-list.js buildPullList);
                              meta['cable_unit'] 'm' writes a meters show
-                             (GEAR LIST lengths, READ ME, sort key)
+                             (GEAR LIST lengths, READ ME, sort key);
+                             meta['lang'] the language of its own words
+                             (_translate_workbook)
 """
 import copy
 import datetime
@@ -48,6 +50,8 @@ import math
 import os
 import re
 import sys
+
+import i18n
 
 BASE_DIR = getattr(sys, '_MEIPASS', os.path.dirname(os.path.abspath(__file__)))
 TEMPLATE_PATH = os.path.join(BASE_DIR, 'static', 'templates', 'pull-sheet-template.xlsx')
@@ -71,7 +75,9 @@ MAX_POSITIONS = len(BLOCK_COLS)
 TEMPLATE_BLOCK = 3         # index of the tan NEW POSITION block (S)
 TEMPLATE_TITLE = 'NEW POSITION'
 TEMPLATE_NOTE = '< copy to add a position >'
-HEADERS = ['Gear', 'Length', 'Qty', 'Label', 'Notes']
+# (each word's translation is put in as the workbook is saved: _translate_workbook)
+HEADERS = [i18n.say('Gear'), i18n.say('Length'), i18n.say('Qty'), i18n.say('Label'), i18n.say('Notes')]
+POSITION = i18n.say('Position')
 
 GEAR_TYPE_COL, GEAR_LENGTH_COL, GEAR_FIRST_ROW = 1, 2, 4
 GEAR_TYPE_LAST_ROW, GEAR_LENGTH_LAST_ROW = 200, 60   # the validations' ranges
@@ -217,7 +223,9 @@ def _add_gear(ws, col, last_row, wanted, warnings, what):
         if not v or v in have_set:
             continue
         if free is None or free > last_row:
-            warnings.append(f'GEAR LIST is full: "{v}" was not added to the {what} dropdown.')
+            warnings.append(
+                i18n.say('GEAR LIST is full: "{entry}" was not added to the Length dropdown.', entry=v) if what == 'Length'
+                else i18n.say('GEAR LIST is full: "{entry}" was not added to the Gear dropdown.', entry=v))
             continue
         cell = ws.cell(free, col)
         cell.value = v
@@ -524,6 +532,9 @@ TEMPLATE_GEAR_TEXTS = {
     "type a new cable under 'Cable Types'": "type new gear under 'Gear'",
     'Type a new cable in column A': 'Type new gear in column A',
     'Only lists cables you actually have.': 'Only lists gear you actually have.',
+    'Type any cable + length': 'Type any gear + length',
+    'The same cable across positions merges': 'The same gear across positions merges',
+    '>120 unique cables': 'more than 120 different kinds of gear',
 }
 SPARES_HEADER_ROW, TOTALS_HEADER_ROW, GEAR_HEADER_ROW = 5, 4, 3
 
@@ -879,7 +890,7 @@ def _wrap_workbook(wb, last_row):
     ws = wb[SHEET]
     for col in BLOCK_COLS:
         rows = range(FIRST_DATA_ROW, last_row + 1)
-        _widen(ws, col + 1, [HEADERS[1]], 11, LENGTH_COL_MAX, bold=True)
+        _widen(ws, col + 1, [ws.cell(HEADER_ROW, col + 1).value or HEADERS[1]], 11, LENGTH_COL_MAX, bold=True)
         _widen(ws, col + 1, [_shown_text(ws.cell(r, col + 1)) for r in rows], 11, LENGTH_COL_MAX)
         _widen(ws, col + 3, [_shown_text(ws.cell(r, col + 3)) for r in rows], 11, LABEL_COL_MAX)
     cols = [c for col in BLOCK_COLS for c in range(col, col + BLOCK_WIDTH)]
@@ -899,8 +910,11 @@ def _wrap_workbook(wb, last_row):
         _widen(ws, 1, names, 11, GEAR_COL_MAX)
         _widen(ws, 2, lengths, 11, LENGTH_COL_MAX)
         last = max((r for r in range(1, ws.max_row + 1) if ws.cell(r, 1).value not in (None, '')), default=head)
+        # (a label with its figures beside it is no note: merged, it would
+        # take them with it)
         notes = [r for r in range(2, last + 1)
-                 if _text_px(_shown_text(ws.cell(r, 1)), ws.cell(r, 1).font.sz or 11) > _col_px(_col_width(ws, 1))]
+                 if all(ws.cell(r, c).value in (None, '') for c in range(2, width + 1))
+                 and _text_px(_shown_text(ws.cell(r, 1)), ws.cell(r, 1).font.sz or 11) > _col_px(_col_width(ws, 1))]
         for r in notes:
             _merge_note(ws, r, width)
         _fit_rows(ws, head, last, range(1, width + 1))
@@ -918,6 +932,119 @@ def _wrap_workbook(wb, last_row):
     if OVERFLOW in wb.sheetnames:
         ws = wb[OVERFLOW]
         _fit_rows(ws, 1, ws.max_row, range(1, ws.max_column + 1))
+
+
+# THE WORKBOOK'S OWN WORDS, as the copy ends up saying them in English (the
+# template's, after every rewrite above), for the translators' list: each is
+# put into the paper's language as the workbook is saved. The tabs' names
+# stay English, here and in every translation: the formulas use them. A READ
+# ME line that runs on over several rows is one text (_readme_texts).
+WORKBOOK_TEXTS = (
+    i18n.say('LED PULL SHEET'), i18n.say('SHOW:'), i18n.say('DATE:'), i18n.say('ENGINEER:'), i18n.say('REV:'),
+    i18n.say('NEW POSITION'), i18n.say('< copy to add a position >'),
+    i18n.say('SPARES'), i18n.say('SPARE %:'), i18n.say('Needed'), i18n.say('Spares'), i18n.say('TOTAL SPARES'),
+    i18n.say('Auto-built from the Pull Sheet. Only shows what you actually have. Rounded up.'),
+    i18n.say('< change this, everything updates'),
+    i18n.say('TOTALS · SHOP PULL'), i18n.say('TOTAL'), i18n.say('GRAND TOTAL'),
+    i18n.say('Builds itself from every position on the Pull Sheet. Only lists gear you actually have. '
+             'Spares = qty x spare %.'),
+    i18n.say('RECONCILIATION'), i18n.say('All Pull Sheet qty'), i18n.say('Captured above'),
+    i18n.say('Missed (should be 0)'),
+    i18n.say('If not 0, a position sits past the scanned columns/rows, or you have more than 120 different kinds of gear.'),
+    i18n.say('GEAR LIST'), i18n.say('Lengths'),
+    i18n.say('Add gear here. Type new gear in column A or a length in column B and it shows up in the '
+             'Pull Sheet dropdowns automatically.'),
+    i18n.say('LED GEAR PULL SHEET: how it works'),
+    i18n.say('LAYOUT'),
+    i18n.say('Positions sit SIDE BY SIDE across the sheet (first three, then the tan copy-me block).'),
+    i18n.say('Scroll right for more room instead of down. All positions share the same rows.'),
+    i18n.say('DYNAMIC'),
+    i18n.say('TOTALS and Spares build themselves from every position. Type any gear + length + qty and it appears; '
+             'delete it and it drops off. The same gear across positions merges to one line.'),
+    i18n.say('ADD / CHANGE GEAR IN THE DROPDOWNS'),
+    i18n.say("GEAR LIST tab: type new gear under 'Gear' or a length under 'Lengths'. It shows up in the Pull Sheet "
+             'dropdowns right away. Dropdowns only warn, never block.'),
+    i18n.say('ADD MORE ROWS'),
+    i18n.say('Each position has 30 rows. Need more? Select some data-row numbers, right-click > Insert N rows. '
+             'Because positions share rows, this adds rows to ALL of them at once (blanks are ignored in the totals).'),
+    i18n.say('ADD A POSITION'),
+    i18n.say("Copy the whole tan 'NEW POSITION' block and paste it in the empty columns to its right, "
+             'then rename the title.'),
+    i18n.say('Set SPARE % at the top of the Spares tab. Spares = qty x that %, rounded UP.'),
+    i18n.say('SORTING'),
+    i18n.say("TOTALS and Spares sort themselves: gear A-Z, lengths by actual size (3', 10', 100') with EA last."),
+    i18n.say('TOTALS and Spares sort themselves: gear A-Z, lengths by actual size (1 m, 3 m, 10 m) with EA last.'),
+)
+# An empty block's own title, "POSITION 2"
+EMPTY_TITLE = i18n.say('POSITION {n}')
+EMPTY_TITLE_RE = re.compile(r'POSITION (\d+)$')
+
+
+def _readme_texts(ws):
+    """The READ ME's lines from README_FIRST_ROW down, [text, style, rows]:
+    a line that runs on into the next rows is one, a blank row [None, style, 1]."""
+    out = []
+    last = max((r for r in range(1, ws.max_row + 1)
+                if ws.cell(r, README_COL).value not in (None, '')), default=0)
+    for r in range(README_FIRST_ROW, last + 1):
+        cell = ws.cell(r, README_COL)
+        before = out[-1] if out else None
+        if (cell.value and before and before[0] and not cell.font.b and not before[1]['font'].b
+                and not before[0].endswith('.')):
+            before[0] += f' {cell.value}'
+            before[2] += 1
+        else:
+            out.append([cell.value or None, _style_of(cell), 1])
+    return out
+
+
+# The date as each language writes it, its month a word or marked as one; the
+# number in front names the language, so any Excel spells the month in it.
+DATE_FORMATS = {
+    'es': '[$-40A]d mmm yyyy', 'fr': '[$-40C]d mmm yyyy', 'de': '[$-407]d. mmm yyyy',
+    'pt-BR': '[$-416]d mmm yyyy', 'it': '[$-410]d mmm yyyy',
+    'ja': 'yyyy"年"m"月"d"日"', 'zh-CN': 'yyyy"年"m"月"d"日"', 'ko': 'yyyy"년" m"월" d"일"',
+}
+
+
+def _translate_workbook(wb, lang, placed):
+    """The workbook's own words in LANG (WORKBOOK_TEXTS, HEADERS, POSITION),
+    each in the cells this module or the template puts them in: the rows, the
+    first PLACED blocks' titles and the head of the sheet are the show's, and
+    the tabs' names stay."""
+    if lang == i18n.SOURCE:
+        return
+
+    def put(cells):
+        for cell in cells:
+            v = cell.value
+            if not isinstance(v, str) or v.startswith('='):
+                continue
+            empty = EMPTY_TITLE_RE.match(v)
+            cell.value = i18n.t(EMPTY_TITLE, lang, n=empty.group(1)) if empty else i18n.t(v, lang)
+
+    ws = wb[SHEET]
+    put([ws[ref] for ref in ('A1', 'A2', 'D2', 'A3', 'D3')])
+    put(ws[HEADER_ROW])
+    put(ws.cell(TITLE_ROW, col + dc) for col in BLOCK_COLS[placed:] for dc in range(BLOCK_WIDTH))
+    if OVERFLOW in wb.sheetnames:
+        put(wb[OVERFLOW][1])
+    for name in (SPARES, TOTALS):
+        if name in wb.sheetnames:
+            for row in wb[name].iter_rows():
+                put(row)
+    put(cell for row in wb[GEAR].iter_rows(max_row=GEAR_FIRST_ROW - 1) for cell in row)
+    if README in wb.sheetnames:
+        ws = wb[README]
+        put([ws.cell(README_TITLE_ROW, README_COL)])
+        lines = _readme_texts(ws)
+        blank = _style_of(ws.cell(README_FIRST_ROW + sum(n for _t, _s, n in lines), README_COL))
+        rows = [(text and i18n.t(text, lang), style) for text, style, _n in lines]
+        rows += [(None, blank)] * (sum(n for _t, _s, n in lines) - len(rows))
+        for r, (text, style) in enumerate(rows, README_FIRST_ROW):
+            cell = ws.cell(r, README_COL)
+            cell.value = text
+            _apply_style(style, cell)
 
 
 def build_workbook(pull_list, meta=None, template_path=TEMPLATE_PATH):
@@ -938,7 +1065,7 @@ def build_workbook(pull_list, meta=None, template_path=TEMPLATE_PATH):
     date_iso = str(meta.get('date_iso') or '').strip()
     try:
         ws['E2'].value = datetime.date.fromisoformat(date_iso)
-        ws['E2'].number_format = 'mmm d, yyyy'
+        ws['E2'].number_format = DATE_FORMATS.get(meta.get('lang'), 'mmm d, yyyy')
     except ValueError:
         ws['E2'].value = str(meta.get('date') or '').strip() or None
 
@@ -1036,17 +1163,17 @@ def build_workbook(pull_list, meta=None, template_path=TEMPLATE_PATH):
         names = ', '.join(p['name'] for p in overflow_positions)
         # one position "is", two or more "are" (QA beta.5: "WALL went to
         # the Overflow tab and are not in TOTALS")
-        verb = 'is' if len(overflow_positions) == 1 else 'are'
-        warnings.append(
-            f'The sheet holds {MAX_POSITIONS} positions; {names} went to the Overflow tab '
-            f'and {verb} not in TOTALS or Spares.')
+        warnings.append(i18n.sayn(
+            'The sheet holds {most} positions; {names} went to the Overflow tab and is not in TOTALS or Spares.',
+            'The sheet holds {most} positions; {names} went to the Overflow tab and are not in TOTALS or Spares.',
+            len(overflow_positions), most=MAX_POSITIONS, names=names))
     if any(i >= room for p in placed for i in range(len(p['rows']))):
-        warnings.append(
-            f'A position has more than {room} rows; the rest went to the Overflow tab '
-            f'and are not in TOTALS or Spares.')
+        warnings.append(i18n.say(
+            'A position has more than {most} rows; the rest went to the Overflow tab and are not in TOTALS or Spares.',
+            most=room))
     if overflow_rows:
         ov = wb.create_sheet(OVERFLOW)
-        ov.append(['Position'] + HEADERS)
+        ov.append([POSITION] + HEADERS)
         for name, r in overflow_rows:
             ov.append([name, r['type'], r['length'] or None, r['qty'], r['label'] or None,
                        r['notes'] or None])
@@ -1054,6 +1181,7 @@ def build_workbook(pull_list, meta=None, template_path=TEMPLATE_PATH):
         for col, width in zip('ABCDEF', (22, 26, 8, 6, 20, 20)):
             ov.column_dimensions[col].width = width
 
+    _translate_workbook(wb, meta.get('lang') or i18n.SOURCE, len(placed))
     _wrap_workbook(wb, last_row)
 
     out = io.BytesIO()

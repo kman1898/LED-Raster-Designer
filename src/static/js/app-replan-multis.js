@@ -418,27 +418,26 @@ class _ReplanMultis {
     // One toast for every screen at once, naming the circuits unplugged.
     _replanSay(hits) {
         if (typeof this._toast !== 'function') return;
-        const list = (xs) => (xs.length < 2 ? xs.join('')
-            : `${xs.slice(0, -1).join(', ')} and ${xs[xs.length - 1]}`);
         const names = (xs) => (xs.length > 8
-            ? `${xs.slice(0, 8).join(', ')} and ${xs.length - 8} more` : list(xs));
+            ? _t('{names} and {n} more', { names: xs.slice(0, 8).join(', '), n: xs.length - 8 }) : _tList(xs));
         let total = 0;
         const parts = hits.filter(h => h.gone.length).map(h => {
-            const screen = h.layer.name || 'Screen';
+            const screen = h.layer.name || _t('Screen');
             const labels = h.gone.map(c => c.label);
             total += labels.length;
-            const from = list(h.goneMultis);
+            const from = _tList(h.goneMultis);
             if (labels.length === 1) {
-                return `${screen}: circuit ${labels[0]} changed, so it was unplugged from ${from}.`;
+                return _t('{screen}: circuit {circuit} changed, so it was unplugged from {multi}.', { screen, circuit: labels[0], multi: from });
             }
             if (!h.kept) {
-                return `${screen}: all ${labels.length} of its circuits changed, so they were `
-                    + `unplugged from ${from}.`;
+                return _t('{screen}: all {n} of its circuits changed, so they were unplugged from {multi}.',
+                    { screen, n: labels.length, multi: from });
             }
-            return `${screen}: circuits ${names(labels)} changed, so they were unplugged from ${from}.`;
+            return _t('{screen}: circuits {circuits} changed, so they were unplugged from {multi}.',
+                { screen, circuits: names(labels), multi: from });
         });
         if (!parts.length) return;
-        this._toast(`${parts.join(' ')} Plug ${total === 1 ? 'it' : 'them'} back in.`, false, 9000);
+        this._toast(`${parts.join(' ')} ${total === 1 ? _t('Plug it back in.') : _t('Plug them back in.')}`, false, 9000);
     }
 }
 

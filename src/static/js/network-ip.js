@@ -43,12 +43,14 @@ const NetworkIp = (() => {
         if (!t) return '';
         if (kind === 'subnet') {
             return isSubnetMask(t) ? ''
-                : 'Not a subnet mask, use one like 255.255.255.0 or /24. It still prints as typed.';
+                : _t('Not a subnet mask, use one like 255.255.255.0 or /24. It still prints as typed.');
         }
         if (kind === 'ip' || kind === 'gateway') {
             return isIPv4(t) ? ''
-                : `Not ${kind === 'ip' ? 'an IP address' : 'a gateway address'}: use four numbers `
-                    + 'from 0 to 255 with dots between, like 10.0.0.10. It still prints as typed.';
+                : kind === 'ip' ? _t('Not an IP address: use four numbers '
+                    + 'from 0 to 255 with dots between, like 10.0.0.10. It still prints as typed.')
+                    : _t('Not a gateway address: use four numbers '
+                        + 'from 0 to 255 with dots between, like 10.0.0.10. It still prints as typed.');
         }
         return '';
     }
@@ -115,14 +117,13 @@ const NetworkIp = (() => {
 
     // "A and B", "A, B and C".
     function andList(names) {
-        if (names.length <= 1) return names.join('');
-        return `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}`;
+        return _tList(names);
     }
 
     // The warning a shared IP earns, naming every unit on it.
     function duplicateText(dup) {
-        return `${andList(dup.units.map(u => u.name))} have the same IP, ${dup.ip}. `
-            + 'Give each unit its own.';
+        return _t('{units} have the same IP, {ip}. Give each unit its own.',
+                  { units: andList(dup.units.map(u => u.name)), ip: dup.ip });
     }
 
     return { isIPv4, isSubnetMask, problem, units, anyIp, duplicates, duplicateText, andList };

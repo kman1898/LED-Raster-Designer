@@ -262,9 +262,10 @@ class _BinderWiring {
         const layer = subject.layers[0];
         const side = power ? 'power' : 'signal';
         const scr = book.list.byScreen[layer.id] || {};
-        const title = `${subject.name} - ${power ? 'Power' : 'Data'} Wiring`;
+        const word = power ? _t('Power Wiring') : _t('Data Wiring');
+        const title = `${subject.name} - ${word}`;
         // the side the wall is drawn from, named as its map sheet names it
-        const sheetTitle = `${subject.name} · ${power ? 'POWER' : 'DATA'} WIRING · ${this._bViewName(book).toUpperCase()}`;
+        const sheetTitle = `${subject.name} · ${word.toUpperCase()} · ${this._bViewName(book).toUpperCase()}`;
         // the VIEW BAND over it (the frame banded while it is laid out and
         // painted, app-binder.js _bViewBandGeo), and the wiring laid out in
         // its room less the stage line at its foot (_bLessStageLine)
@@ -330,7 +331,7 @@ class _BinderWiring {
                 // band carries. A card going by Card N carries no model:
                 // the model is said where gear is pulled.
                 const title = home.box
-                    ? [this._bBoxTitle(home.box), home.cardTitle, home.box.trunkTitle || ''].filter(Boolean).join(' · ')
+                    ? [this._bBoxTitle(home.box), home.cardTitle, this.outputTitle(home.box.trunkTitle)].filter(Boolean).join(' · ')
                     : [home.unitTitle, home.named && !home.slotNamed ? home.card.deviceName : ''].filter(Boolean).join(' · ');
                 const n = home.box
                     ? (home.box.portCount || (home.box.ports || []).length)
@@ -444,9 +445,9 @@ class _BinderWiring {
             const ovf = box.overfull && typeof this._fanWord === 'function' ? box.overfull : null;
             const caption = [box.name,
                              this._bBoxTypeText(box),
-                             box.homeRun ? this.pullLengthText(box.homeRun, this.pullHomeRunKind(box)) : 'no length',
-                             ...(crowd ? [`${crowd} circuits on a one-circuit output`] : []),
-                             ...(ovf ? [`${ovf.circuits} circuits on a ${this._fanWord(ovf.size)}-circuit output`] : [])]
+                             box.homeRun ? this.pullLengthText(box.homeRun, this.pullHomeRunKind(box)) : _t('no length'),
+                             ...(crowd ? [this.pullOverfullText({ circuits: crowd, size: 1 })] : []),
+                             ...(ovf ? [this.pullOverfullText(ovf)] : [])]
                 .join(' · ');
             const d = { key: box.key, title: caption, n: slots, sockets: new Map(), notes: new Map() };
             if (box.distroId) {
@@ -3732,7 +3733,10 @@ class _BinderWiring {
 
         this._bInkMark(book, 'unplaced note', 'cabinets left unplaced');
         if (P.unplaced) {
-            this._bText(book, `${P.unplaced} of ${P.total} not placed on any ${this.showUnitWord()}, no run to draw`,
+            const word = lrdI18n.english(() => this.showUnitWord()), v = { n: P.unplaced, total: P.total };
+            this._bText(book, word === 'card' ? _t('{n} of {total} not placed on any card, no run to draw', v)
+                : word === 'processor' ? _t('{n} of {total} not placed on any processor, no run to draw', v)
+                    : _t('{n} of {total} not placed on any card or processor, no run to draw', v),
                         A.x, A.y + A.h - 4 * K, { size: NOTE_SZ * K * 1.15, weight: 400, color: MUTED });
         }
         this._bInkMark(book, null);

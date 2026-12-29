@@ -300,7 +300,7 @@ export function qrMatrix(text) {
 
 // The code as an SVG string: dark squares on white, with the standard's
 // four-module quiet zone; `label` names it for a screen reader.
-export function qrSvg(text, label = 'QR code') {
+export function qrSvg(text, label = _t('QR code')) {
     const m = qrMatrix(text);
     if (!m) return '';
     const quiet = 4;
