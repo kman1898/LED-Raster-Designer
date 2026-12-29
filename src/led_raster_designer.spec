@@ -147,6 +147,7 @@ a = Analysis(
         'reportlab.lib.pagesizes',
         'reportlab.pdfgen',
         'reportlab.pdfgen.canvas',
+        'reportlab.pdfbase.ttfonts',  # the PDFs' own fonts, static/fonts (pdf_fonts.py)
         'openpyxl',
         'openpyxl.worksheet.formula',
         'openpyxl.workbook.defined_name',

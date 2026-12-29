@@ -245,11 +245,12 @@ def test_accents_and_other_alphabets_print(client):
     data = _post(client, labels).data
     assert {t[0] for t in _pdf_texts(data)[0]} == {'Écran Öst', 'Año', "100'"}
     assert cable_labels.lay_out(labels, '5160')['missing'] == []
-    # past what Helvetica has, a font of this computer that has every letter
-    if cable_labels._system_fonts():
-        labels = [_label('Łódź', 'Сцена', 'Ελλάδα')]
-        assert cable_labels.lay_out(labels, '5160')['missing'] == []
-        assert {t[0] for t in _pdf_texts(_post(client, labels).data)[0]} == {'Łódź', 'Сцена', 'Ελλάδα'}
+    # past what Helvetica has, the fonts the app ships (pdf_fonts.py): a line
+    # may take several
+    labels = [_label('Łódź', 'Сцена', 'Ελλάδα')]
+    assert cable_labels.lay_out(labels, '5160')['missing'] == []
+    printed = ''.join(t[0] for t in _pdf_texts(_post(client, labels).data)[0])
+    assert printed == 'ŁódźСценаΕλλάδα' * 2
     # a letter no font here has is a question mark, and its cable is named
     laid = cable_labels.lay_out([_label('SR-1'), _label('\ue000\ue001 5', "100'")], '5160')
     assert laid['missing'] == ['\ue000\ue001 5']

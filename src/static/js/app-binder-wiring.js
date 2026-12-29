@@ -628,7 +628,7 @@ class _BinderWiring {
             const saved = rule.r.ctx;
             try {
                 rule.r.ctx = book.measureCtx;
-                book.measureCtx.font = `bold ${rule.size}px ${rule.family}`;
+                book.measureCtx.font = `bold ${rule.size}px ${rule.family}${lrdPaperFonts.list()}`;
                 const out = rule.fit && typeof rule.r._fitDataLabel === 'function'
                     ? rule.r._fitDataLabel(String(text), rule.size, p)
                     : rule.r._layoutCircleLabel(String(text), rule.size, rule.minRadius, rule.padding);

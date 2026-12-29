@@ -49,6 +49,7 @@ RELEASE_YML = os.path.join(ROOT, '.github', 'workflows', 'release.yml')
 SOCKETIO_JS = os.path.join(ROOT, 'src', 'static', 'js', 'socket.io.min.js')
 THREE_DIR = os.path.join(ROOT, 'src', 'static', 'vendor', 'three')
 THREE_JS = os.path.join(THREE_DIR, 'three.module.min.js')
+FONTS_DIR = os.path.join(ROOT, 'src', 'static', 'fonts')
 QR_JS = os.path.join(ROOT, 'src', 'static', 'js', 'qr-code.js')
 OUTPUT = os.path.join(ROOT, 'THIRD-PARTY-NOTICES')
 
@@ -349,6 +350,33 @@ def _qr_block():
     return '\n'.join(lines) + '\n'
 
 
+# The fonts the PDFs embed: (family, its files, its license file). Each
+# license file ships beside the fonts, and its text is in the notices too.
+FONTS = [
+    ('Arimo', ('Arimo-Regular.ttf', 'Arimo-Bold.ttf'), 'Arimo-OFL.txt',
+     'https://fonts.google.com/specimen/Arimo'),
+    ('Noto Sans JP, Noto Sans SC and Noto Sans KR',
+     ('NotoSansJP-Regular.ttf', 'NotoSansJP-Bold.ttf', 'NotoSansSC-Regular.ttf', 'NotoSansSC-Bold.ttf',
+      'NotoSansKR-Regular.ttf', 'NotoSansKR-Bold.ttf'), 'NotoSans-OFL.txt',
+     'https://fonts.google.com/noto/fonts'),
+]
+
+
+def _fonts_block():
+    """The fonts in src/static/fonts, with their copyright lines, and the SIL
+    Open Font License they share, in full once."""
+    lines, license_text = [], ''
+    for family, files, license_file, url in FONTS:
+        with open(os.path.join(FONTS_DIR, license_file), encoding='utf-8') as f:
+            text = _clean(f.read())
+        holder, _, rest = text.partition('\n')
+        license_text = license_text or rest.strip('\n')
+        lines += ['', f'  {family} (src/static/fonts)', *(f'    {name}' for name in files),
+                  '  ' + holder.strip(), '  License: OFL-1.1',
+                  f'  license text: below, and src/static/fonts/{license_file}', '  ' + url]
+    return '\n'.join(lines + ['', license_text]) + '\n'
+
+
 def _sdl_block(keys):
     """SDL 2 inside pygame, when pygame is bundled."""
     if 'pygame' not in keys:
@@ -362,7 +390,8 @@ def _sdl_block(keys):
 
 def render():
     keys = closure()
-    blocks = [HEADER + _socketio_block() + _three_block() + _qr_block() + _sdl_block(keys)]
+    blocks = [HEADER + _socketio_block() + _three_block() + _qr_block() + _fonts_block()
+              + _sdl_block(keys)]
     entries = sorted((entry(k) for k in keys), key=lambda e: e[0].lower())
     for name, lic, url, files in entries:
         lines = [RULE, f'Package: {name}', f'License: {lic}']
