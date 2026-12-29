@@ -347,6 +347,7 @@ class _ServerLink {
         SERVER_LINK.gone = true;
         if (!blocking) this._linkShowOverlay();
         sendClientLog('server_link_back', { why });
+        window.__lrdLeaving = true;
         try { window.location.reload(); } catch (_) { /* nothing else to do */ }
     }
 

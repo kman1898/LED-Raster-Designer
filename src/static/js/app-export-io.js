@@ -903,13 +903,16 @@ class _ExportIo {
     // "the dialog could not open" - and a failed dialog silently ABANDONED
     // the export. No file anywhere, no message. Worse than the bug it
     // replaced. Cancel must stop; unavailable must fall back.
-    async nativeSelectSavePath(suggestedName) {
+    //
+    // `show`: the file is the show itself, not an export of it. The host
+    // starts the window in the folder that goes with each (show_file.py).
+    async nativeSelectSavePath(suggestedName, { show = false } = {}) {
         let data = null;
         try {
             const response = await fetch('/api/native-dialog/save-file', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ suggested_name: suggestedName })
+                body: JSON.stringify({ suggested_name: suggestedName, show })
             });
             if (!response.ok) return { path: null, cancelled: false, unavailable: true };
             data = await response.json();
@@ -1167,7 +1170,7 @@ class _ExportIo {
         // on the remote machine (browser download below), not on the server.
         try {
             if (!this.isLocalConnection()) throw new Error('remote client: skip host dialog');
-            const picked = await this.nativeSelectSavePath(filename);
+            const picked = await this.nativeSelectSavePath(filename, { show: !!opts.save });
             if (picked.cancelled) {
                 // The user said no. Stop - saving anyway ignores them.
                 sendClientLog('save_blob_native_dialog_cancelled', { filename });
@@ -1191,6 +1194,14 @@ class _ExportIo {
                 return { saved: true, cancelled: false, path: savePath, how: 'native' };
             }
             sendClientLog('save_blob_native_dialog_write_failed', { filename, savePath });
+            // The show is saved where the person said or not at all: a copy
+            // in Downloads would read as saved there.
+            if (opts.save) {
+                if (typeof this._toast === 'function') {
+                    this._toast('The show was not saved. The app could not write the file there. Try another folder.', true, 9000);
+                }
+                return { saved: false, cancelled: false, path: null, how: 'native' };
+            }
         } catch (err) {
             sendClientLog('save_blob_native_dialog_error', { filename, message: err.message });
         }

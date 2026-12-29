@@ -86,6 +86,16 @@ def _scratch_cable_stock_presets_file(tmp_path_factory):
     yield routes_cable_stock.CABLE_STOCK_PRESETS_FILE
 
 
+# Where each show was last exported to outlives the app (show_file.py): the
+# same, never the computer's own.
+
+@pytest.fixture(scope="session", autouse=True)
+def _scratch_show_spots_file(tmp_path_factory):
+    import show_file
+    show_file.SPOTS_FILE = str(tmp_path_factory.mktemp('show_spots') / 'show_spots.json')
+    yield show_file.SPOTS_FILE
+
+
 # No test ever opens a real Save or folder dialog on the desktop. The server
 # runs in the test process, so an export a test did not stub reached
 # PowerShell / osascript and put a dialog in front of whoever was at the
@@ -390,6 +400,8 @@ def client():
     # format_version) so tests reflect real app state.
     app_module.current_project = _build_initial_project()
     app_module.next_layer_id = 1
+    import show_file
+    show_file.reset()
     # The page-log flood counts are module state too: a refusal counted in
     # one test is reported on the next post as a client_log_dropped line,
     # which a later test capturing the log would take for its own (CI
@@ -629,7 +641,10 @@ def _restore_project(snapshot):
     project, next_id, prefs, unsaved = snapshot
     app_module.current_project, app_module.next_layer_id = project, next_id
     import routes_project
+    import show_file
     routes_project.set_project_unsaved(unsaved)
+    # the file and the last save of whatever show the module left open
+    show_file.reset()
     # save_preferences REASSIGNS app.server_preferences rather than mutating
     # it, so putting the old dict back is what restores it.
     if prefs is not None:

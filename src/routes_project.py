@@ -8,6 +8,7 @@ project, so this blueprint sets it through the app module attribute
 (app.current_project = ...) — that keeps app.py's readers and the tests in sync.
 """
 import json
+import os
 import re
 import secrets
 import threading
@@ -18,6 +19,7 @@ from flask import Blueprint, request, jsonify
 import app
 import port_assignment
 import processor_catalog
+import show_file
 from app import log_event, socketio
 from updater import get_current_version
 
@@ -88,12 +90,55 @@ def get_project():
 
 @project_bp.route('/api/project/unsaved', methods=['POST'])
 def post_project_unsaved():
+    """{unsaved}, and from a page that is going away the circuit redraw it
+    has open (`redraw`, with its `page`), which a save made without the page
+    writes down as the page's own Save would. {redrawEnded: true}: a page
+    ended the one an earlier page left open."""
     data = request.get_json(silent=True) or {}
-    value = data.get('unsaved') is True
-    if value != project_unsaved():
-        log_event('project_unsaved_changed', {'unsaved': value})
-    set_project_unsaved(value)
-    return jsonify({'unsaved': value})
+    if data.get('redrawEnded') is True:
+        show_file.note_redraw(None, None, finished=True)
+    elif 'redraw' in data:
+        show_file.note_redraw(data.get('page'), data.get('redraw'))
+    if 'unsaved' in data:
+        value = data.get('unsaved') is True
+        if value != project_unsaved():
+            log_event('project_unsaved_changed', {'unsaved': value})
+        set_project_unsaved(value)
+    return jsonify({'unsaved': project_unsaved()})
+
+
+@project_bp.route('/api/project/saved', methods=['GET'])
+def get_project_saved():
+    """The open show as it was last saved, opened or made new (None: not
+    known), for a page that joined it since (app-project-io
+    _readSavedShow)."""
+    return jsonify({'project': show_file.saved_show()})
+
+
+@project_bp.route('/api/project/saved', methods=['POST'])
+def post_project_saved():
+    """A page saved, opened or made the show: {show, project, path}. `show`
+    names the show it was (show_token): one no longer open is refused.
+    `path`, the file, is taken only from this computer's own pages; another
+    computer's file is on that computer."""
+    data = request.get_json(silent=True) or {}
+    project = data.get('project')
+    if not isinstance(project, dict):
+        return jsonify({'error': 'project is required'}), 400
+    if data.get('show') != show_token():
+        log_event('project_saved_other_show', {'show': data.get('show')})
+        return jsonify({'error': 'Another show is open now.', 'showChanged': True}), 409
+    path = data.get('path')
+    from routes_dialog import _is_same_machine
+    if not (isinstance(path, str) and os.path.isabs(path)
+            and _is_same_machine(request.remote_addr or '')):
+        path = None
+    show_file.note_saved(project, path)
+    set_project_unsaved(False)
+    log_event('project_saved', {'path': path})
+    client = request.headers.get('X-LRD-Page') or ''
+    socketio.emit('project_saved', {'client': client[:64], 'show': show_token()})
+    return jsonify({'ok': True})
 
 
 @project_bp.route('/api/server-session', methods=['GET'])
@@ -233,7 +278,7 @@ GUIDE_REFUSAL = 'A guide is running in another window. Finish it there first.'
 # The show's writes: anything else (the log, Preferences, the panel
 # library, an export, the unsaved flag, the 3D camera) is not the show.
 _SHOW_WRITE = re.compile(r'^/api/(project|layer|canvas|processors|port-assignments|beaches)(/|$)')
-_NOT_SHOW_WRITES = ('/api/project/unsaved', '/api/project/stage3d',
+_NOT_SHOW_WRITES = ('/api/project/unsaved', '/api/project/saved', '/api/project/stage3d',
                     '/api/port-assignments/resolve', '/api/port-assignments/link-check')
 
 
@@ -491,9 +536,18 @@ def _refuse_older_replace():
 
 
 def _note_show_replaced(reason):
+    """Before a whole show is put in place. Answers the open show's token
+    from here, which the page that asked is told (X-Project-Show)."""
     if reason in SHOW_CHANGE_REASONS:
+        show_file.show_replaced(reason)
         with _rev_lock:
             _show['n'] += 1
+    return show_token()
+
+
+def _with_show(response, show):
+    response.headers['X-Project-Show'] = show
+    return response
 
 
 def _emit_project_replaced(marker):
@@ -535,7 +589,7 @@ def emit_project_edited():
 def new_project():
     if _replaced_since(_replace_marker('new')):
         return _refuse_older_replace()
-    _note_show_replaced(_replace_marker('new')['reason'])
+    show = _note_show_replaced(_replace_marker('new')['reason'])
     app.next_layer_id = 1  # Reset counter for new project
     app.current_project = app._build_initial_project()
     # A new show starts in the Preferences' cable unit (2026-10-16); its
@@ -559,7 +613,7 @@ def new_project():
     marker = _replace_marker('new')
     _emit_project_replaced(marker)
     _guide_took_the_show(marker['client'], marker['reason'])
-    return jsonify(app.current_project)
+    return _with_show(jsonify(app.current_project), show)
 
 
 @project_bp.route('/api/project', methods=['POST'])
@@ -773,7 +827,7 @@ def restore_project():
     pins_before = port_assignment.pins_of(data) if release_ports else None
     port_screens = data.pop('port_screens', None) if isinstance(data, dict) else None
     sizes_before = app.canvas_sizes_of(app.current_project)
-    _note_show_replaced(_replace_marker('restore')['reason'])
+    show = _note_show_replaced(_replace_marker('restore')['reason'])
     app.current_project = data
     from routes_port_assignment import forget_unused_snakes, snakes_before
     snakes = snakes_before(port_screens) if release_ports else None
@@ -995,7 +1049,7 @@ def restore_project():
     # The MTP breakouts an older show was given, the same way.
     if mtp_note:
         response['_mtp_breakouts_notice'] = mtp_note
-    return jsonify(response)
+    return _with_show(jsonify(response), show)
 
 
 @project_bp.route('/api/project/stage3d', methods=['PUT'])

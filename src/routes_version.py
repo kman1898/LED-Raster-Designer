@@ -63,6 +63,14 @@ def api_check_update():
 
 # ── Update in place (installed Windows copies; updater.py does the work) ──
 
+def _show_not_saved():
+    """Closing the app now would lose changes: asked after every open page
+    has sent the edits it had waiting."""
+    import show_file
+    show_file.settle_pages()
+    return show_file.differs_from_save()
+
+
 def _not_host():
     log_event('update_rejected_remote', {'remote_addr': request.remote_addr, 'path': request.path})
     return jsonify({'ok': False, 'error': 'Only the computer running the app can update it.'}), 403
@@ -94,9 +102,8 @@ def api_update_install():
     """
     if not _from_host():
         return _not_host()
-    import routes_project
     data = request.get_json(silent=True) or {}
-    if routes_project.project_unsaved() and data.get('discard') is not True:
+    if data.get('discard') is not True and _show_not_saved():
         log_event('update_install_unsaved', {})
         return jsonify({'ok': False, 'unsaved': True,
                         'error': 'The show has changes that are not saved.'}), 409
@@ -136,9 +143,8 @@ def api_app_quit():
     if not updater.quit_available():
         log_event('app_quit_unavailable', {})
         return jsonify({'ok': False, 'available': False, 'error': MSG_QUIT_UNAVAILABLE}), 409
-    import routes_project
     data = request.get_json(silent=True) or {}
-    if routes_project.project_unsaved() and data.get('discard') is not True:
+    if data.get('discard') is not True and _show_not_saved():
         log_event('app_quit_unsaved', {})
         return jsonify({'ok': False, 'unsaved': True,
                         'error': 'The show has changes that are not saved.'}), 409

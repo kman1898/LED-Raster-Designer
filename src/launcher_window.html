@@ -124,6 +124,9 @@
               border-left: 3px solid var(--accent); border-radius: 8px; padding: 16px; }
   .ask-title { font-size: 15px; font-weight: 700; }
   .ask-text { margin-top: 8px; font-size: 13px; line-height: 1.45; color: #cfcfcf; }
+  .ask-note { margin-top: 8px; font-size: 13px; line-height: 1.45; color: #ffb3b8; }
+  .ask-note:empty { display: none; }
+  .ask-buttons .btn:disabled { opacity: .5; cursor: default; }
   .ask-buttons { display: flex; gap: 10px; margin-top: 16px; }
   .ask-buttons .btn { flex: 1; height: 40px; font-size: 13.5px; }
 </style>
@@ -193,13 +196,14 @@
 
 <div class="ask" id="quit-ask" role="dialog" aria-modal="true" aria-labelledby="quit-ask-title">
   <div class="ask-card">
-    <div class="ask-title" id="quit-ask-title">Quit LED Raster Designer?</div>
-    <div class="ask-text">The show has changes that are not saved. If you quit now, they are lost.
-      To keep them, choose Cancel and save in the designer. Any connected tablets and computers
-      will disconnect.</div>
+    <div class="ask-title" id="quit-ask-title">Save changes?</div>
+    <div class="ask-text">Save the changes to the show before the app quits? If you don't save, your
+      changes are lost. Any connected tablets and computers will disconnect.</div>
+    <div class="ask-note" id="quit-ask-note" role="status"></div>
     <div class="ask-buttons">
-      <button class="btn btn-primary" id="quit-ask-cancel" onclick="closeQuitAsk()">Cancel</button>
-      <button class="btn btn-ghost" id="quit-ask-quit" onclick="api('quit')">Quit anyway</button>
+      <button class="btn btn-primary" id="quit-ask-save" onclick="saveAndQuit()">Save</button>
+      <button class="btn btn-ghost" id="quit-ask-quit" onclick="api('quit')">Don't Save</button>
+      <button class="btn btn-ghost" id="quit-ask-cancel" onclick="closeQuitAsk()">Cancel</button>
     </div>
   </div>
 </div>
@@ -225,20 +229,49 @@
     }
   }
 
-  // Quit: asks first when the show has unsaved changes (request_quit
-  // answers {ask: true}); otherwise the app quits.
+  // Quit: asks first when the show differs from its last save
+  // (request_quit answers {ask: true}); otherwise the app quits.
   function requestQuit() {
     if (!(window.pywebview && window.pywebview.api && window.pywebview.api.request_quit)) return;
     window.pywebview.api.request_quit('window').then(function (r) {
       if (r && r.ask) showQuitAsk();
     });
   }
+  // True tells the launcher the question is up (LauncherAPI._ask_in_window).
   window.showQuitAsk = function () {
+    if (!quitSaving) quitNote('');
     document.getElementById('quit-ask').classList.add('open');
-    document.getElementById('quit-ask-cancel').focus();
+    document.getElementById('quit-ask-save').focus();
+    return true;
   };
   function closeQuitAsk() {
+    if (quitSaving) return;
     document.getElementById('quit-ask').classList.remove('open');
+  }
+  // Save: the system's save window opens (LauncherAPI.save_and_quit). The app
+  // quits once the file is written; a save that did not happen is said here
+  // and the question stays.
+  var quitSaving = false;
+  function quitNote(text) {
+    document.getElementById('quit-ask-note').textContent = text;
+  }
+  function saveAndQuit() {
+    if (quitSaving || !(window.pywebview && window.pywebview.api && window.pywebview.api.save_and_quit)) return;
+    var buttons = document.querySelectorAll('#quit-ask .btn');
+    var done = function (note) {
+      quitSaving = false;
+      buttons.forEach(function (b) { b.disabled = false; });
+      quitNote(note);
+      document.getElementById('quit-ask-save').focus();
+    };
+    quitSaving = true;
+    buttons.forEach(function (b) { b.disabled = true; });
+    quitNote('Choose where to save the show in the save window.');
+    window.pywebview.api.save_and_quit().then(function (r) {
+      if (!r || !r.ok) done((r && r.note) || '');
+    }, function () {
+      done('The show was not saved, so the app did not quit.');
+    });
   }
   document.addEventListener('keydown', function (e) {
     if (e.key === 'Escape') closeQuitAsk();

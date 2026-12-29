@@ -451,6 +451,22 @@ HARDWARE
 
 SAVING
 
+- NEW: Every way of quitting offers to save. Quit from the icon by the
+  clock on Windows, the menu bar on a Mac, the launcher window or Cmd+Q,
+  and a show with changes asks Save, Don't Save or Cancel, in front of
+  your other windows. Save writes the file even with no page open, and
+  the app quits only once the file is written. The question used to have
+  no Save, and with the launcher minimized you never saw it.
+- NEW: Closing the browser tab asks first when the show is different from
+  its last save. The words are the browser's own.
+- NEW: Each show remembers where it is saved on this computer. The Save
+  box opens in the folder that show was last saved or opened from, with
+  its file name filled in, and Open starts there too. Exports open in the
+  folder that show was last exported to.
+- FIX: Change a value and change it back, and the show no longer counts as
+  changed.
+- FIX: A save the computer could not write says so and leaves the show
+  unsaved. It used to put a copy in Downloads and count it as saved.
 - FIX: An edit made right after changing a group, adding a canvas or
   deleting a screen is kept. On a busy computer it could go back.
 - FIX: A change made just as the page got its connection to the app back

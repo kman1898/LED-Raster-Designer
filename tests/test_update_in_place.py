@@ -470,7 +470,7 @@ def test_install_route_asks_about_unsaved_work_first(client, monkeypatch, tmp_pa
         assert resp.status_code == 409
         assert resp.get_json()['unsaved'] is True
         assert _fresh_updater_state['spawned'] == [] and _fresh_updater_state['quits'] == []
-        # The user answered (Don't Save, or Install anyway): it goes ahead.
+        # The user answered: it goes ahead.
         resp = client.post('/api/update/install', json={'discard': True})
         assert resp.status_code == 200 and resp.get_json()['ok'] is True
     finally:

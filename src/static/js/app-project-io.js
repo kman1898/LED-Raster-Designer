@@ -3,11 +3,64 @@
 // resetApplicationState, and the normalizers a loaded project passes
 // through (missing layer defaults, power flow pattern, Armor port
 // mapping).
-import { LEDRasterApp } from './app-core.js';
+import { LEDRasterApp, LIVE_WRITES, SERVER_LINK } from './app-core.js';
 import { sendClientLog } from './helpers.js';
 
 // What quitting does beyond this page (File > Quit, quitApp).
 const QUIT_DISCONNECTS = 'Any connected tablets and computers will disconnect.';
+
+// ── Do two copies hold the same show? ──
+//
+// The same rules as the server's (show_file.py same_show), and
+// test_save_on_quit holds the two to one table of cases.
+
+// Not the show: who wrote it, what is up on the screen (the canvas, the 3D
+// view, a redraw left open, the live IDM highlight), the ids to give out next.
+const NOT_THE_SHOW = new Set(['app_version', 'powerRules', 'format_version', 'is_pristine',
+    'active_canvas_id', 'idmHighlight', 'openPowerRedraw', 'riggingTool',
+    'stage3dCamera', 'stage3dUnits', 'stage3dGrid', 'stage3dBars', 'stage3dCorners',
+    'next_processor_seq', 'next_group_seq', 'next_beach_seq']);
+// The active canvas's own values, copied to the root of the show.
+const CANVAS_COPIES = new Set(['raster_width', 'raster_height', 'show_raster_width', 'show_raster_height',
+    'data_flow_perspective', 'power_perspective']);
+// Off is what a screen without the key is.
+const OFF_WHEN_MISSING = new Set(['locked', 'lowLatency', 'powerMaximize', 'powerCustomPath',
+    'powerRandomColors', 'powerColorCodedView', 'showPowerCircuitAmps',
+    'halfFirstColumn', 'halfLastColumn', 'halfFirstRow', 'halfLastRow']);
+
+const runtimeKey = (k) => k.length > 1 && k.charAt(0) === '_';
+const isObject = (v) => !!v && typeof v === 'object' && !Array.isArray(v);
+const keysOf = (a, b) => new Set([...Object.keys(a), ...Object.keys(b)]);
+
+// Nothing there: no value, an empty list, or an object of nothing.
+function blank(v) {
+    if (v === undefined || v === null) return true;
+    if (Array.isArray(v)) return v.length === 0;
+    return isObject(v) && Object.keys(v).every(k => runtimeKey(k) || blank(v[k]));
+}
+
+function sameValue(a, b, key) {
+    if (a === b) return true;
+    if (isObject(a) && isObject(b)) {
+        for (const k of keysOf(a, b)) if (!runtimeKey(k) && !sameValue(a[k], b[k], k)) return false;
+        return true;
+    }
+    if (Array.isArray(a) && Array.isArray(b)) {
+        return a.length === b.length && a.every((x, i) => sameValue(x, b[i]));
+    }
+    const off = (v) => v === false || v === undefined || v === null;
+    return (OFF_WHEN_MISSING.has(key) && off(a) && off(b)) || (blank(a) && blank(b));
+}
+
+export function sameShow(a, b) {
+    if (!isObject(a) || !isObject(b)) return false;
+    const copies = !blank(a.canvases) && !blank(b.canvases);
+    for (const k of keysOf(a, b)) {
+        if (NOT_THE_SHOW.has(k) || runtimeKey(k) || (copies && CANVAS_COPIES.has(k))) continue;
+        if (!sameValue(a[k], b[k], k)) return false;
+    }
+    return true;
+}
 
 class _ProjectIo {
     // The build this page is: what a saved project is stamped with as
@@ -113,8 +166,14 @@ class _ProjectIo {
         // Chrome's user-activation token fresh for createWritable; otherwise
         // Chrome rejects the write with NotAllowedError and leaves a 0-byte file.
         const project = this.project;
+        const show = SERVER_LINK.show;
+        // The step the file is written at: an edit made while it is being
+        // written is not in it.
+        let entry = null;
         const result = await this.saveBlobWithPicker(
             () => {
+                if (typeof this._flushPendingSaveState === 'function') this._flushPendingSaveState();
+                entry = this._entryInForce();
                 const projectData = this.serializeProjectForFile(project);
                 return new Blob([projectData], { type: 'application/json' });
             },
@@ -127,7 +186,8 @@ class _ProjectIo {
         // when the host's dialog chose it, is what the entry keeps
         // (addToRecentFiles, which never throws).
         if (!result || !result.saved) return result;
-        this.markProjectClean();
+        this.markProjectClean(entry);
+        this._tellSaved({ show, path: result.path });
         this.addToRecentFiles(this._projectWithOpenRedraw(project), { path: result.path || null });
         document.getElementById('status-message').textContent = 'Project saved to file';
         setTimeout(() => {
@@ -158,16 +218,140 @@ class _ProjectIo {
     // changes, and the page load reads it back (loadProject): a show
     // reloaded with unsaved edits has no saved entry in its new history
     // (_unsavedCarried below), and reads unsaved until it is saved.
-    markProjectClean() {
+    //
+    // That is the quick answer, read on every step. Where the person would
+    // be asked (_differsFromSaved), a yes is checked against the show as it
+    // was last saved or opened (`_savedShow`): a value changed and changed
+    // back by hand is no change.
+    markProjectClean(entry = this._entryInForce()) {
         if (this._unsavedCarried === true) {
             // The load's own reset, over edits made before the reload.
             this._unsavedCarried = false;
-            this._cleanHistoryEntry = null;
+            this._readSavedShow();
         } else {
-            this._cleanHistoryEntry = Array.isArray(this.history)
-                ? (this.history[this.historyIndex] || null) : null;
+            this._cleanHistoryEntry = entry;
+            this._savedShow = entry ? entry.project : null;
         }
         this._noteUnsavedState();
+    }
+
+    _entryInForce() {
+        return (Array.isArray(this.history) && this.history[this.historyIndex]) || null;
+    }
+
+    // What the show was when it was last saved is not in this page's
+    // history (a reload, a guide that ended): the server kept it.
+    _readSavedShow() {
+        this._cleanHistoryEntry = null;
+        this._savedShow = null;
+        const ask = this._savedShowAsk = {};
+        const came = this._screenKeysAsCame || new Map();
+        const start = this._entryInForce();
+        return fetch('/api/project/saved').then(r => r.json()).then(({ project }) => {
+            if (this._savedShowAsk !== ask || this._savedShow || !project) return;
+            // A setting this page gave a screen as it loaded, which the
+            // server's copy did not have, is no change to the show either.
+            ((start && start.project.layers) || []).forEach(layer => {
+                const saved = (project.layers || []).find(l => l && l.id === layer.id);
+                const keys = came.get(layer.id);
+                if (!saved || !keys) return;
+                Object.keys(layer).forEach(k => {
+                    if (!keys.has(k) && saved[k] === undefined) saved[k] = layer[k];
+                });
+            });
+            this._savedShow = project;
+        }).catch(() => { /* not known: the show reads unsaved */ });
+    }
+
+    // The settings each screen of a show from the server came with, before
+    // this page works on it (_readSavedShow).
+    _noteScreenKeys(project) {
+        this._screenKeysAsCame = new Map(((project && project.layers) || [])
+            .filter(Boolean).map(l => [l.id, new Set(Object.keys(l))]));
+    }
+
+    // Tell the server the show was saved, opened or made new: what it is
+    // now, and in which file when this computer's own window named one
+    // (show_file.py). `show` is the show it was (_noteOpenShow), so another
+    // page's show opened meanwhile never takes this one's file. In the same
+    // queue as the unsaved answer, which this one makes "saved".
+    _tellSaved({ show, path = null }) {
+        const project = this._savedShow;
+        if (!project) return;
+        this._unsavedPost = (this._unsavedPost || Promise.resolve())
+            .then(() => fetch('/api/project/saved', {
+                method: 'POST', headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ show, path, project }),
+            }))
+            .then((res) => {
+                if (!res.ok) throw new Error(`answered ${res.status}`);
+                this._serverUnsaved = false;
+            })
+            .catch(error => {
+                this._serverUnsaved = undefined;
+                sendClientLog('project_saved_post_failed', { error: String(error && error.message || error) });
+            });
+        this._noteUnsavedState();
+    }
+
+    // The open show's name on the server, from the answer that brought it
+    // (routes_project show_token).
+    _noteOpenShow(res) {
+        const show = res && res.headers && res.headers.get('X-Project-Show');
+        if (show) SERVER_LINK.show = show;
+        return show || null;
+    }
+
+    // 'project_saved': another page saved the show, or the launcher did as
+    // it quits. This page's show is that one, unless an edit of its own is
+    // still on its way.
+    _savedElsewhere({ client, show }) {
+        if (client && client === this.launchPageId()) return;
+        if (show && SERVER_LINK.show && show !== SERVER_LINK.show) return;
+        if (this._guideHoldsWindow()) return;
+        this._serverUnsaved = false;
+        if (!this._initialLoadComplete) this._unsavedCarried = false;
+        else if (this._saveStateTimer || LIVE_WRITES.out > 0) this._readSavedShow();
+        else this.markProjectClean();
+    }
+
+    // 'save_check': the launcher or another page is about to save or quit
+    // (show_file.settle_pages). A value typed and not yet entered, a step
+    // still waiting and every write still on its way go to the server, then
+    // the page answers. Nothing here waits on a timer: the browser slows
+    // the timers of a tab that is not in front.
+    async _answerSaveCheck(ask) {
+        if (!ask) return;
+        const typing = document.activeElement;
+        if (this.isLocalConnection() && typing && typing.matches && typing.matches('input, textarea')) {
+            typing.blur();
+            if (typing.isConnected) typing.focus();
+        }
+        const unsaved = this.projectHasUnsavedChanges();
+        for (let i = 0; i < 5; i += 1) {
+            await this._layerSavesSettled();
+            await Promise.all([...LIVE_WRITES.pending].map(p => p.catch(() => {})));
+            if (!LIVE_WRITES.pending.size) break;
+        }
+        if (this._unsavedPost) await this._unsavedPost;
+        sendClientLog('save_check_answered', { unsaved });
+        this.socket.emit('save_checked', {
+            ask, page: this.launchPageId(), redraw: this._powerRedrawRecord(),
+        });
+    }
+
+    // Does the browser ask before this tab closes or goes elsewhere? Only
+    // when the show differs from its last save. Never for the app's own
+    // reloads (window.__lrdLeaving, set just before each), after the app
+    // has quit, or during a guide, whose show is a demo. Automated browsers
+    // are not asked, as in confirmUnsavedChanges.
+    _asksBeforeLeaving() {
+        if (navigator.webdriver && window.__lrdAskUnsaved !== true) return false;
+        if (window.__lrdLeaving === true || SERVER_LINK.gone || !this._initialLoadComplete) return false;
+        if (this._guideHoldsWindow() || this._followingGuide) return false;
+        const asks = this.projectHasUnsavedChanges();
+        if (asks) sendClientLog('leave_page_asked', {});
+        return asks;
     }
 
     _unsavedNow() {
@@ -179,7 +363,18 @@ class _ProjectIo {
 
     projectHasUnsavedChanges() {
         if (typeof this._flushPendingSaveState === 'function') this._flushPendingSaveState();
-        return this._unsavedNow();
+        return this._differsFromSaved();
+    }
+
+    // The show as it stands against what was last saved or opened. One that
+    // holds the same is marked saved here, so it is compared once.
+    _differsFromSaved() {
+        if (!this._unsavedNow()) return false;
+        const entry = this._entryInForce();
+        if (!this._savedShow || !sameShow(this._savedShow, entry.project)) return true;
+        this._cleanHistoryEntry = entry;
+        this._noteUnsavedState();
+        return false;
     }
 
     // Tell the server when the answer changed (history steps, undo, redo,
@@ -194,10 +389,13 @@ class _ProjectIo {
         if (!this._initialLoadComplete) return;
         if (beacon) {
             const unsaved = this._unsavedNow();
-            if (unsaved === this._serverUnsaved || !navigator.sendBeacon) return;
+            // The circuit redraw still open goes with it, for a save made
+            // with no page left (show_file.py file_text).
+            const redraw = this._powerRedrawRecord();
+            if ((unsaved === this._serverUnsaved && !redraw) || !navigator.sendBeacon) return;
             this._serverUnsaved = unsaved;
             navigator.sendBeacon('/api/project/unsaved',
-                new Blob([JSON.stringify({ unsaved })], { type: 'application/json' }));
+                new Blob([JSON.stringify({ unsaved, redraw, page: this.launchPageId() })], { type: 'application/json' }));
             return;
         }
         if (this._unsavedPostQueued) return;
@@ -229,6 +427,12 @@ class _ProjectIo {
         if (typeof navigator !== 'undefined' && navigator.webdriver
                 && !(typeof window !== 'undefined' && window.__lrdAskUnsaved === true)) return true;
         if (!this.projectHasUnsavedChanges()) return true;
+        return this._askToSave(what);
+    }
+
+    // The question itself, also asked when it is the server that says the
+    // show has changes (quitApp, updater.js install).
+    async _askToSave(what) {
         const name = (this.project && this.project.name) || 'this project';
         const doing = what === 'new' ? 'starting a new project'
             : what === 'update' ? 'the app closes to install the update'
@@ -287,20 +491,9 @@ class _ProjectIo {
         let answer;
         try {
             answer = await post(unsaved);
-            // Another page holds unsaved changes the server knows of.
+            // Changes only the server knows of: another page's.
             if (answer._status === 409 && answer.unsaved) {
-                const go = await this.appAsk({
-                    id: 'quit-app-unsaved-modal',
-                    title: 'Quit LED Raster Designer?',
-                    message: 'The show has changes that are not saved. If you quit now, they are lost.',
-                    detail: QUIT_DISCONNECTS,
-                    buttons: [
-                        { label: 'Cancel', value: false, primary: true },
-                        { label: 'Quit anyway', value: true, danger: true },
-                    ],
-                    cancel: false,
-                });
-                if (!go) return false;
+                if (!(await this._askToSave('quit'))) return false;
                 answer = await post(true);
             }
         } catch (error) {
@@ -564,6 +757,7 @@ class _ProjectIo {
             // how far this page's writes had got when the show went to the
             // server: each landed before it (app-core _noteShowReplaced)
             let seqsAtSend = null;
+            let show = null;
             return this._layerSavesSettled().then(() => {
                 replacesAtSend = this._foreignReplaces || 0;
                 seqsAtSend = this._layerSeqsNow();
@@ -573,7 +767,10 @@ class _ProjectIo {
                     body: JSON.stringify(loaded)
                 });
             })
-                .then(res => res.json())
+                .then(res => {
+                    show = this._noteOpenShow(res);
+                    return res.json();
+                })
                 .then(data => {
                     if ((this._foreignReplaces || 0) !== replacesAtSend) {
                         this._projectOpening = false;
@@ -673,6 +870,7 @@ class _ProjectIo {
                     // are synced for every layer, not just the selected one.
                     this.updateLayers(this.project.layers, false, recent ? 'Recent File Load Sync' : 'File Load Sync');
                     this.resetHistory('Initial State');
+                    this._tellSaved({ show, path: opts.path });
                     if (stackNotes.length && typeof this._toast === 'function') {
                         this._toast(stackNotes.join(' '), false, 12000);
                     }

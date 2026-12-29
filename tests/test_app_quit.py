@@ -66,8 +66,13 @@ class _FakeWindow:
     def hide(self):
         self.calls.append('hide')
 
+    def restore(self):
+        self.calls.append('restore')
+
     def evaluate_js(self, script):
         self.calls.append(('js', script))
+        return self.answers
+    answers = True       # what the question says back: it is up
 
 
 class _FakeIcon:
@@ -113,8 +118,9 @@ def test_a_quit_with_nothing_unsaved_quits_at_once_from_every_menu(launcher):
         assert launcher.exits == [0], source
 
 
-def test_a_quit_with_unsaved_changes_asks_in_the_launcher_first(launcher, monkeypatch):
-    monkeypatch.setattr(launcher_window, '_show_has_unsaved_changes', lambda: True)
+@pytest.fixture
+def join_threads(monkeypatch):
+    """Threads the launcher starts, waited for."""
     started = []
     real_thread = threading.Thread
 
@@ -123,16 +129,64 @@ def test_a_quit_with_unsaved_changes_asks_in_the_launcher_first(launcher, monkey
         started.append(t)
         return t
     monkeypatch.setattr(launcher_window.threading, 'Thread', thread)
-    assert launcher.api.request_quit('tray') == {'ask': True}
-    for t in started:
-        t.join(5)
+    return lambda: [t.join(5) for t in started]
+
+
+@pytest.mark.parametrize('source', ['tray', 'menubar', 'app_menu'])
+def test_a_quit_with_unsaved_changes_asks_in_the_launcher_first(launcher, monkeypatch, join_threads, source):
+    monkeypatch.setattr(launcher_window, '_show_has_unsaved_changes', lambda: True)
+    assert launcher.api.request_quit(source) == {'ask': True}
+    join_threads()
     assert launcher.exits == []
     calls = launcher.api._window.calls
     assert 'show' in calls
-    assert ('js', 'window.showQuitAsk && window.showQuitAsk()') in calls
-    # "Quit anyway" in the window is quit(): now it goes.
+    if sys.platform != 'darwin':
+        # A window minimized from its title bar stays minimized through
+        # show(): restored too, or the question is up where nobody sees it.
+        assert calls.index('restore') > calls.index('show')
+    assert ('js', 'window.showQuitAsk()') in calls
+    # "Don't Save" in the window is quit(): now it goes.
     launcher.api.quit()
     assert launcher.exits == [0]
+
+
+@pytest.fixture
+def native(monkeypatch):
+    """The system's message box, answered from a list."""
+    box = types.SimpleNamespace(answers=[], notes=[])
+
+    def ask(note=''):
+        box.notes.append(note)
+        return box.answers.pop(0)
+    monkeypatch.setattr(launcher_window, '_ask_save_natively', ask)
+    return box
+
+
+def test_a_launcher_page_that_never_loaded_asks_in_a_message_box(launcher, monkeypatch, join_threads, native):
+    monkeypatch.setattr(launcher_window, '_show_has_unsaved_changes', lambda: True)
+    launcher.api._window.answers = None
+    native.answers = ['cancel']
+    assert launcher.api.request_quit('tray') == {'ask': True}
+    join_threads()
+    assert native.notes == [''] and launcher.exits == []
+    native.answers = ['discard']
+    launcher.api.request_quit('tray')
+    join_threads()
+    assert launcher.exits == [0]
+
+
+def test_save_in_the_launcher_window_quits_only_once_the_file_is_written(launcher, monkeypatch):
+    results = [{'ok': False, 'canceled': True}, {'ok': False, 'error': 'Permission denied'}, {'ok': True}]
+    monkeypatch.setattr(launcher_window, '_save_show', lambda: results.pop(0))
+    assert launcher.api.save_and_quit() == {'note': 'The save was canceled, so the app did not quit.'}
+    assert launcher.api.save_and_quit() == {
+        'note': 'The show was not saved, so the app did not quit. Permission denied'}
+    assert launcher.exits == []
+    assert launcher.api.save_and_quit() == {'ok': True}
+    assert launcher.exits == [0]
+    # a second press while the save window is open opens no second one
+    with launcher.api._saving:
+        assert launcher.api.save_and_quit() == {'busy': True}
 
 
 def test_the_window_s_own_quit_shows_the_question_itself(launcher, monkeypatch):
@@ -142,16 +196,73 @@ def test_the_window_s_own_quit_shows_the_question_itself(launcher, monkeypatch):
     assert not any(isinstance(c, tuple) for c in launcher.api._window.calls)
 
 
-def test_with_no_launcher_window_windows_asks_in_a_message_box(launcher, monkeypatch):
+def test_with_no_launcher_window_a_message_box_asks(launcher, monkeypatch, native):
     monkeypatch.setattr(launcher_window, '_show_has_unsaved_changes', lambda: True)
-    monkeypatch.setattr(launcher_window.sys, 'platform', 'win32')
     launcher.api.mark_window_unavailable()
-    monkeypatch.setattr(launcher_window, '_windows_quit_anyway', lambda: False)
+    opened, saves = [], []
+    monkeypatch.setattr(launcher.api, 'open_browser', lambda: opened.append(1))
+    monkeypatch.setattr(launcher_window, '_save_show', lambda: saves.pop(0))
+    native.answers = ['cancel']
     assert launcher.api.request_quit('tray') == {'ask': True}
-    assert launcher.exits == []
-    monkeypatch.setattr(launcher_window, '_windows_quit_anyway', lambda: True)
+    # a save canceled or failed says so and asks again
+    native.answers, native.notes = ['save', 'save', 'cancel'], []
+    saves[:] = [{'canceled': True}, {'error': 'The disk is full'}]
+    assert launcher.api.request_quit('tray') == {'ask': True}
+    assert native.notes == ['', 'The save was canceled, so the app did not quit.',
+                            'The show was not saved, so the app did not quit. The disk is full']
+    # nothing can ask here: the designer opens, and nothing quits unasked
+    native.answers = [None]
+    assert launcher.api.request_quit('tray') == {'ask': True}
+    assert opened == [1] and launcher.exits == []
+    native.answers, saves[:] = ['save'], [{'ok': True}]
     launcher.api.request_quit('tray')
     assert launcher.exits == [0]
+    native.answers = ['discard']
+    launcher.api.request_quit('tray')
+    assert launcher.exits == [0, 0]
+
+
+def test_the_windows_message_box_has_yes_no_and_cancel_in_front(monkeypatch):
+    import ctypes
+    boxes, answers = [], [6, 7, 2, 0]
+
+    def message_box(owner, text, title, flags):
+        boxes.append((text, title, flags))
+        return answers.pop(0)
+    monkeypatch.setattr(launcher_window.sys, 'platform', 'win32')
+    monkeypatch.setattr(ctypes, 'windll', types.SimpleNamespace(
+        user32=types.SimpleNamespace(MessageBoxW=message_box)), raising=False)
+    assert [launcher_window._ask_save_natively('Again.') for _ in range(4)] == ['save', 'discard', 'cancel', None]
+    text, title, flags = boxes[0]
+    assert text.startswith('Again.\n\nSave the changes to the show before the app quits?')
+    assert text.endswith('Yes saves the show. No quits without saving.')
+    assert flags & 0xF == 3 and flags & 0x10000 and flags & 0x40000
+
+
+@pytest.mark.parametrize('platform, answers', [
+    ('darwin', {'save': (0, 'button returned:Save\n', ''), 'discard': (0, "button returned:Don't Save\n", ''),
+                'cancel': (1, '', 'execution error: User canceled. (-128)\n'),
+                None: (1, '', 'execution error: No user interaction allowed. (-1713)\n')}),
+    ('linux', {'save': (0, '', ''), 'discard': (1, "Don't Save\n", ''), 'cancel': (1, '', ''),
+               None: (1, '', 'cannot open display:\n')}),
+])
+def test_the_mac_and_linux_message_boxes(monkeypatch, platform, answers):
+    import subprocess
+    ran = []
+    monkeypatch.setattr(launcher_window, '_launcher_log', lambda *a, **k: None)
+    monkeypatch.setattr(launcher_window.sys, 'platform', platform)
+    for said, (code, out, err) in answers.items():
+        def run(cmd, **kw):
+            ran.append(cmd)
+            return types.SimpleNamespace(returncode=code, stdout=out, stderr=err)
+        monkeypatch.setattr(subprocess, 'run', run)
+        assert launcher_window._ask_save_natively('It said "no".') == said
+    if platform == 'darwin':
+        assert ran[0][:3] == ['osascript', '-e', 'activate']
+        assert 'It said \\"no\\".' in ran[0][-1]
+        assert 'buttons {"Cancel", "Don\'t Save", "Save"}' in ran[0][-1]
+    else:
+        assert ran[0][0] == 'zenity' and "--extra-button=Don't Save" in ran[0]
 
 
 def test_the_tray_icon_s_quit_is_the_launcher_s_quit(monkeypatch):

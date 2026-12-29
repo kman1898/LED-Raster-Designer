@@ -3165,6 +3165,12 @@ def handle_connect():
     # (routes_project._claim_launch).
     import routes_project
     routes_project.launch_socket_connected(request.args.get('page'), getattr(request, 'sid', None))
+    # and only the designer's pages name one: a phone or an output window
+    # holds no edits a save would have to wait for (show_file.settle_pages).
+    if request.args.get('page'):
+        import show_file
+        from routes_dialog import _is_same_machine
+        show_file.page_connected(getattr(request, 'sid', None), _is_same_machine(request.remote_addr or ''))
     # Which show it is, read before the snapshot (routes_project
     # show_token): a show opened in between gives the page the new project
     # under the old show's name, so its saves are refused, never misplaced.
@@ -3187,7 +3193,18 @@ def handle_disconnect():
     print('Client disconnected')
     import routes_project
     routes_project.launch_socket_gone(getattr(request, 'sid', None))
+    import show_file
+    show_file.page_gone(getattr(request, 'sid', None))
     _native_pad.BRIDGE.forget(getattr(request, 'sid', None))
+
+
+@socketio.on('save_checked')
+def handle_save_checked(data):
+    """A page's answer to 'save_check': every edit it had waiting is on the
+    server (show_file.settle_pages)."""
+    if isinstance(data, dict):
+        import show_file
+        show_file.page_settled(request.sid, data.get('ask'), data.get('page'), data.get('redraw'))
 
 
 @socketio.on('idm_highlight')

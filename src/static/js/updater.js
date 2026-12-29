@@ -231,17 +231,7 @@
         actionBtn.disabled = true;
         var answer = await postInstall(hadUnsaved);
         if (answer._status === 409 && answer.unsaved) {
-            var go = app && typeof app.appAsk === 'function' ? await app.appAsk({
-                id: 'update-unsaved-modal',
-                title: 'Install the update?',
-                message: 'The show has changes that are not saved. If the app closes to install the update now, those changes are lost.',
-                buttons: [
-                    { label: 'Cancel', value: false, primary: true },
-                    { label: 'Install anyway', value: true, danger: true },
-                ],
-                cancel: false,
-            }) : false;
-            if (!go) { actionBtn.disabled = false; return; }
+            if (!(app && await app._askToSave('update'))) { actionBtn.disabled = false; return; }
             answer = await postInstall(true);
         }
         if (!answer.ok) {
@@ -278,8 +268,10 @@
                 fetch('/api/version', { cache: 'no-store' })
                     .then(function (r) { return r.ok ? r.json() : null; })
                     .then(function (d) {
-                        if (d && d.version && d.version !== oldVersion) window.location.reload();
-                        else again();
+                        if (d && d.version && d.version !== oldVersion) {
+                            window.__lrdLeaving = true;
+                            window.location.reload();
+                        } else again();
                     })
                     .catch(again);
             }, 2000);

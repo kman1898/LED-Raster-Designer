@@ -3997,6 +3997,8 @@
             restoreIdm(w.idm);
             if ('logView' in w) restoreLogView(w.logView);
             a.resetHistory('Recovered');
+            // compared with what the person last saved, not the demo show
+            if (typeof a._readSavedShow === 'function') a._readSavedShow();
             try { a.updateUI(); } catch (e) {}
             try { a.renderHardwareDock(); } catch (e) {}
             if (R()) { R().fitToView(); }

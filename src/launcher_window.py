@@ -328,13 +328,38 @@ def start_flask_server(settings):
 
 
 def _show_has_unsaved_changes():
-    """The server's answer to "does the show have unsaved changes?" (the
-    pages keep it current: routes_project project_unsaved)."""
+    """Would quitting now lose changes? Every open page sends the edits it
+    has waiting first (show_file.quit_would_lose_changes)."""
+    try:
+        import show_file
+        return bool(show_file.quit_would_lose_changes())
+    except Exception as exc:
+        _launcher_log('launcher_quit_check_failed', {
+            'error': f'{type(exc).__name__}: {exc}', 'traceback': _format_exc(exc)})
     try:
         import routes_project
         return bool(routes_project.project_unsaved())
     except Exception:
-        return False
+        return False     # no server ever ran: there is no show to lose
+
+
+def _save_show():
+    """Save the open show from here, with no page's help (show_file.save_show):
+    {'ok': True}, {'canceled': True} or {'error': why}."""
+    try:
+        import show_file
+        return show_file.save_show()
+    except Exception as exc:
+        _launcher_log('launcher_save_failed', {
+            'error': f'{type(exc).__name__}: {exc}', 'traceback': _format_exc(exc)})
+        return {'ok': False, 'error': str(exc)}
+
+
+def _not_saved_note(result):
+    """What the person is told when the Save they asked for did not happen."""
+    if result.get('canceled'):
+        return 'The save was canceled, so the app did not quit.'
+    return f"The show was not saved, so the app did not quit. {result.get('error') or ''}".strip()
 
 
 def _announce_quit():
@@ -351,22 +376,52 @@ def _announce_quit():
         pass
 
 
-def _windows_quit_anyway():
-    """No launcher window to ask in (it could not start): a plain Windows
-    message box instead. True to quit."""
+QUIT_ASK_TITLE = 'Save changes?'
+QUIT_ASK_TEXT = ("Save the changes to the show before the app quits? If you don't save, "
+                 'your changes are lost. Any connected tablets and computers will disconnect.')
+
+
+def _ask_save_natively(note=''):
+    """No launcher window to ask in: the system's own message box instead,
+    in front. 'save', 'discard' or 'cancel'; None when it could not open.
+    `note` says why it is asked again."""
+    text = f'{note}\n\n{QUIT_ASK_TEXT}' if note else QUIT_ASK_TEXT
     try:
-        import ctypes
-        MB_YESNO, MB_ICONWARNING, MB_DEFBUTTON2, IDYES = 0x4, 0x30, 0x100, 6
-        answer = ctypes.windll.user32.MessageBoxW(
-            None,
-            'The show has changes that are not saved. If you quit now, they '
-            'are lost. Any connected tablets and computers will disconnect.\n\n'
-            'Quit anyway?',
-            'Quit LED Raster Designer?',
-            MB_YESNO | MB_ICONWARNING | MB_DEFBUTTON2)
-        return answer == IDYES
-    except Exception:
-        return True
+        if sys.platform == 'win32':
+            import ctypes
+            MB_YESNOCANCEL, MB_ICONWARNING = 0x3, 0x30
+            MB_SETFOREGROUND, MB_TOPMOST = 0x10000, 0x40000
+            answer = ctypes.windll.user32.MessageBoxW(
+                None,
+                f'{text}\n\nYes saves the show. No quits without saving.',
+                QUIT_ASK_TITLE,
+                MB_YESNOCANCEL | MB_ICONWARNING | MB_SETFOREGROUND | MB_TOPMOST)
+            return {6: 'save', 7: 'discard', 2: 'cancel'}.get(answer)
+        import subprocess
+        from launcher_settings import no_window_flags
+        if sys.platform == 'darwin':
+            from routes_dialog import _applescript_quote
+            cmd = ['osascript', '-e', 'activate', '-e',
+                   f'display dialog "{_applescript_quote(text)}" with title "{QUIT_ASK_TITLE}" '
+                   'buttons {"Cancel", "Don\'t Save", "Save"} default button "Save" '
+                   'cancel button "Cancel" with icon caution']
+        else:
+            cmd = ['zenity', '--question', f'--title={QUIT_ASK_TITLE}', f'--text={text}', '--no-markup',
+                   '--ok-label=Save', '--cancel-label=Cancel', "--extra-button=Don't Save"]
+        result = subprocess.run(cmd, capture_output=True, check=False, encoding='utf-8',
+                                errors='replace', creationflags=no_window_flags())
+        if "Don't Save" in result.stdout:
+            return 'discard'
+        if result.returncode == 0:
+            return 'save'
+        # Cancel: osascript names it -128, zenity says nothing at all.
+        if '-128' in result.stderr or (sys.platform != 'darwin' and result.returncode == 1
+                                       and not result.stderr.strip()):
+            return 'cancel'
+        _launcher_log('launcher_quit_ask_failed', {'error': result.stderr.strip()[:300]})
+    except Exception as exc:
+        _launcher_log('launcher_quit_ask_failed', {'error': f'{type(exc).__name__}: {exc}'})
+    return None
 
 
 # The launcher's API once it exists. The server can be asked to quit (File >
@@ -461,6 +516,8 @@ class LauncherAPI:
         # to the browser so the tray's "Show Launcher" still does something
         # useful instead of raising into a dead window handle.
         self._window_unavailable = False
+        # Held while the save window of a Quit is open.
+        self._saving = threading.Lock()
 
     # ── state ──────────────────────────────────────────────────────────────
     def get_state(self):
@@ -567,6 +624,18 @@ class LauncherAPI:
             self._window.show()
             if sys.platform == 'darwin':
                 _mac_bring_window_front()
+            else:
+                self._raise_window()
+
+    def _raise_window(self):
+        """show() leaves a window minimized from its title bar minimized, and
+        may leave a shown one behind the others: put it back up and on top."""
+        try:
+            self._window.restore()
+            self._window.on_top = True
+            self._window.on_top = False
+        except Exception as exc:
+            _launcher_log('launcher_raise_failed', {'error': f'{type(exc).__name__}: {exc}'})
 
     # ── quitting ───────────────────────────────────────────────────────────
     #
@@ -580,9 +649,10 @@ class LauncherAPI:
 
     def request_quit(self, source='launcher'):
         """A Quit the person chose in the launcher, the icon's menu or the
-        macOS app menu. A show with unsaved changes asks first, in the
-        launcher window (the designer asks its own: File > Quit). Returns
-        {'ask': True} while the question is up; otherwise the app quits."""
+        macOS app menu. A show that differs from its last save asks first
+        (Save, Don't Save, Cancel), in the launcher window (the designer asks
+        its own: File > Quit). Returns {'ask': True} while the question is up
+        or the person said no; otherwise the app quits."""
         _launcher_log('launcher_quit_requested', {'source': source})
         if _show_has_unsaved_changes():
             if self._ask_quit_unsaved(source):
@@ -591,30 +661,80 @@ class LauncherAPI:
         return None
 
     def _ask_quit_unsaved(self, source):
-        """Put the unsaved-changes question in front of the person. True
-        while the app must not quit yet: the question is up (its answer
-        comes back through quit() or the window's Cancel), or the person
-        said no. False to quit now."""
+        """Put the question in front of the person. True while the app must
+        not quit yet: the question is up in the launcher window (its answer
+        comes back through quit() or save_and_quit(), or is Cancel), or the
+        person said no. False to quit now."""
         if self._window_unavailable or not self._window:
-            if sys.platform == 'win32':
-                return not _windows_quit_anyway()
-            return False
+            return not self._quit_after_native_question()
         try:
             self.show()
-        except Exception:
-            pass
+        except Exception as exc:
+            _launcher_log('launcher_show_failed', {'error': f'{type(exc).__name__}: {exc}'})
         if source == 'window':
             return True      # the window's own Quit shows the question itself
 
         def ask():
             # Never on the GUI thread: evaluate_js waits on it (macOS).
-            try:
-                self._window.evaluate_js('window.showQuitAsk && window.showQuitAsk()')
-            except Exception as exc:
-                _launcher_log('launcher_quit_ask_failed', {
-                    'error': f'{type(exc).__name__}: {exc}'})
+            if not self._ask_in_window() and self._quit_after_native_question():
+                self.quit()
         threading.Thread(target=ask, name='lrd-quit-ask', daemon=True).start()
         return True
+
+    def _ask_in_window(self):
+        """The question up in the launcher window. False when the window's
+        page did not say so: it never loaded, so nobody can see it."""
+        try:
+            loaded = getattr(getattr(self._window, 'events', None), 'loaded', None)
+            if loaded is None or loaded.wait(5):
+                if self._window.evaluate_js('window.showQuitAsk()') is True:
+                    return True
+            why = 'the page did not answer'
+        except Exception as exc:
+            why = f'{type(exc).__name__}: {exc}'
+        _launcher_log('launcher_quit_ask_failed', {'error': why})
+        return False
+
+    def _quit_after_native_question(self):
+        """Ask in the system's message box. True to quit: the show is saved,
+        or the person chose not to save it. A save that was canceled or
+        failed says so and asks again."""
+        if not self._saving.acquire(blocking=False):
+            return False     # already being asked
+        try:
+            note = ''
+            while True:
+                answer = _ask_save_natively(note)
+                if answer == 'discard':
+                    return True
+                if answer == 'save':
+                    result = _save_show()
+                    if result.get('ok'):
+                        return True
+                    note = _not_saved_note(result)
+                    continue
+                if answer is None:
+                    # Nothing can ask here: the designer can (File > Quit).
+                    self.open_browser()
+                return False
+        finally:
+            self._saving.release()
+
+    def save_and_quit(self):
+        """The launcher window's Save: the save window, the file written,
+        then the quit. A save that did not happen quits nothing and answers
+        {'note': why}."""
+        if not self._saving.acquire(blocking=False):
+            return {'busy': True}
+        try:
+            result = _save_show()
+        finally:
+            self._saving.release()
+        if not result.get('ok'):
+            _launcher_log('launcher_save_not_done', result)
+            return {'note': _not_saved_note(result)}
+        self.quit()
+        return {'ok': True}
 
     def quit(self):
         """Quit now: the icon goes, every page is told, the window goes,

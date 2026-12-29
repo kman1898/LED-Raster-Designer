@@ -28,9 +28,9 @@ setClientLogPage(PAGE_CLIENT_ID);
 // POST is not a write. `landed` counts the ones answered: a copy of the show
 // made before one of them does not hold it (_ownWritesSince).
 const SHOW_WRITE = /^\/api\/(project|layer|canvas|processors|port-assignments|beaches)(\/|$)/;
-const NOT_SHOW_WRITES = new Set(['/api/project/unsaved', '/api/project/stage3d',
+const NOT_SHOW_WRITES = new Set(['/api/project/unsaved', '/api/project/saved', '/api/project/stage3d',
     '/api/port-assignments/resolve', '/api/port-assignments/link-check']);
-export const LIVE_WRITES = { out: 0, landed: 0, onSettled: null, onGuideRefused: null };
+export const LIVE_WRITES = { out: 0, landed: 0, pending: new Set(), onSettled: null, onGuideRefused: null };
 
 // ONLY THE PAGE THAT MAKES A CHANGE WRITES IT (owner, 2026-11-10). The
 // running app is a live service and other tabs and devices follow along.
@@ -155,7 +155,9 @@ const LONG_WORK = /^\/api\/(export|native-dialog)\//;
         });
         if (!write) return sent;
         LIVE_WRITES.out += 1;
+        LIVE_WRITES.pending.add(sent);
         const landed = () => {
+            LIVE_WRITES.pending.delete(sent);
             LIVE_WRITES.out = Math.max(0, LIVE_WRITES.out - 1);
             LIVE_WRITES.landed += 1;
             // after the caller's own handling of its answer
@@ -315,6 +317,17 @@ export class LEDRasterApp {
                 if (typeof this._saveReloadPlace === 'function') this._saveReloadPlace();
                 if (typeof this._flushPendingSaveState === 'function') this._flushPendingSaveState();
                 if (typeof this._noteUnsavedState === 'function') this._noteUnsavedState({ beacon: true });
+            });
+            // Closing or leaving the tab asks first when the show differs
+            // from its last save (app-project-io.js _asksBeforeLeaving). The
+            // words are the browser's own.
+            window.addEventListener('beforeunload', (e) => {
+                if (this._asksBeforeLeaving()) {
+                    e.preventDefault();
+                    e.returnValue = '';
+                } else {
+                    this._closeSocketToLeave();
+                }
             });
             // Reads /api/version once: a beta build names itself in the
             // title and header (app-project-io.js _showBuildVersion).
@@ -990,8 +1003,17 @@ export class LEDRasterApp {
         // and a guide running here holds the show only while it is up
         // (routes_project guide_page). The same id every request carries.
         const page = typeof this.launchPageId === 'function' ? this.launchPageId() : PAGE_CLIENT_ID;
-        this.socket = page ? io({ query: { page } }) : io();
+        // The page closes the socket itself as it leaves without a question
+        // (_closeSocketToLeave). Left to the socket's own beforeunload, a
+        // person who was asked and stayed had a page with a dead socket.
+        // One who was asked and left takes it along: the browser closes it.
+        this.socket = io({ closeOnBeforeunload: false, ...(page ? { query: { page } } : {}) });
         this._wireLiveWrites();
+        // A save or a quit made without this page: it sends what it still
+        // has waiting and answers (app-project-io.js).
+        this.socket.on('save_check', (data) => this._answerSaveCheck(data && data.ask));
+        // The show was saved, by another page or by the launcher.
+        this.socket.on('project_saved', (data) => this._savedElsewhere(data || {}));
         this.socket.on('connect', () => {
             this._socketConnects = (this._socketConnects || 0) + 1;
             document.getElementById('status-message').textContent = 'Connected';
@@ -1168,6 +1190,17 @@ export class LEDRasterApp {
         // (app-server-link.js). After the handlers above, so a connect
         // has been counted when it asks.
         if (typeof this._wireServerLink === 'function') this._wireServerLink();
+    }
+
+    // The page is going: its socket closes now, as the socket's own
+    // beforeunload does, so the server hears of it before the next page asks
+    // for anything.
+    _closeSocketToLeave() {
+        try {
+            const transport = this.socket.io.engine.transport;
+            transport.removeAllListeners();
+            transport.close();
+        } catch (_) { /* no socket: nothing to close */ }
     }
 
     // layer_updated: a screen as the server now holds it. `echo` names the
@@ -1462,6 +1495,7 @@ export class LEDRasterApp {
         // the socket are older than it (_noteShowReplaced). A replace the
         // socket brought carries no `seqs`: it came in the server's order.
         if (mark.seqs instanceof Map) this._noteShowReplaced(mark.seqs, { follow: true });
+        this._noteScreenKeys(project);
         this.project = project;
         this.dedupeProjectLayers('socket_project_replaced');
         this.project.layers.forEach(layer => {
@@ -2122,6 +2156,7 @@ export class LEDRasterApp {
                 // keeps the answer: app-project-io markProjectClean).
                 this._unsavedCarried = res.headers.get('X-Project-Unsaved') === '1';
                 this._serverUnsaved = this._unsavedCarried;
+                this._noteOpenShow(res);
                 // the newest message to every page this read holds
                 // (routes_project project_rev)
                 const rev = Number(res.headers.get('X-Project-Rev'));
@@ -2140,6 +2175,7 @@ export class LEDRasterApp {
                 // this same show (the project_data handler).
                 this._loadedShowJson = !this._firstProjectDataSeen && typeof this._canonicalJson === 'function'
                     ? this._canonicalJson(data) : null;
+                this._noteScreenKeys(data);
                 this.project = data;
                 // The page joins the show as the server holds it: what the
                 // load works out (defaults, the opening screen and its
@@ -2180,7 +2216,16 @@ export class LEDRasterApp {
                 // A circuit redraw the page was reloaded on ends here, the
                 // way Esc ends it (app-run-overrides finishRedrawLeftOpen).
                 if (typeof this.finishRedrawLeftOpen === 'function') {
-                    this.finishRedrawLeftOpen(this._redrawLeftOnReload());
+                    const left = this._redrawLeftOnReload();
+                    this.finishRedrawLeftOpen(left);
+                    // no longer open for a save made without a page either
+                    if (left) {
+                        fetch('/api/project/unsaved', {
+                            method: 'POST',
+                            headers: { 'Content-Type': 'application/json' },
+                            body: JSON.stringify({ redrawEnded: true }),
+                        }).catch(() => { /* the next page to load says it */ });
+                    }
                 }
 
                 // Save initial state for undo/redo: the show as it came, its
@@ -2391,11 +2436,15 @@ export class LEDRasterApp {
         // server stored that one after this one, and this page follows it
         // already (_onProjectReplaced). This answer is let go.
         let replacesAtSend = null;
+        let show = null;
         this._layerSavesSettled().then(() => {
             replacesAtSend = this._foreignReplaces || 0;
             return fetch(`/api/project/new?${this._replaceQuery('new')}`, { method: 'POST' });
         })
-            .then(res => res.json())
+            .then(res => {
+                show = this._noteOpenShow(res);
+                return res.json();
+            })
             .then(data => {
                 if ((this._foreignReplaces || 0) !== replacesAtSend) {
                     sendClientLog('new_answer_after_other_page', {});
@@ -2441,6 +2490,7 @@ export class LEDRasterApp {
                 // new project, the same post-load reset File > Open and Recent
                 // Files perform.
                 this.resetHistory('Initial State');
+                this._tellSaved({ show });
 
                 // Save the default raster size to localStorage
                 // This way refresh after "New" will show defaults

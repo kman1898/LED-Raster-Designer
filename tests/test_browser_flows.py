@@ -330,8 +330,8 @@ def test_launcher_splash_demo_boot(page):
     })""")
     buttons = pg.evaluate(shown_buttons)
     # The question (launcher_window.py request_quit asks it through
-    # window.showQuitAsk): over the window, Cancel first and focused;
-    # Escape puts it away.
+    # window.showQuitAsk): over the window, Save first and focused; Escape
+    # puts it away.
     pg.evaluate("window.showQuitAsk()")
     asked = pg.evaluate("""() => ({
         open: document.getElementById('quit-ask').checkVisibility(),
@@ -346,7 +346,7 @@ def test_launcher_splash_demo_boot(page):
     assert state['status'] == 'Running'
     assert state['ifaceOptions'] > 0 and state['browserOptions'] > 0
     assert buttons == ['Launch GUI', 'Hide', 'Quit']
-    assert asked == {'open': True, 'buttons': ['Cancel', 'Quit anyway'], 'focused': 'quit-ask-cancel'}
+    assert asked == {'open': True, 'buttons': ['Save', "Don't Save", 'Cancel'], 'focused': 'quit-ask-save'}
     assert closed and after == ['Launch GUI', 'Hide', 'Quit']
 
 

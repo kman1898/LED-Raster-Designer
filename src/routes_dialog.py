@@ -18,6 +18,7 @@ from urllib.parse import urlsplit
 
 from flask import Blueprint, request, jsonify
 
+import show_file
 from app import log_event
 from launcher_settings import no_window_flags
 
@@ -435,16 +436,31 @@ def _ps_answer(path):
             '$o.Write($b,0,$b.Length);$o.Flush()')
 
 
-def _native_choose_save_file(suggested_name):
+def _applescript_quote(value):
+    """Quote a value for an AppleScript string: only the backslash and the
+    quote mean anything inside one."""
+    return str(value).replace('\\', '\\\\').replace('"', '\\"')
+
+
+def _mac_start(folder):
+    """AppleScript's words for the folder a file window starts in."""
+    return f' default location (POSIX file "{_applescript_quote(folder)}")' if folder else ''
+
+
+def _native_choose_save_file(suggested_name, folder=None):
+    """The OS Save window, starting in `folder` (None: where the system
+    likes): (path_or_None, status)."""
     system = platform.system()
     if system == 'Darwin':
-        script = f'POSIX path of (choose file name with prompt "Save File" default name "{suggested_name}")'
+        script = ('POSIX path of (choose file name with prompt "Save File" '
+                  f'default name "{_applescript_quote(suggested_name)}"{_mac_start(folder)})')
         return _run_dialog_command(['osascript', '-e', script], 'save_file')
     if system == 'Windows':
         script = (
             _WIN_OWNER_PREAMBLE
             + '$d=New-Object System.Windows.Forms.SaveFileDialog;'
             + f'$d.FileName="{_ps_quote(suggested_name)}";'
+            + (f'$d.InitialDirectory="{_ps_quote(folder)}";' if folder else '')
             + 'try{if($d.ShowDialog($owner) -eq [System.Windows.Forms.DialogResult]::OK)'
               '{' + _ps_answer('$d.FileName') + '}}finally{$owner.Close()}'
         )
@@ -452,10 +468,10 @@ def _native_choose_save_file(suggested_name):
     # Linux fallback (if zenity is installed)
     return _run_dialog_command(
         ['zenity', '--file-selection', '--save', '--confirm-overwrite',
-         f'--filename={suggested_name}'], 'save_file')
+         f'--filename={os.path.join(folder, suggested_name) if folder else suggested_name}'], 'save_file')
 
 
-def _native_choose_open_file():
+def _native_choose_open_file(folder=None):
     """The OS Open dialog for a project file (.json). Same contract as the
     save dialog: (path_or_None, 'ok' | 'cancelled' | 'unavailable')."""
     system = platform.system()
@@ -463,7 +479,7 @@ def _native_choose_open_file():
         # `of type` takes UTIs and bare extensions alike; both are given so
         # a .json the system has no UTI for can still be picked.
         script = ('POSIX path of (choose file with prompt "Open Project" '
-                  'of type {"public.json", "json"})')
+                  'of type {"public.json", "json"}' + _mac_start(folder) + ')')
         return _run_dialog_command(['osascript', '-e', script], 'open_file')
     if system == 'Windows':
         script = (
@@ -471,19 +487,25 @@ def _native_choose_open_file():
             + '$d=New-Object System.Windows.Forms.OpenFileDialog;'
               '$d.Title="Open Project";'
               '$d.Filter="Project files (*.json)|*.json|All files (*.*)|*.*";'
-              'try{if($d.ShowDialog($owner) -eq [System.Windows.Forms.DialogResult]::OK)'
+            + (f'$d.InitialDirectory="{_ps_quote(folder)}";' if folder else '')
+            + 'try{if($d.ShowDialog($owner) -eq [System.Windows.Forms.DialogResult]::OK)'
               '{' + _ps_answer('$d.FileName') + '}}finally{$owner.Close()}'
         )
         return _run_dialog_command(_WIN_PS + [script], 'open_file')
     return _run_dialog_command(
         ['zenity', '--file-selection', '--title=Open Project',
-         '--file-filter=Project files | *.json'], 'open_file')
+         '--file-filter=Project files | *.json', *_zenity_start(folder)], 'open_file')
 
 
-def _native_choose_directory():
+def _zenity_start(folder):
+    """zenity opens in a folder when the name it is given ends in a slash."""
+    return [f'--filename={os.path.join(folder, "")}'] if folder else []
+
+
+def _native_choose_directory(folder=None):
     system = platform.system()
     if system == 'Darwin':
-        script = 'POSIX path of (choose folder with prompt "Select Export Folder")'
+        script = f'POSIX path of (choose folder with prompt "Select Export Folder"{_mac_start(folder)})'
         return _run_dialog_command(['osascript', '-e', script], 'choose_directory')
     if system == 'Windows':
         # FolderBrowserDialog is the tree-view picker; on Vista+ setting
@@ -494,21 +516,59 @@ def _native_choose_directory():
             + '$d=New-Object System.Windows.Forms.FolderBrowserDialog;'
               '$d.Description="Select Export Folder";'
               '$d.UseDescriptionForTitle=$true;'
-              'try{if($d.ShowDialog($owner) -eq [System.Windows.Forms.DialogResult]::OK)'
+            + (f'$d.SelectedPath="{_ps_quote(folder)}";' if folder else '')
+            + 'try{if($d.ShowDialog($owner) -eq [System.Windows.Forms.DialogResult]::OK)'
               '{' + _ps_answer('$d.SelectedPath') + '}}finally{$owner.Close()}'
         )
         return _run_dialog_command(_WIN_PS + [script], 'choose_directory')
     return _run_dialog_command(
-        ['zenity', '--file-selection', '--directory'], 'choose_directory')
+        ['zenity', '--file-selection', '--directory', *_zenity_start(folder)], 'choose_directory')
+
+
+def _choose(chooser, *args, folder=None):
+    """A file window starting in `folder`. One that would not open there (the
+    folder went away, the system will not show it) opens where the system
+    likes instead."""
+    if folder:
+        path, status = chooser(*args, folder=folder)
+        if status != 'unavailable':
+            return path, status
+        log_event('native_dialog_start_folder_refused', {'folder': folder})
+    return chooser(*args)
+
+
+def choose_save_file(suggested_name, folder=None):
+    return _choose(_native_choose_save_file, suggested_name, folder=folder)
+
+
+def write_to_disk(file_path, content):
+    """Write `content` (bytes) at `file_path` and answer its size there. A
+    file that did not take all of it is an error, not a save."""
+    os.makedirs(os.path.dirname(file_path), exist_ok=True)
+    with open(file_path, 'wb') as f:
+        f.write(content)
+    size = os.path.getsize(file_path)
+    if size != len(content):
+        raise OSError(f'only {size} of {len(content)} bytes were written')
+    return size
 
 
 @dialog_bp.route('/api/native-dialog/save-file', methods=['POST'])
 def native_dialog_save_file():
+    """{suggested_name, show}. `show`: the file is the show itself, so the
+    window starts where the show was last saved or opened from, with that
+    file's name. Any other file is an export of it, with a folder of its own
+    (show_file.py)."""
     data = request.get_json() or {}
     suggested_name = data.get('suggested_name', 'output.bin')
+    the_show = data.get('show') is True
     try:
+        if the_show:
+            folder, suggested_name = show_file.save_start(suggested_name)
+        else:
+            folder = show_file.export_start()
         log_event('native_dialog_save_file_start', {'suggested_name': suggested_name})
-        file_path, status = _native_choose_save_file(suggested_name)
+        file_path, status = choose_save_file(suggested_name, folder)
         if not file_path:
             # 'cancelled' means the user said no and NOTHING should be saved.
             # 'unavailable' means the dialog never opened, and the caller should
@@ -518,6 +578,8 @@ def native_dialog_save_file():
             return jsonify({'ok': False,
                             'cancelled': status == 'cancelled',
                             'unavailable': status == 'unavailable'})
+        if not the_show:
+            show_file.note_export(os.path.dirname(file_path))
         log_event('native_dialog_save_file', {'path': file_path})
         return jsonify({'ok': True, 'path': file_path})
     except Exception as e:
@@ -534,7 +596,7 @@ def native_dialog_open_file():
     chooser."""
     try:
         log_event('native_dialog_open_file_start', {})
-        file_path, status = _native_choose_open_file()
+        file_path, status = _choose(_native_choose_open_file, folder=show_file.open_start())
         if not file_path:
             log_event('native_dialog_open_file_no_path', {'status': status})
             return jsonify({'ok': False,
@@ -595,12 +657,13 @@ def native_dialog_read_file():
 def native_dialog_select_directory():
     try:
         log_event('native_dialog_select_directory_start', {})
-        directory, status = _native_choose_directory()
+        directory, status = _choose(_native_choose_directory, folder=show_file.export_start())
         if not directory:
             log_event('native_dialog_select_directory_no_path', {'status': status})
             return jsonify({'ok': False,
                             'cancelled': status == 'cancelled',
                             'unavailable': status == 'unavailable'})
+        show_file.note_export(directory)
         log_event('native_dialog_select_directory', {'directory': directory})
         return jsonify({'ok': True, 'path': directory})
     except Exception as e:
@@ -641,12 +704,8 @@ def native_dialog_write_file():
         log_event('native_dialog_write_file_invalid', {'has_path': bool(file_path), 'has_data': content is not None})
         return jsonify({'ok': False, 'error': 'path and file/data_url are required'}), 400
     try:
-        os.makedirs(os.path.dirname(file_path), exist_ok=True)
-        with open(file_path, 'wb') as f:
-            f.write(content)
-        exists = os.path.exists(file_path)
-        size = os.path.getsize(file_path) if exists else 0
-        log_event('native_dialog_write_file', {'path': file_path, 'bytes': len(content), 'exists': exists, 'size': size})
+        size = write_to_disk(file_path, content)
+        log_event('native_dialog_write_file', {'path': file_path, 'bytes': len(content), 'size': size})
         return jsonify({'ok': True})
     except Exception as e:
         log_event('native_dialog_write_file_error', {'path': file_path, 'error': str(e)})
