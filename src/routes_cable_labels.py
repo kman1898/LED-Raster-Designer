@@ -42,7 +42,7 @@ def cable_label_layout():
     asked, error = _asked()
     if error:
         return jsonify({'error': error}), 400
-    return jsonify(cable_labels.lay_out(*asked))
+    return jsonify(cable_labels.lay_out(*asked, page=i18n.page_language()))
 
 
 @cable_labels_bp.route('/api/export/cable-labels', methods=['POST'])
@@ -62,7 +62,8 @@ def export_cable_labels():
         body = cable_labels.render_csv(labels)
     else:
         body, laid = cable_labels.render_pdf(labels, sheet, start,
-                                             title=i18n.t('{name} cable labels', lang, name=name), lang=lang)
+                                             title=i18n.t('{name} cable labels', lang, name=name), lang=lang,
+                                             page=i18n.page_language())
         details.update(sheet=laid['sheet']['id'], start=laid['start'], pages=len(laid['pages']))
     details['bytes'] = len(body)
     log_event('export_cable_labels', details)

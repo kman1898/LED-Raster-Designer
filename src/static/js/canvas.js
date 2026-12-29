@@ -2,8 +2,15 @@
 // (preferences.font, defaults to Arial). Use this in place of hardcoded
 // 'Arial' literals so the user's chosen font drives every on-canvas label.
 function projectFontFamily() {
-    return (window.app && typeof window.app.getProjectFont === 'function')
-        ? window.app.getProjectFont() : 'Arial';
+    return ((window.app && typeof window.app.getProjectFont === 'function')
+        ? window.app.getProjectFont() : 'Arial') + paperFontList();
+}
+
+// The Japanese, Chinese and Korean faces while a picture for paper is drawn
+// (paper-fonts.js), at the end of whatever font a label asks for; '' on
+// screen, and on paper without such text.
+function paperFontList() {
+    return window.lrdPaperFonts ? window.lrdPaperFonts.list() : '';
 }
 
 // The cable tags' two families (2026-09-06): power's gold on near-black

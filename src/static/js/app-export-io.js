@@ -492,6 +492,8 @@ class _ExportIo {
      */
     async performExport(projectName, format, views, canvasIds) {
         const exportT0 = performance.now();
+        // a PDF is paper: its pictures take the paper's fonts (paper-fonts.js)
+        if (format === 'pdf') await this._paperFontsReady();
         const viewNames = this.getExportViewNames();
         const suffixes = this.getExportSuffixesFromUI();
 
@@ -592,6 +594,7 @@ class _ExportIo {
 
         const renderedItems = [];
         const multiCanvas = canvasIds.length > 1 && canvasIds[0] !== null;
+        const paperFontsDone = format === 'pdf' ? lrdPaperFonts.use() : () => {};
 
         try {
             for (const cid of canvasIds) {
@@ -775,6 +778,7 @@ class _ExportIo {
                 }
             }
         } finally {
+            paperFontsDone();
             // Restore canvas visibility, perspective, active canvas, renderer state.
             visibilitySnapshot.forEach(s => {
                 const c = canvases.find(c => c && c.id === s.id);
