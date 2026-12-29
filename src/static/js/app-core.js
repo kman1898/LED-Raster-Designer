@@ -313,10 +313,12 @@ export class LEDRasterApp {
             // A reload or a closing window says "unsaved" one last time,
             // so a debounced edit still waiting is counted too, and notes
             // the tab and any start page still up for a reload to read.
-            window.addEventListener('pagehide', () => {
+            window.addEventListener('pagehide', (e) => {
                 if (typeof this._saveReloadPlace === 'function') this._saveReloadPlace();
                 if (typeof this._flushPendingSaveState === 'function') this._flushPendingSaveState();
                 if (typeof this._noteUnsavedState === 'function') this._noteUnsavedState({ beacon: true });
+                // asked, and left; a page the browser keeps may come back
+                if (!e.persisted) this._sayGoodbye();
             });
             // Closing or leaving the tab asks first when the show differs
             // from its last save (app-project-io.js _asksBeforeLeaving). The
@@ -326,7 +328,7 @@ export class LEDRasterApp {
                     e.preventDefault();
                     e.returnValue = '';
                 } else {
-                    this._closeSocketToLeave();
+                    this._sayGoodbye();
                 }
             });
             // Reads /api/version once: a beta build names itself in the
@@ -1003,10 +1005,9 @@ export class LEDRasterApp {
         // and a guide running here holds the show only while it is up
         // (routes_project guide_page). The same id every request carries.
         const page = typeof this.launchPageId === 'function' ? this.launchPageId() : PAGE_CLIENT_ID;
-        // The page closes the socket itself as it leaves without a question
-        // (_closeSocketToLeave). Left to the socket's own beforeunload, a
-        // person who was asked and stayed had a page with a dead socket.
-        // One who was asked and left takes it along: the browser closes it.
+        // The page says itself that it leaves (_sayGoodbye). Left to the
+        // socket's own beforeunload, a person who was asked and stayed had a
+        // page with a dead socket.
         this.socket = io({ closeOnBeforeunload: false, ...(page ? { query: { page } } : {}) });
         this._wireLiveWrites();
         // A save or a quit made without this page: it sends what it still
@@ -1192,15 +1193,23 @@ export class LEDRasterApp {
         if (typeof this._wireServerLink === 'function') this._wireServerLink();
     }
 
-    // The page is going: its socket closes now, as the socket's own
-    // beforeunload does, so the server hears of it before the next page asks
-    // for anything.
-    _closeSocketToLeave() {
+    // The page is going: the server is told now, before the next page asks
+    // for anything, and it closes the socket. The page never closes it by
+    // hand: the server answers a close from the thread that reads, while the
+    // one that writes may still hold a message for this page, and a message
+    // after the close reads as a broken connection. Told in a message, the
+    // server closes behind the last one it had to send. Said once for each
+    // connection: a page that was not asked comes here twice as it goes, and
+    // by the second time the server may be closing.
+    _sayGoodbye() {
         try {
             const transport = this.socket.io.engine.transport;
+            if (transport === this._goodbyeSaidOn) return;
+            this._goodbyeSaidOn = transport;
             transport.removeAllListeners();
-            transport.close();
-        } catch (_) { /* no socket: nothing to close */ }
+            if (transport.name === 'websocket') transport.send([{ type: 'close' }]);
+            else transport.close();      // long polling says it the same way
+        } catch (_) { /* not connected: nobody to tell */ }
     }
 
     // layer_updated: a screen as the server now holds it. `echo` names the

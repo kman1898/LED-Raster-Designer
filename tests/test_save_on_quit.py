@@ -544,6 +544,128 @@ def test_closing_the_tab_asks_only_when_the_show_differs(pages):
     assert asked == ['beforeunload']
 
 
+class Wire:
+    """What the server writes to one page's socket, in order, as the frames'
+    names. `hold()` keeps the next broadcast back between the moment it is
+    made and the moment it is written, until the server has taken in the next
+    thing the page sends: a page that leaves while a big show goes out to it."""
+
+    NAMES = {1: 'data', 8: 'close'}
+
+    def __init__(self, monkeypatch):
+        import simple_websocket
+        self.frames = []        # from the held message on, that socket only
+        self.socket = None
+        self.holding = threading.Event()
+        self.heard = threading.Event()
+        wire, handle = self, simple_websocket.Server._handle_events
+
+        class Recorded:
+            def __init__(self, sock):
+                self._sock = sock
+
+            def __getattr__(self, name):
+                return getattr(self._sock, name)
+
+            # one version of the server's library writes with send, a later
+            # one with sendall
+            def send(self, frames):
+                self._note(frames)
+                return self._sock.send(frames)
+
+            def sendall(self, frames):
+                self._note(frames)
+                return self._sock.sendall(frames)
+
+            def _note(self, frames):
+                if self is wire.socket:
+                    wire.frames.append(wire.NAMES.get(frames[0] & 15, frames[0] & 15))
+
+        def send(ws, data):
+            if not ws.connected:
+                raise simple_websocket.ConnectionClosed()
+            made = ws.ws.send(simple_websocket.ws.TextMessage(data=str(data)))
+            if wire.holding.is_set() and 'held_broadcast' in str(data):
+                wire.socket = ws.sock
+                wire.held.set()
+                wire.heard.wait(5)
+            ws.sock.sendall(made)
+
+        def handle_events(ws):
+            if ws.connected and not isinstance(ws.sock, Recorded):
+                ws.sock = Recorded(ws.sock)
+            going = handle(ws)
+            if ws.sock is wire.socket:
+                wire.heard.set()
+            return going
+        self.held = threading.Event()
+        monkeypatch.setattr(simple_websocket.Server, 'send', send)
+        monkeypatch.setattr(simple_websocket.Server, '_handle_events', handle_events)
+
+    def hold(self):
+        self.holding.set()
+        app_module.socketio.emit('held_broadcast', {'show': 'x' * 200})
+        assert self.held.wait(5)
+
+
+@pytest.mark.parametrize('leaves', ['leaving', 'reload', 'asked'])
+def test_a_page_that_leaves_during_a_broadcast_hears_nothing_after_the_goodbye(pages, monkeypatch, leaves):
+    """The page closed its socket itself: the server answered the close from
+    the thread that reads, while the thread that writes still held a message
+    already made, and that one went out after the close. The browser counts
+    it as a broken connection and says so in the console (CI 2026-12-28)."""
+    wire = Wire(monkeypatch)
+    heard = []
+    gone, claim = routes_project.launch_socket_gone, routes_project.launch_socket_connected
+    monkeypatch.setattr(routes_project, 'launch_socket_gone', lambda sid: (heard.append('gone'), gone(sid)))
+    monkeypatch.setattr(routes_project, 'launch_socket_connected',
+                        lambda page, sid: (heard.append('next page'), claim(page, sid)))
+    pages.page.close()
+    pg = pages.open()
+    errors = []
+    pg.on('console', lambda m: errors.append(m.text) if m.type == 'error' else None)
+    pg.wait_for_function("() => window.app.socket.io.engine.transport.name === 'websocket'", timeout=10000)
+    for _ in range(100):
+        if len(show_file._pages) == 1:       # the first page is gone
+            break
+        wait_live(0.05)
+    heard.clear()
+    if leaves == 'asked':
+        pg.on('dialog', lambda d: d.accept())
+        pg.mouse.click(5, 5)
+        _columns(pg, 13)
+        _settle(pg)
+    wire.hold()
+    if leaves != 'leaving':
+        pg.reload(wait_until='domcontentloaded')
+        pg.wait_for_function("() => window.app && window.app._initialLoadComplete && window.app.socket.connected",
+                             timeout=30000)
+        assert heard[:2] == ['gone', 'next page']
+    else:
+        # the page while the browser fetches the next one: still there to
+        # hear what comes
+        pg.evaluate("""() => {
+            const transport = window.app.socket.io.engine.transport, send = transport.send;
+            window.__goodbyes = 0;
+            transport.send = function (packets) {
+                if (packets.some((p) => p.type === 'close')) window.__goodbyes += 1;
+                return send.call(this, packets);
+            };
+            window.dispatchEvent(new Event('beforeunload', { cancelable: true }));
+        }""")
+        wait_live(0.7)
+        pg.evaluate("() => { window.dispatchEvent(new PageTransitionEvent('pagehide')); }")
+        assert pg.evaluate('() => window.__goodbyes') == 1
+        assert heard == ['gone']
+    assert wire.heard.is_set()
+    # A page that was asked goes at once: the browser closes the socket behind
+    # it, and no page is left to hear in what order the server answers.
+    if leaves != 'asked':
+        assert wire.frames[0] == 'data' and wire.frames[-1] == 'close' and wire.frames.count('close') == 1, (
+            wire.frames, errors)
+    assert [e for e in errors if 'WebSocket' in e] == []
+
+
 def test_every_reload_of_the_app_s_own_says_so_first():
     """A new location change that forgets window.__lrdLeaving would ask the
     person whether to leave a page the app itself is reloading."""
