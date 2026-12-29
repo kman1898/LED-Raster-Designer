@@ -19,7 +19,7 @@
  */
 window.WHATS_NEW_CONTENT = {
     '1.8': {
-        title: 'A Fiber Plan tab, new fiber pages in the binder, patching fiber from a phone, bad strands, and dragging strands to swap them',
+        title: 'A Fiber Plan tab, new fiber pages in the binder, nine languages, patching fiber from a phone, bad strands, and dragging strands to swap them',
         items: [
             { h: 'The Fiber Plan tab',
               d: 'A new tab draws the show\'s LED fiber live: the processors, a bubble for each fiber cable, and the breakout boxes and screens they feed. Drag from an output to its box to give a link a fiber, drag across a location to put a barrel there, or turn on Auto patch and it runs every one. Right-click a port, a processor or a box to change its fiber.' },
@@ -33,10 +33,10 @@ window.WHATS_NEW_CONTENT = {
               d: 'Set a screen\'s Brightness in its power settings and the app plans its power lower and fits more panels on each circuit. It is an estimate, not verified: a panel is taken to idle at 16% of its max power until you type its Idle power per panel.' },
             { h: 'The Amperage you set holds on a distro',
               d: 'A screen set to 10 A keeps 10 A circuits when you plug it into 20 A breakers. It used to be laid out again at 20 A. A show saved while that was wrong opens with its circuits back at the Amperage you set and says which screens changed: check their power pages and export them again.' },
-            { h: 'Patch from a phone',
-              d: 'On the Fiber Plan tab or a breakout box\'s cable sheet, click Patch on a phone and scan the code. Pick the fiber and your end, and check off each plug. You can see when the other end is in.' },
-            { h: 'Bad strands, and dragging strands to swap them',
-              d: 'Mark a strand bad on the phone or the computer and the link moves to the next good strand by itself, or the whole pair does on a TAC set to Duplex; it is never picked again until you mark it good. Strands, on a breakout box\'s cable sheet, opens every strand of a cable: drag a row onto another to swap them, or onto a spare to move it.' },
+            { h: 'The app in your language',
+              d: 'Help > Language shows the app in Spanish, French, German, Brazilian Portuguese, Italian, Japanese, Simplified Chinese or Korean, and the binder and the pull sheet can print in another one. The languages marked New have not been checked by a person yet, and the guides are still in English.' },
+            { h: 'Patch from a phone, bad strands and swaps',
+              d: 'On the Fiber Plan tab or a breakout box\'s cable sheet, click Patch on a phone, scan the code and check off each plug. Mark a strand bad on the phone or the computer and the link moves to the next good one by itself. Strands, on a box\'s cable sheet, opens every strand of a cable: drag a row onto another to swap them.' },
         ]
     },
     '1.7.5': {

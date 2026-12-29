@@ -21,6 +21,22 @@ AMPERAGE ON A DISTRO
   saved, and the line under the Amperage says what the next change to that
   screen's power will do.
 
+LANGUAGES
+
+- NEW: The app and its paperwork read in nine languages: English, Spanish,
+  French, German, Brazilian Portuguese, Italian, Japanese, Simplified
+  Chinese and Korean. The app starts in your computer's language. Change
+  it in Help > Language: each browser keeps its own, so everyone on a show
+  can work in theirs. The launcher follows it too.
+- NEW: The binder and the pull sheet have a Language of their own when you
+  export them, for a crew that reads another one than you. Names you typed
+  print as you typed them.
+- NEW: Japanese, Chinese and Korean print on paper, in the text and in the
+  names of a show, whatever language the app is in.
+- NEW: A language marked New has not been checked by a person yet, so read
+  its paperwork before you hand it out. The guides and What's New are
+  still in English.
+
 FIBER
 
 - NEW: The Fiber Plan tab draws the show's LED fiber: each processor at

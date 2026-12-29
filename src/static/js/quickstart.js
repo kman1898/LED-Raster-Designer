@@ -11356,6 +11356,38 @@
             },
             after: function () { var sub = $('#guides-submenu'); if (sub) sub.style.display = ''; hideMenus(); }
         },
+        // Help > Language (1.8.0, app-language.js). The list opens as
+        // Guides' does. The step points at it and picks nothing: a pick
+        // loads the page again, which would end the guide.
+        language: {
+            since: '1.8.0',
+            target: '[data-menu="help"]', place: 'bottom', title: 'Change the language',
+            avoid: ['#menu-help', '#language-submenu'],
+            body: 'Help &rsaquo; Language shows the app in another language, in this browser only. The binder and the pull sheet have a Language of their own when you export them.',
+            before: function () { closePrefs(); hideMenus(); },
+            act: function (t) {
+                var sub = $('#language-submenu');
+                return t.click('[data-menu="help"]').then(function () {
+                    return t.wait(function () { var m = $('#menu-help'); return m && m.style.display === 'block' ? m : null; });
+                }).then(function (m) {
+                    if (!m) throw new Error('the Help menu did not open');
+                    var item = $('#menu-language');
+                    if (!sub || !item || item.style.display === 'none') throw new Error('Language is not on the Help menu');
+                    return t.hover(item, { speed: PACE.menuTravel, hover: 600 });
+                }).then(function () {
+                    sub.style.display = 'block';
+                    return t.spot(sub).then(function () { return t.pause(PACE.opened); });
+                });
+            },
+            check: function () {
+                var m = $('#menu-help'), sub = $('#language-submenu');
+                if (!m || m.style.display !== 'block' || !sub || sub.style.display !== 'block') return null;
+                var n = $$('.menu-option', sub).length;
+                return n > 1 && $('.menu-checked', sub)
+                    ? n + ' languages, each by its own name. New marks one nobody has checked yet.' : null;
+            },
+            after: function () { var sub = $('#language-submenu'); if (sub) sub.style.display = ''; hideMenus(); }
+        },
         // Help > Check for Updates (1.7.0, updater.js; owner, 2026-11-08):
         // a copy installed with the Windows setup updates itself from the
         // banner. The step points at the option and never clicks it, which
@@ -13150,7 +13182,7 @@
     // its steps between its intro and its outro.
     var GUIDE_DEFS = [
         { name: 'pixelMap', title: 'Pixel Map', prep: [],
-          own: BUILD.pixelWall.concat(['turnLabels', 'turnXY'], BUILD.pixelScreens, BUILD.pixelGroups, ['showLookLabels', 'showLookTurn', 'moveLabels', 'lineUpLabels', 'canvasSizes', 'matchScreens', 'turnLayer', 'helpMenu', 'checkUpdates',
+          own: BUILD.pixelWall.concat(['turnLabels', 'turnXY'], BUILD.pixelScreens, BUILD.pixelGroups, ['showLookLabels', 'showLookTurn', 'moveLabels', 'lineUpLabels', 'canvasSizes', 'matchScreens', 'turnLayer', 'helpMenu', 'language', 'checkUpdates',
                                                                               'logViewer', 'logSearch', 'logLine']),
           intro: 'This guide builds a wall on a scratch show: its cabinets, blanking and colors, Show Look, a second screen, beaches and groups. Your own project is put back when you leave.' },
         { name: 'data', title: 'Data', prep: BUILD.pixelWall,
