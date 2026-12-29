@@ -5,7 +5,7 @@
   "de": {"name": "Deutsch", "state": "new"},
   "pt-BR": {"name": "Português (Brasil)", "state": "new"},
   "it": {"name": "Italiano", "state": "new"},
-  "ja": {"name": "日本語", "state": "draft"},
-  "zh-CN": {"name": "简体中文", "state": "draft"},
-  "ko": {"name": "한국어", "state": "draft"}
+  "ja": {"name": "日本語", "state": "new"},
+  "zh-CN": {"name": "简体中文", "state": "new"},
+  "ko": {"name": "한국어", "state": "new"}
 }

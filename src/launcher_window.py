@@ -12,6 +12,7 @@ settings.json, so a change here is reflected there and vice versa.
 """
 import sys
 import os
+import re
 import threading
 import time
 
@@ -361,8 +362,10 @@ def _save_show():
 def _not_saved_note(result):
     """What the person is told when the Save they asked for did not happen."""
     if result.get('canceled'):
-        return 'The save was canceled, so the app did not quit.'
-    return f"The show was not saved, so the app did not quit. {result.get('error') or ''}".strip()
+        return tr(i18n.say('The save was canceled, so the app did not quit.'))
+    failed = tr(i18n.say('The show was not saved, so the app did not quit.'))
+    # (Japanese and Chinese put no space after a sentence)
+    return f"{failed}{'' if failed.endswith('。') else ' '}{tr(result.get('error')) or ''}".strip()
 
 
 def _announce_quit():
@@ -379,41 +382,58 @@ def _announce_quit():
         pass
 
 
-QUIT_ASK_TITLE = 'Save changes?'
-QUIT_ASK_TEXT = ("Save the changes to the show before the app quits? If you don't save, "
-                 'your changes are lost. Any connected tablets and computers will disconnect.')
+QUIT_ASK_TITLE = i18n.say('Save changes?')
+QUIT_ASK_TEXT = i18n.say("Save the changes to the show before the app quits? If you don't save, "
+                         'your changes are lost. Any connected tablets and computers will disconnect.')
+
+
+def _windows_button(number, english):
+    """A message box's Yes or No as it reads on the box: Windows names its
+    buttons in its own language, whatever the app is in."""
+    try:
+        import ctypes
+        name = ctypes.windll.user32.MB_GetString
+        name.restype = ctypes.c_wchar_p
+        return re.sub(r'\(&.\)|&', '', name(number) or '').strip() or tr(english)
+    except Exception:
+        return tr(english)
 
 
 def _ask_save_natively(note=''):
     """No launcher window to ask in: the system's own message box instead,
     in front. 'save', 'discard' or 'cancel'; None when it could not open.
     `note` says why it is asked again."""
-    text = f'{note}\n\n{QUIT_ASK_TEXT}' if note else QUIT_ASK_TEXT
+    title, text = tr(QUIT_ASK_TITLE), tr(QUIT_ASK_TEXT)
+    text = f'{note}\n\n{text}' if note else text
+    save, discard, cancel = (tr(i18n.say('Save')), tr(i18n.say("Don't Save")), tr(i18n.say('Cancel')))
     try:
         if sys.platform == 'win32':
             import ctypes
             MB_YESNOCANCEL, MB_ICONWARNING = 0x3, 0x30
             MB_SETFOREGROUND, MB_TOPMOST = 0x10000, 0x40000
+            buttons = tr(i18n.say('{yes} saves the show. {no} quits without saving.',
+                                  yes=_windows_button(5, i18n.say('Yes')), no=_windows_button(6, i18n.say('No'))))
             answer = ctypes.windll.user32.MessageBoxW(
                 None,
-                f'{text}\n\nYes saves the show. No quits without saving.',
-                QUIT_ASK_TITLE,
+                f'{text}\n\n{buttons}',
+                title,
                 MB_YESNOCANCEL | MB_ICONWARNING | MB_SETFOREGROUND | MB_TOPMOST)
             return {6: 'save', 7: 'discard', 2: 'cancel'}.get(answer)
         import subprocess
         from launcher_settings import no_window_flags
         if sys.platform == 'darwin':
-            from routes_dialog import _applescript_quote
+            from routes_dialog import _applescript_quote as quote
             cmd = ['osascript', '-e', 'activate', '-e',
-                   f'display dialog "{_applescript_quote(text)}" with title "{QUIT_ASK_TITLE}" '
-                   'buttons {"Cancel", "Don\'t Save", "Save"} default button "Save" '
-                   'cancel button "Cancel" with icon caution']
+                   f'display dialog "{quote(text)}" with title "{quote(title)}" '
+                   f'buttons {{"{quote(cancel)}", "{quote(discard)}", "{quote(save)}"}} '
+                   f'default button "{quote(save)}" cancel button "{quote(cancel)}" with icon caution']
         else:
-            cmd = ['zenity', '--question', f'--title={QUIT_ASK_TITLE}', f'--text={text}', '--no-markup',
-                   '--ok-label=Save', '--cancel-label=Cancel', "--extra-button=Don't Save"]
+            cmd = ['zenity', '--question', f'--title={title}', f'--text={text}', '--no-markup',
+                   f'--ok-label={save}', f'--cancel-label={cancel}', f'--extra-button={discard}']
         result = subprocess.run(cmd, capture_output=True, check=False, encoding='utf-8',
                                 errors='replace', creationflags=no_window_flags())
-        if "Don't Save" in result.stdout:
+        # Both say the button by the name it was given.
+        if result.stdout.strip().removeprefix('button returned:') == discard:
             return 'discard'
         if result.returncode == 0:
             return 'save'

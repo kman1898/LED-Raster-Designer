@@ -98,6 +98,7 @@ class _Language {
             at.searchParams.delete('lang');
             window.history.replaceState(window.history.state, '', at.href);
         }
+        window.__lrdLeaving = true;     // the app's own: nothing to ask about
         window.location.reload();
     }
 }

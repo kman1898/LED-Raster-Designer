@@ -680,7 +680,7 @@ def test_every_reload_of_the_app_s_own_says_so_first():
         for m in re.finditer(r'location\.(reload|assign|replace)\(|(window|document)\.location(\.href)? = ', text):
             found += 1
             assert 'window.__lrdLeaving = true;' in text[max(0, m.start() - 120):m.start()], (name, m.group(0))
-    assert found == 2
+    assert found == 3
 
 
 def test_a_quit_from_one_page_asks_about_another_page_s_changes(pages, monkeypatch):
