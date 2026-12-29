@@ -7,7 +7,7 @@ import { LEDRasterApp } from './app-core.js';
 import { escapeCovered } from './helpers.js';
 import { fiberStrandName, FIBER_STRAND_SUGGESTIONS, TAC_CONNECTORS, COPPER_LINK_KINDS,
          FIBER_EXTENSION_KINDS, FIBER_EXTENSION_CONNECTORS, CAT_SNAKE_CHANNELS,
-         MTP_BREAKOUT_CONNECTORS, MTP_END_WORDS } from './app-fiber.js';
+         MTP_BREAKOUT_CONNECTORS } from './app-fiber.js';
 import { MTP_SEE_MAP, mtpPolarityWord } from './mtp-polarity.js';
 
 // The sheets' own font (style.css .hw-dock-cablesheet table), and what a
@@ -99,9 +99,9 @@ class _DockCableSheets {
         btn.className = 'hw-dock-cablebtn' + (open ? ' hw-dock-cablebtn-on' : '');
         btn.textContent = '≡';
         btn.title = open
-            ? 'Cable sheet. Click to show the chips again.'
-            : 'Cable sheet: a length and connector per circuit, for the '
-                + 'paperwork. Click to flip the chips into the sheet.';
+            ? _t('Cable sheet. Click to show the chips again.')
+            : _t('Cable sheet: a length and connector per circuit, for the '
+                + 'paperwork. Click to flip the chips into the sheet.');
         btn.dataset.lrdField = `power-cable-sheet-${d.id}-${n}`;
         btn.addEventListener('click', (e) => {
             e.stopPropagation();
@@ -156,9 +156,9 @@ class _DockCableSheets {
             + (open ? ' hw-dock-cablebtn-on' : '');
         btn.textContent = '≡';
         btn.title = open
-            ? 'Cable list of every cable on this distro. Click to close it.'
-            : 'Cable list of every cable on this distro: power in, home runs '
-                + 'and circuit cables, folded or open. Click to open it.';
+            ? _t('Cable list of every cable on this distro. Click to close it.')
+            : _t('Cable list of every cable on this distro: power in, home runs '
+                + 'and circuit cables, folded or open. Click to open it.');
         btn.setAttribute('aria-pressed', String(open));
         btn.dataset.lrdField = `power-distro-list-${d.id}`;
         btn.addEventListener('click', (e) => {
@@ -253,7 +253,7 @@ class _DockCableSheets {
         tr.appendChild(len);
         const options = this.boxPowerCableOptions(box, row.entry.at.kind === 'chain');
         const plug = cell('');
-        const title = 'The cable to the box\'s power inlet.';
+        const title = _t("The cable to the box's power inlet.");
         if (options.length > 1) {
             const sel = document.createElement('select');
             sel.className = 'hw-dock-cable-connector';
@@ -342,12 +342,12 @@ class _DockCableSheets {
         if (typeof this.feederTypeOf === 'function') {
             const t = this.feederTypeOf(d);
             const src = typeof this.feederSourceText === 'function' ? this.feederSourceText(d) : null;
-            section('Power in', 'power-in', [this._distroListTable(['cable', 'from', 'length'], [{
-                cells: [t.type, src || ''],
+            section(_t('Power in'), 'power-in', [this._distroListTable([_t('cable'), _t('from'), _t('length')], [{
+                cells: [t.words, src || ''],
                 len: {
                     key: `distro-feeder-ft-${d.id}`,
                     value: d.feeder && d.feeder.ft != null ? d.feeder.ft : '',
-                    title: `The power in's length in ${unitWord}. Blank = no length.`
+                    title: _t("The power in's length in {unit}. Blank = no length.", { unit: unitWord })
                         + this.cableStockHint(d.feeder && d.feeder.ft, 'feeder'),
                     commit: (val) => {
                         if (this.setDistroFeeder(d.id, { ft: val })) this._distroListCommitted();
@@ -358,14 +358,14 @@ class _DockCableSheets {
         }
         parts.forEach(p => {
             if (p.kind === 'twofer') {
-                section(`${p.name} two-fer`, `twofer:${p.output}`, [this._distroListTable(
-                    ['cable', 'length'], [{
-                        cells: [`home run, ${this.distroLabel(d)} to the splitter`],
+                section(_t('{name} two-fer', { name: p.name }), `twofer:${p.output}`, [this._distroListTable(
+                    [_t('cable'), _t('length')], [{
+                        cells: [_t('home run, {distro} to the splitter', { distro: this.distroLabel(d) })],
                         len: {
                             key: `twofer-home-run-${d.id}-${p.output}`,
                             value: p.homeRun || '',
-                            title: `The home run from ${this.distroLabel(d)} to the two-fer, `
-                                + `one Socapex, in ${unitWord}.`
+                            title: _t('The home run from {distro} to the two-fer, one Socapex, in {unit}.',
+                                      { distro: this.distroLabel(d), unit: unitWord })
                                 + this.cableStockHint(p.homeRun, 'multi'),
                             commit: (val) => {
                                 if (this.setTwoferHomeRun(d.id, p.output, val)) {
@@ -384,13 +384,13 @@ class _DockCableSheets {
                 const name = typed || (first.s && first.s.name) || this.distroBoxName(d, p.n);
                 const value = (first.layer.powerSocaLengths || {})[first.m.soca]
                     || (first.s && first.s.length) || '';
-                const home = this._distroListTable(['cable', 'length'], [{
-                    cells: ['home run'],
+                const home = this._distroListTable([_t('cable'), _t('length')], [{
+                    cells: [_t('home run')],
                     len: {
                         key: `power-soca-length-${first.layer.id}-${first.m.soca}`,
                         value,
-                        title: `The home-run length of this ${p.typeName}, one run for every `
-                            + `screen sharing it, in ${unitWord}.`
+                        title: _t('The home-run length of this {type}, one run for every screen sharing it, in {unit}.',
+                                  { type: p.typeName, unit: unitWord })
                             + this.cableStockHint(value, p.homeKind),
                         // every member at once, as the multi's header writes it
                         commit: (val) => {
@@ -421,8 +421,8 @@ class _DockCableSheets {
                             len: {
                                 key: `direct-length-${l.id}-${h.soca}`,
                                 value,
-                                title: `The cable from ${this.distroBoxName(d, box.number)} to `
-                                    + `${l.name}, in ${unitWord}.`
+                                title: _t('The cable from {output} to {screen}, in {unit}.',
+                                          { output: this.distroBoxName(d, box.number), screen: l.name, unit: unitWord })
                                     + this.cableStockHint(value, 'direct'),
                                 commit: (val) => {
                                     if (this.setSocaLength(l, h.soca, val)) this._distroListCommitted();
@@ -443,7 +443,7 @@ class _DockCableSheets {
                     const boxes = rows.some(r => r.box);
                     if (!boxes) rows.forEach(r => { delete r.plug; });
                     section(p.heading, `direct:${p.rowId}`, [this._distroListTable(
-                        ['no.', 'circuit', 'screen', 'cable', ...(boxes ? ['connector'] : [])], rows)]);
+                        [_t('no.'), _t('circuit'), _t('screen'), _t('cable'), ...(boxes ? [_t('connector')] : [])], rows)]);
                 }
             }
         });
@@ -488,17 +488,14 @@ class _DockCableSheets {
         btn.classList.toggle('hw-dock-cablebtn-on', open);
         btn.setAttribute('aria-pressed', String(open));
         btn.setAttribute('aria-label', open
-            ? 'Close every distro\'s cable list'
-            : 'Open every distro\'s cable list');
+            ? _t("Close every distro's cable list")
+            : _t("Open every distro's cable list"));
         btn.dataset.tooltip = !any
-            ? 'Cable lists, Opens every distro\'s cable list at once. Add a '
-                + 'distro and there is one to open.'
+            ? _t("Cable lists, Opens every distro's cable list at once. Add a distro and there is one to open.")
             : open
-                ? 'Cable lists, Every distro\'s cable list is open. Click to close '
-                    + 'them all. Each distro\'s own ≡ still opens or closes one.'
-                : 'Cable lists, Open every distro\'s cable list at once: power in, '
-                    + 'home runs and circuit cables. Each distro\'s own ≡ still '
-                    + 'opens or closes one.';
+                ? _t("Cable lists, Every distro's cable list is open. Click to close them all. Each distro's own ≡ still opens or closes one.")
+                : _t("Cable lists, Open every distro's cable list at once: power in, home runs and circuit cables. "
+                    + "Each distro's own ≡ still opens or closes one.");
     }
 
     // One box's sheet: the quick fills on top, then tail · circuit ·
@@ -521,7 +518,7 @@ class _DockCableSheets {
         const table = document.createElement('table');
         const thead = document.createElement('tr');
         // NO. is the circuit's number on this unit (the header names the unit).
-        ['no.', 'circuit', 'screen', 'cable', 'connector'].forEach(h => {
+        [_t('no.'), _t('circuit'), _t('screen'), _t('cable'), _t('connector')].forEach(h => {
             const th = document.createElement('th');
             th.textContent = h;
             thead.appendChild(th);
@@ -566,7 +563,7 @@ class _DockCableSheets {
                 td0.textContent = String(t);
                 tr.appendChild(td0);
                 const td1 = document.createElement('td');
-                td1.textContent = 'free';
+                td1.textContent = _t('free');
                 td1.colSpan = 4;
                 tr.appendChild(td1);
                 table.appendChild(tr);
@@ -606,7 +603,7 @@ class _DockCableSheets {
                 ft.dataset.lrdField = `power-cable-ft-${layer.id}-${h.circuit}`;
                 // The field keeps what was typed; the tooltip says how the
                 // show's cable stock writes it out (cableStockHint).
-                ft.title = `Length in ${this.cableUnitWord()}. Blank = no cable.`
+                ft.title = _t('Length in {unit}. Blank = no cable.', { unit: this.cableUnitWord() })
                     + this.cableStockHint(stored && stored.ft, 'circuit');
                 td3.appendChild(ft);
                 td3.appendChild(document.createTextNode(` ${this.cableUnitAbbr()}`));
@@ -630,7 +627,7 @@ class _DockCableSheets {
                 // Socapex 208V)" cut the box off (QA 1.6.0-beta.4). The
                 // plug and "default"; the title says what it follows.
                 blank.textContent = follows
-                    ? `${follows} (default)` : `follows ${typeName}`;
+                    ? _t('{connector} (default)', { connector: follows }) : _t('follows {type}', { type: typeName });
                 sel.appendChild(blank);
                 connectors.forEach(c => {
                     const o = document.createElement('option');
@@ -641,8 +638,7 @@ class _DockCableSheets {
                 sel.value = stored && stored.connector
                     && connectors.some(c => c.id === stored.connector)
                     ? stored.connector : '';
-                sel.title = `The plug on this cable. Follows the ${typeName} `
-                    + 'unless changed, so only the odd one needs picking.';
+                sel.title = _t('The plug on this cable. Follows the {type} unless changed, so only the odd one needs picking.', { type: typeName });
                 td4.appendChild(sel);
                 tr.appendChild(td4);
 
@@ -679,7 +675,7 @@ class _DockCableSheets {
         tot.className = 'hw-dock-cable-total';
         const tl = document.createElement('td');
         tl.colSpan = 3;
-        tl.textContent = `this ${typeName}`;
+        tl.textContent = _t('this {type}', { type: typeName });
         tot.appendChild(tl);
         const tv = document.createElement('td');
         tv.colSpan = 2;
@@ -692,7 +688,7 @@ class _DockCableSheets {
             count.textContent = `${v} × ${k}`;
             list.appendChild(count);
         });
-        if (!counts.size) list.textContent = 'no cables';
+        if (!counts.size) list.textContent = _t('no cables');
         tv.appendChild(list);
         tot.appendChild(tv);
         table.appendChild(tot);
@@ -709,7 +705,7 @@ class _DockCableSheets {
         const quick = document.createElement('div');
         quick.className = 'hw-dock-cable-quick';
         const cap = document.createElement('span');
-        cap.textContent = 'Quick fill:';
+        cap.textContent = _t('Quick fill:');
         quick.appendChild(cap);
         // The one write every fill on this sheet makes - a fixed button's
         // length, the typed one's, or null to forget: every held circuit
@@ -751,23 +747,24 @@ class _DockCableSheets {
         // unless the preference is 6' itself. In a meters show the same
         // two in meters: the preference (3 m as shipped) and 2 m (6' to
         // the nearest meter).
-        const boxNote = boxes.length ? ' Breakout box cables are left alone.' : '';
+        // what every fill's title ends on
+        const ending = (boxes.length ? ` ${_t('Breakout box cables are left alone.')}` : '') + ` ${_t('One undo step.')}`;
+        const gets = (ft) => _t('Every circuit with panels on this {type} gets a {length} cable. Empty circuits are left alone.',
+                                { type: typeName, length: this.cableLengthWords(ft) }) + ending;
         const prefFt = this.defaultPowerCableFt();
         const second = this.cableUnit() === 'm' ? 2 : 6;
-        quick.appendChild(fill(`all ${this.cableLengthText(prefFt)}`, prefFt,
-            `Every circuit with panels on this ${typeName} gets a ${this.cableLengthWords(prefFt)} cable. Empty circuits are left alone.${boxNote} One undo step.`));
+        quick.appendChild(fill(_t('all {length}', { length: this.cableLengthText(prefFt) }), prefFt, gets(prefFt)));
         if (prefFt !== second) {
-            quick.appendChild(fill(`all ${this.cableLengthText(second)}`, second,
-                `Every circuit with panels on this ${typeName} gets a ${this.cableLengthWords(second)} cable. Empty circuits are left alone.${boxNote} One undo step.`));
+            quick.appendChild(fill(_t('all {length}', { length: this.cableLengthText(second) }), second, gets(second)));
         }
-        quick.appendChild(fill('none', null,
-            `Every circuit on this ${typeName} forgets its cable.${boxNote} One undo step.`));
+        quick.appendChild(fill(_t('none'), null,
+            _t('Every circuit on this {type} forgets its cable.', { type: typeName }) + ending));
         // ...and a length of the user's own, after the fixed ones ("adding
         // quick fill of any length I choose would be nice for cable
         // sheets", 2026-09-24): the same write as the buttons beside it.
-        this._cableQuickAny(quick, `power-cable-fill-any-${d.id}-${n}`, 'all',
-            `Every circuit with panels on this ${typeName} gets the typed length. Empty circuits are left alone.`
-            + `${boxNote} One undo step.`, apply);
+        this._cableQuickAny(quick, `power-cable-fill-any-${d.id}-${n}`, _t('all'),
+            _t('Every circuit with panels on this {type} gets the typed length. Empty circuits are left alone.', { type: typeName })
+            + ending, apply);
         sheet.insertBefore(quick, table);
         return sheet;
     }
@@ -789,8 +786,7 @@ class _DockCableSheets {
         box.className = 'hw-dock-cable-ft';
         box.value = memo[key] ? String(memo[key]) : '';
         box.dataset.lrdField = key;
-        box.title = `A length of your own, in ${this.cableUnitWord()}. Enter, or the button `
-            + 'beside it, fills with it.';
+        box.title = _t('A length of your own, in {unit}. Enter, or the button beside it, fills with it.', { unit: this.cableUnitWord() });
         const go = () => {
             // read the way every typed length is: "30m" in a feet show
             // fills with 98.4, said; text that is no length is refused
@@ -798,7 +794,7 @@ class _DockCableSheets {
             const ft = read.n;
             if (!read.ok || ft === null) {
                 box.value = memo[key] ? String(memo[key]) : '';
-                if (read.ok) this._dockSay(`Type a length in ${this.cableUnitWord()} first.`);
+                if (read.ok) this._dockSay(_t('Type a length in {unit} first.', { unit: this.cableUnitWord() }));
                 return;
             }
             memo[key] = ft;
@@ -906,9 +902,9 @@ class _DockCableSheets {
             + (open ? ' hw-dock-cablebtn-on' : '');
         btn.textContent = '≡';
         btn.title = open
-            ? 'Cable sheet. Click to show the chips again.'
-            : 'Cable sheet: snakes and home runs per port, for the '
-                + 'paperwork. Click to flip into the sheet.';
+            ? _t('Cable sheet. Click to show the chips again.')
+            : _t('Cable sheet: snakes and home runs per port, for the '
+                + 'paperwork. Click to flip into the sheet.');
         btn.dataset.lrdField = `data-cable-sheet-${owner.id}`;
         btn.addEventListener('click', (e) => {
             e.stopPropagation();
@@ -1054,11 +1050,11 @@ class _DockCableSheets {
         sheet.dataset.lrdCableSheet = `${owner.kind}:${owner.id}`;
         // what each column needs for its text to read whole, in px
         // (_dockLineUpSheets)
-        const need = { port: 0, screen: 0, snake: SNAKE_FACE_PX + this._sheetTextPx('None') };
+        const need = { port: 0, screen: 0, snake: SNAKE_FACE_PX + this._sheetTextPx(_t('None')) };
         sheet.lrdColumnNeed = need;
         const table = document.createElement('table');
         const thead = document.createElement('tr');
-        ['', 'port', 'screen', 'home run', 'snake'].forEach(h => {
+        ['', _t('port'), _t('screen'), _t('home run'), _t('snake')].forEach(h => {
             const th = document.createElement('th');
             th.textContent = h;
             thead.appendChild(th);
@@ -1140,8 +1136,8 @@ class _DockCableSheets {
         const whoDetail = (at, n) => {
             const occ = this._portOccupants(at.cardId, n);
             if (!occ.length) return '';
-            return [...new Set(occ.map(o => `${o.name}${o.role === 'return'
-                ? ` P${o.number} return` : ''}`))].join(', ');
+            return [...new Set(occ.map(o => (o.role === 'return'
+                ? _t('{screen} P{number} return', { screen: o.name, number: o.number }) : `${o.name}`)))].join(', ');
         };
         // The cell wears its full text as a title too, and a row whose
         // detail says more than its cell - a return end - carries it on
@@ -1204,8 +1200,7 @@ class _DockCableSheets {
                     m => this._cableTickedMember(m));
                 td0.appendChild(tick(
                     `data-snake-tick-${owner.id}-s-${snake.id}`, all,
-                    'Check the whole snake, wherever its sockets sit, for '
-                    + 'Unsnake above.',
+                    _t('Check the whole snake, wherever its sockets sit, for Unsnake above.'),
                     (on) => members.forEach(
                         m => this._setCableTickMember(m, on))));
                 tr.appendChild(td0);
@@ -1221,15 +1216,14 @@ class _DockCableSheets {
                 name.type = 'text';
                 name.className = 'hw-dock-cable-name';
                 name.value = snake.name || '';
-                name.placeholder = 'name';
+                name.placeholder = _t('name');
                 // Sized to its text, the header name fields' rule: a
                 // longer name grows the field ("if we pass a threshold
                 // then grow like option B").
                 name.size = Math.max(6, (snake.name || '').length + 1);
                 name.dataset.lrdField = `data-snake-name-${owner.id}-${snake.id}`;
-                name.title = 'The snake’s name: what the packet and '
-                    + 'the tag on the map print. Typed names win over the '
-                    + 'SNAKE A default.';
+                name.title = _t('The snake’s name: what the packet and the tag on the map print. '
+                    + 'Typed names win over the SNAKE A default.');
                 name.addEventListener('change', () => {
                     this.setSnake(snake.id, { name: name.value },
                                   'Rename Snake').then(after);
@@ -1254,9 +1248,11 @@ class _DockCableSheets {
                     const also = this._sheetFit(rest, `min(22ch, ${rest.textContent.length}ch + 1px)`);
                     also.classList.add('hw-dock-cable-snake-away');
                     portNeed += 6 + this._sheetTextPx(rest.textContent, SHEET_MONO);
-                    also.title = 'This snake also holds these sockets, on '
-                        + `another ${this.showUnitOrBox()}. Its name and home run are `
-                        + 'the same row there.';
+                    also.title = this.unitText(this.showUnitWord(), {
+                        card: _tk('This snake also holds these sockets, on another card or box. Its name and home run are the same row there.'),
+                        processor: _tk('This snake also holds these sockets, on another processor or box. Its name and home run are the same row there.'),
+                        both: _tk('This snake also holds these sockets, on another card, processor or box. Its name and home run are the same row there.'),
+                    });
                     line.appendChild(also);
                 }
                 need.port = Math.max(need.port, portNeed);
@@ -1274,8 +1270,7 @@ class _DockCableSheets {
                 tr.appendChild(td2);
                 const ft = ftInput(`data-snake-ft-${owner.id}-${snake.id}`,
                                    snake.ft,
-                                   `The snake’s home run in ${this.cableUnitWord()}. `
-                                   + 'Blank = no length.'
+                                   _t('The snake’s home run in {unit}. Blank = no length.', { unit: this.cableUnitWord() })
                                    + this.cableStockHint(snake.ft, 'data'));
                 ft.addEventListener('change', () => {
                     this.setSnake(snake.id, { ft: ft.value.trim() },
@@ -1297,10 +1292,8 @@ class _DockCableSheets {
             if (!own) td0.appendChild(tick(
                 `data-snake-tick-${owner.id}-${n}`,
                 this._cableTicked(owner, n),
-                snake ? 'Check, then Unsnake above to take this port out of '
-                        + 'its snake.'
-                    : 'Check, then Snake above to form a snake of the checked '
-                        + 'ports.',
+                snake ? _t('Check, then Unsnake above to take this port out of its snake.')
+                    : _t('Check, then Snake above to form a snake of the checked ports.'),
                 (on) => this._setCableTick(owner, n, on)));
             tr.appendChild(td0);
             const td1 = document.createElement('td');
@@ -1310,13 +1303,13 @@ class _DockCableSheets {
                 ? this._dockLoopBackedName((this._dockFindCard(owner.cardId) || {}).card, port)
                 : '';
             td1.textContent = backs
-                ? `${spoken} · backs up ${port.label || backs}`
+                ? _t('{port} · backs up {other}', { port: spoken, other: port.label || backs })
                 : (port.label ? `${spoken} · ${port.label}` : String(spoken));
             need.port = Math.max(need.port,
                 this._sheetTextPx(td1.textContent, SHEET_MONO) + (snake ? 13 : 0));
             tr.appendChild(td1);
             const td2 = document.createElement('td');
-            who(td2, tr, whoOf(owner, n) || (occupied ? '' : 'free'),
+            who(td2, tr, whoOf(owner, n) || (occupied ? '' : _t('free')),
                 whoDetail(owner, n));
             tr.appendChild(td2);
             // The same store on both kinds of row: a loose port's entry is
@@ -1329,12 +1322,9 @@ class _DockCableSheets {
             const ft = ftInput(`data-cable-ft-${owner.id}-${own || n}`,
                                stored && stored.ft,
                                (snake
-                                   ? 'Extension from the snake to this '
-                                     + `panel, in ${this.cableUnitWord()}: the shorter cable `
-                                     + 'a snake’s fan-out sometimes needs. '
-                                     + 'Blank = none.'
-                                   : `This port’s own home run in ${this.cableUnitWord()}. `
-                                     + 'Blank = no cable.')
+                                   ? _t('Extension from the snake to this panel, in {unit}: the shorter cable a snake’s fan-out sometimes needs. Blank = none.',
+                                        { unit: this.cableUnitWord() })
+                                   : _t('This port’s own home run in {unit}. Blank = no cable.', { unit: this.cableUnitWord() }))
                                + this.cableStockHint(stored && stored.ft, 'data'));
             const commit = () => this.setPortCable(owner, own || n, {
                 ft: ft.value.trim(),
@@ -1342,7 +1332,7 @@ class _DockCableSheets {
             }).then(after);
             ft.addEventListener('change', commit);
             walk(ft);
-            tr.appendChild(runCell(snake ? 'ext' : '', ft));
+            tr.appendChild(runCell(snake ? _t('ext') : '', ft));
             // The port's Snake picker, like a box link's TAC pick (owner,
             // 2026-12-21: "Pick a snake per port, like TAC"). A backup
             // output's own cable rides no snake, so its cell is empty.
@@ -1392,18 +1382,18 @@ class _DockCableSheets {
             quick.appendChild(g);
             return g;
         };
-        const ticked = group('With checked:');
+        const ticked = group(_t('With checked:'));
         // ONE snake of EVERY checked socket in the tray - this sheet's and
         // any other's. "Any sockets, any device" (2026-09-09): the checkboxes
         // are the gesture, and the button they are pressed on is only
         // where the hand happened to be.
-        ticked.appendChild(button('Snake', `data-cable-snake-${owner.id}`,
-            `Form one snake of every checked port, on this ${this.unitWordForCard(owner.cardId)} or box or `
-            + 'any other. One name, one home run. One undo step.',
+        ticked.appendChild(button(_t('Snake'), `data-cable-snake-${owner.id}`,
+            _t('Form one snake of every checked port, on this {unit} or box or any other. One name, one home run. One undo step.',
+               { unit: this.unitWordForCard(owner.cardId) }),
             () => {
                 const members = this._allTickedMembers();
                 if (members.length < 1) {
-                    this._dockSay('Check the ports first, then Snake.');
+                    this._dockSay(_t('Check the ports first, then Snake.'));
                     return;
                 }
                 const away = members.filter(
@@ -1413,23 +1403,25 @@ class _DockCableSheets {
                 this._clearAllCableTicks();
                 this.snakePorts(members).then(() => {
                     if (away) {
-                        this._dockSay(`Snaked ${members.length} ports, `
-                            + `${away} of them on another ${this.showUnitOrBox()}.`);
+                        this._dockSay(this.unitText(this.showUnitWord(), {
+                            card: _tk('Snaked {ports} ports, {away} of them on another card or box.'),
+                            processor: _tk('Snaked {ports} ports, {away} of them on another processor or box.'),
+                            both: _tk('Snaked {ports} ports, {away} of them on another card, processor or box.'),
+                        }, { ports: members.length, away }));
                     }
                     after();
                 });
             }));
-        ticked.appendChild(button('Unsnake', `data-cable-loosen-${owner.id}`,
-            `Take every checked port out of its snake, on this ${this.unitWordForCard(owner.cardId)} or box `
-            + 'or any other. One undo step.',
+        ticked.appendChild(button(_t('Unsnake'), `data-cable-loosen-${owner.id}`,
+            _t('Take every checked port out of its snake, on this {unit} or box or any other. One undo step.',
+               { unit: this.unitWordForCard(owner.cardId) }),
             () => {
                 const members = this._allTickedMembers().filter(m => {
                     const at = this._dataCableOwner(m.kind, m.id);
                     return at && this.dataPortSnake(at, m.socket);
                 });
                 if (!members.length) {
-                    this._dockSay('Check a port that is in a snake, then '
-                        + 'Unsnake.');
+                    this._dockSay(_t('Check a port that is in a snake, then Unsnake.'));
                     return;
                 }
                 if (this._snakeLoosenRefused(members)) return;
@@ -1440,35 +1432,33 @@ class _DockCableSheets {
         // checked' - adding a length for all checked boxes only",
         // 2026-09-24): each checked row gets what its own field would
         // take - a loose port its home run, a snaked one its extension.
-        this._cableQuickAny(ticked, `data-cable-ticked-fill-${owner.id}`, 'Fill',
-            `Every checked port on this ${this.unitWordForCard(owner.cardId)} or box gets the typed length: `
-            + 'a loose port as its home run, a snaked port as its extension. '
-            + 'One undo step.',
+        this._cableQuickAny(ticked, `data-cable-ticked-fill-${owner.id}`, _tc('Fill', 'verb'),
+            _t('Every checked port on this {unit} or box gets the typed length: a loose port as its home run, '
+                + 'a snaked port as its extension. One undo step.', { unit: this.unitWordForCard(owner.cardId) }),
             (ft) => this.fillTickedPortCables(owner, ft, ports).then(after));
         const sp = document.createElement('span');
         sp.style.flex = '1';
         quick.appendChild(sp);
-        const fills = group('Quick fill:');
+        const fills = group(_t('Quick fill:'));
         // The fill's length is the Loose port cable preference (100' /
         // 30 m as shipped) - read here, where the cables are made.
         const fillFt = this.defaultLoosePortCableFt();
-        fills.appendChild(button(`all ${this.cableLengthText(fillFt)}`, `data-cable-fill-${owner.id}-${fillFt}`,
-            `Every port here with a screen on it, backups included, gets a `
-            + `${this.cableLengthWords(fillFt)} home run. Empty ports and snakes are left `
-            + 'alone. One undo step.',
+        fills.appendChild(button(_t('all {length}', { length: this.cableLengthText(fillFt) }), `data-cable-fill-${owner.id}-${fillFt}`,
+            _t('Every port here with a screen on it, backups included, gets a {length} home run. '
+                + 'Empty ports and snakes are left alone. One undo step.', { length: this.cableLengthWords(fillFt) }),
             () => this.fillPortCables(owner, fillFt, ports).then(after)));
-        fills.appendChild(button('none', `data-cable-fill-${owner.id}-none`,
-            'Every port here forgets its cable, backups and empty ports '
-            + 'included; snakes keep theirs. One undo step.',
+        fills.appendChild(button(_t('none'), `data-cable-fill-${owner.id}-none`,
+            _t('Every port here forgets its cable, backups and empty ports '
+                + 'included; snakes keep theirs. One undo step.'),
             () => this.fillPortCables(owner, null, ports).then(after)));
         // ...and a length of the user's own, the loose ports' fill with
         // the typed length ("this should just be for extensions for
         // individual ports or circuits", 2026-09-24): snakes keep theirs,
         // as the fixed buttons leave them.
-        this._cableQuickAny(fills, `data-cable-fill-any-${owner.id}`, 'all',
-            'Every port here with a screen on it, backups included, gets the '
-            + 'typed length as its home run. Empty ports and snakes are left '
-            + 'alone. One undo step.',
+        this._cableQuickAny(fills, `data-cable-fill-any-${owner.id}`, _t('all'),
+            _t('Every port here with a screen on it, backups included, gets the '
+                + 'typed length as its home run. Empty ports and snakes are left '
+                + 'alone. One undo step.'),
             (ft) => this.fillPortCables(owner, ft, ports).then(after));
         // A box's fiber is the sheet's FIRST block, above the quick fills
         // and the ports (2026-09-25) - a fact of the box, not of a port, so
@@ -1497,9 +1487,9 @@ class _DockCableSheets {
         sel.className = 'hw-dock-cable-connector hw-dock-snake-select';
         sel.dataset.lrdField = `data-snake-pick-${owner.id}-${socket}`;
         sel.title = (snake ? `${this.snakeChoiceText(snake)}. ` : '')
-            + 'The snake this port rides. Pick a snake to make this port '
-            + 'another channel of it, with its name and home run, or New snake '
-            + 'to start one. One undo step.';
+            + _t('The snake this port rides. Pick a snake to make this port '
+                + 'another channel of it, with its name and home run, or New snake '
+                + 'to start one. One undo step.');
         const opt = (value, label) => {
             const o = document.createElement('option');
             o.value = value;
@@ -1515,9 +1505,9 @@ class _DockCableSheets {
         const choices = this.snakeChoices();
         choices.forEach(c => opt(c.id, c.text));
         if (choices.length) gap();
-        opt('new', 'New snake');
+        opt('new', _t('New snake'));
         gap();
-        opt('', 'None');
+        opt('', _t('None'));
         sel.value = snake ? snake.id : '';
         const face = document.createElement('span');
         face.className = 'hw-dock-snake-face';
@@ -1527,7 +1517,7 @@ class _DockCableSheets {
             const hit = choices.find(c => at && c.id === at.value);
             // the name may hold a " · " of its own: only what follows it
             // is the size and the units
-            const name = hit ? (hit.snake.name || 'snake') : (at ? at.textContent : '');
+            const name = hit ? (hit.snake.name || _t('snake')) : (at ? at.textContent : '');
             const rest = hit ? hit.text.slice(name.length).split(' · ').filter(Boolean) : [];
             face.replaceChildren(...[name, ...rest.map(t => ` · ${t}`)].map(t => {
                 const piece = document.createElement('span');
@@ -1616,24 +1606,26 @@ class _DockCableSheets {
         if (pair) {
             const lead = pair.nears[0];
             head.appendChild(text('hw-dock-cable-fiber-cap',
-                `Fiber · ${pair.nears.map(titleOf).join(', ')} ↔ `
-                + `${pair.fars.map(titleOf).join(', ')} (backup)`));
+                _t('Fiber · {boxes} ↔ {backups} (backup)', { boxes: pair.nears.map(titleOf).join(', '),
+                                                             backups: pair.fars.map(titleOf).join(', ') })));
             sec.dataset.lrdFiberLoop = [...pair.nears, ...pair.fars].map(b => b.id).join(':');
             if (lead && box.id !== lead.id
                     && this._dataCableSheetOpen({ kind: 'cvt', id: lead.id })) {
                 const row = line('hw-dock-fiber-bound');
                 row.appendChild(text('hw-dock-fiber-bound-text',
-                    `Set with ${titleOf(lead)} on its sheet.`));
+                    _t('Set with {box} on its sheet.', { box: titleOf(lead) })));
                 return sec;
             }
         } else {
-            const tag = box.copyRole === 'mirror' ? ' (mirror)'
-                : (box.duplicateOf && !box.backupOf && !this.boxLoopMixed(box) ? ' (copy)' : '');
+            const say = { box: titleOf(box) };
+            const named = box.copyRole === 'mirror' ? _t('Fiber · {box} (mirror)', say)
+                : (box.duplicateOf && !box.backupOf && !this.boxLoopMixed(box) ? _t('Fiber · {box} (copy)', say)
+                    : _t('Fiber · {box}', say));
             // a backup of the unit's own ports alone: which ones
             const hit = this._fiberAllBoxes().find(b => b.box.id === box.id);
             const loop = this.boxLoopText(box, hit ? hit.card.cvts : [], titleOf);
             head.appendChild(text('hw-dock-cable-fiber-cap',
-                `Fiber · ${titleOf(box)}${tag}${loop ? ` (${loop})` : ''}`));
+                `${named}${loop ? ` (${loop})` : ''}`));
         }
         const members = pair ? [...pair.nears, ...pair.fars] : [box];
         // The fiber's mode where the boxes state one (owner, 2026-11-04):
@@ -1643,15 +1635,14 @@ class _DockCableSheets {
         if (words) {
             const tag = text('hw-dock-fiber-mode', words);
             tag.dataset.lrdField = `fiber-mode-${box.id}`;
-            tag.title = 'The fiber this box takes. Single mode and multimode never share a fiber cable.';
+            tag.title = _t('The fiber this box takes. Single mode and multimode never share a fiber cable.');
             head.appendChild(tag);
         }
         members.forEach(m => {
             if (!m.bidiAllowed) return;
             const lab = document.createElement('label');
             lab.className = 'hw-dock-fiber-bidi';
-            lab.title = 'BiDi optics: each link takes ONE strand instead of '
-                + 'two. Switching it re-fits this box’s links.';
+            lab.title = _t('BiDi optics: each link takes ONE strand instead of two. Switching it re-fits this box’s links.');
             const cb = document.createElement('input');
             cb.type = 'checkbox';
             cb.checked = !!m.bidi;
@@ -1679,12 +1670,11 @@ class _DockCableSheets {
             const note = this.fiberLegacyNote(m);
             if (note && !this.fiberBoxHasLink(m)) {
                 const row = line('hw-dock-fiber-legacy');
-                row.appendChild(text('hw-dock-fiber-dim', pair ? `${titleOf(m)} note: ` : 'Note: '));
+                row.appendChild(text('hw-dock-fiber-dim', `${pair ? _t('{box} note:', { box: titleOf(m) }) : _t('Note:')} `));
                 row.appendChild(text('hw-dock-fiber-legacy-text', note));
-                row.title = 'What was typed on this box before fiber cables. It '
-                    + 'prints on the pull sheet until a link has a cable.';
-                button('Clear', `fiber-note-clear-${m.id}`,
-                    'Forget the typed note. One undo step.',
+                row.title = _t('What was typed on this box before fiber cables. It prints on the pull sheet until a link has a cable.');
+                button(_tc('Clear', 'verb'), `fiber-note-clear-${m.id}`,
+                    _t('Forget the typed note. One undo step.'),
                     () => this._processorRequest(this._fiberBoxUrl(m), 'PUT',
                         { fiberType: '', fiberFt: null }, 'Clear Fiber Note'), row);
             }
@@ -1706,8 +1696,8 @@ class _DockCableSheets {
                     // extension.
                     (l.link.strands || []).forEach((st, i) => row.appendChild(
                         this._dockBuildFiberStrandChip(m, l, st, i)));
-                    button('Edit', `fiber-edit-${m.id}-${l.key}`,
-                        `${l.cable.name}’s name, kind, channels and length.`,
+                    button(_t('Edit'), `fiber-edit-${m.id}-${l.key}`,
+                        _t('{cable}’s name, kind, channels and length.', { cable: l.cable.name }),
                         () => {
                             const open = this._fiberEdit && this._fiberEdit.boxId === m.id
                                 && this._fiberEdit.key === l.key;
@@ -1741,19 +1731,20 @@ class _DockCableSheets {
                     if (isMtp) {
                         const word = this.fiberMtpPolarityWord(l.cable);
                         const tag = text('hw-dock-fiber-dim hw-dock-fiber-polarity',
-                            legs || !stored.length ? word : `${word} · processor legs · ${MTP_SEE_MAP}`);
+                            legs || !stored.length ? word
+                                : _t('{polarity} · processor legs · {note}', { polarity: word, note: _t(MTP_SEE_MAP) }));
                         tag.dataset.lrdField = `fiber-polarity-${m.id}-${l.key}`;
                         tag.title = legs || !stored.length
-                            ? `${l.cable.name}’s polarity. The legs shown are the ones at this box, `
-                              + 'in the order they plug in here. Edit changes it.'
-                            : `${l.cable.name} has no documented map for ${l.cable.strands} fibers in `
-                              + `${word}, so the legs at this box are not printed: these are the `
-                              + 'strands at the processor. Read the legs here off the cable’s own map.';
+                            ? _t('{cable}’s polarity. The legs shown are the ones at this box, in the order they plug in here. Edit changes it.',
+                                 { cable: l.cable.name })
+                            : _t('{cable} has no documented map for {n} fibers in {polarity}, so the legs at this box are not printed: '
+                                + 'these are the strands at the processor. Read the legs here off the cable’s own map.',
+                                { cable: l.cable.name, n: l.cable.strands, polarity: word });
                         row.appendChild(tag);
                     }
-                    button('Edit', `fiber-edit-${m.id}-${l.key}`,
-                        `${l.cable.name}’s name, strand count, `
-                        + (isMtp ? 'polarity, length' : 'length, ends') + ' and strand names.',
+                    button(_t('Edit'), `fiber-edit-${m.id}-${l.key}`,
+                        isMtp ? _t('{cable}’s name, strand count, polarity, length and strand names.', { cable: l.cable.name })
+                            : _t('{cable}’s name, strand count, length, ends and strand names.', { cable: l.cable.name }),
                         () => {
                             const open = this._fiberEdit && this._fiberEdit.boxId === m.id
                                 && this._fiberEdit.key === l.key;
@@ -1761,16 +1752,15 @@ class _DockCableSheets {
                             this.renderHardwareDock();
                         }, row);
                     // every strand of the cable, to swap links or mark one bad
-                    button('Strands', `fiber-strands-${m.id}-${l.key}`,
-                        `See every strand of ${l.cable.name}: swap them, or mark one bad.`,
+                    button(_t('Strands'), `fiber-strands-${m.id}-${l.key}`,
+                        _t('See every strand of {cable}: swap them, or mark one bad.', { cable: l.cable.name }),
                         () => this.openStrands(l.cable.id), row);
                     // A TAC or an MTP may need an extension to reach the
                     // box's port (owner, 2026-11-02): "+ Extension" adds
                     // one to THIS link; its line follows the row.
                     if (this.fiberCableIsStranded(l.cable) && !this.fiberLinkExtension(l)) {
-                        button('+ Extension', `fiber-ext-add-${m.id}-${l.key}`,
-                            `A fan-out or patch between ${l.cable.name}’s end and `
-                            + `${l.title}. One undo step.`,
+                        button(_t('+ Extension'), `fiber-ext-add-${m.id}-${l.key}`,
+                            _t('A fan-out or patch between {cable}’s end and {link}. One undo step.', { cable: l.cable.name, link: l.title }),
                             () => this.setFiberExtension(m, l.key, {}, 'Add Fiber Extension'), row);
                     }
                 }
@@ -1807,13 +1797,17 @@ class _DockCableSheets {
         line.dataset.lrdMtpEnd = `${box.id}:${l.key}:${end}`;
         const cap = document.createElement('span');
         cap.className = 'hw-dock-fiber-dim hw-dock-fiber-ext-cap';
-        cap.textContent = `${l.title} ${MTP_END_WORDS[end].toLowerCase()} · MTP breakout to`;
+        cap.textContent = end === 'box' ? _t('{link} box end · MTP breakout to', { link: l.title })
+            : _t('{link} processor end · MTP breakout to', { link: l.title });
         line.appendChild(cap);
         const pick = document.createElement('select');
         pick.className = 'hw-dock-cable-connector hw-dock-fiber-select';
         pick.dataset.lrdField = `fiber-mtp-to-${base}`;
-        pick.title = `What the MTP breakout at ${mtp.name}’s ${end} end turns it into. `
-            + 'One breakout serves every link there, so this changes it for all of them. One undo step.';
+        pick.title = end === 'box'
+            ? _t('What the MTP breakout at {cable}’s box end turns it into. '
+                + 'One breakout serves every link there, so this changes it for all of them. One undo step.', { cable: mtp.name })
+            : _t('What the MTP breakout at {cable}’s processor end turns it into. '
+                + 'One breakout serves every link there, so this changes it for all of them. One undo step.', { cable: mtp.name });
         MTP_BREAKOUT_CONNECTORS.forEach(v => {
             const o = document.createElement('option');
             o.value = v;
@@ -1825,7 +1819,7 @@ class _DockCableSheets {
         line.appendChild(pick);
         const lenItem = document.createElement('span');
         lenItem.className = 'hw-dock-fiber-field hw-dock-fiber-ext-len';
-        lenItem.appendChild(document.createTextNode('patch cable '));
+        lenItem.appendChild(document.createTextNode(`${_t('patch cable')} `));
         const ft = document.createElement('input');
         ft.type = 'text';
         ft.inputMode = 'decimal';
@@ -1834,8 +1828,9 @@ class _DockCableSheets {
         ft.dataset.lrdField = `fiber-mtp-ft-${base}`;
         const len = this.parseCableLength(patch.ft);
         ft.value = len !== null ? String(len) : '';
-        ft.title = `The patch cable's length from the MTP breakout to `
-            + `${end === 'box' ? l.title : 'the processor output'}, in ${this.cableUnitWord()}.`;
+        ft.title = end === 'box'
+            ? _t("The patch cable's length from the MTP breakout to {link}, in {unit}.", { link: l.title, unit: this.cableUnitWord() })
+            : _t("The patch cable's length from the MTP breakout to the processor output, in {unit}.", { unit: this.cableUnitWord() });
         ft.addEventListener('change', () => {
             const typed = ft.value.trim();
             if (!typed) { this.setMtpPatchLength(box, l.key, end, ''); return; }
@@ -1871,16 +1866,16 @@ class _DockCableSheets {
         const cap = document.createElement('span');
         cap.className = 'hw-dock-fiber-dim hw-dock-fiber-ext-cap';
         const mode = this.fiberModeWord(this.fiberCableMode(l.cable));
-        cap.textContent = `${l.title} extension` + (mode ? ` · ${mode}` : '');
+        cap.textContent = _t('{link} extension', { link: l.title }) + (mode ? ` · ${mode}` : '');
         line.appendChild(cap);
         const kind = document.createElement('select');
         kind.className = 'hw-dock-cable-connector hw-dock-fiber-select';
         kind.dataset.lrdField = `fiber-ext-kind-${base}`;
-        kind.title = 'A fan-out (breakout harness) or a plain duplex patch.';
+        kind.title = _t('A fan-out (breakout harness) or a plain duplex patch.');
         FIBER_EXTENSION_KINDS.forEach(([v, t]) => {
             const o = document.createElement('option');
             o.value = v;
-            o.textContent = t;
+            o.textContent = _t(t);
             kind.appendChild(o);
         });
         kind.value = ext.kind;
@@ -1895,23 +1890,25 @@ class _DockCableSheets {
                 key, value, title, write, options: FIBER_EXTENSION_CONNECTORS,
                 className: 'hw-dock-fiber-text hw-dock-fiber-ext-end',
             });
-            into.appendChild(this._sheetRoomy(wrap, value || hint, 15, SHEET_FIELD_PX + 14));
+            // (outside English the blank's own word asks for its room too)
+            const blank = lrdI18n.lang() === 'en' ? '' : into === line ? _t('trunk end') : _t('box end');
+            into.appendChild(this._sheetRoomy(wrap, value || hint || blank, 15, SHEET_FIELD_PX + 14));
             return field;
         };
         const own = this.fiberCableEndText(l.cable);
         const trunk = end(`fiber-ext-trunk-${base}`, ends.trunk,
-            `The connector at ${l.cable.name}’s end.`
-            + (own ? ` Blank reads ${own}, the trunk’s own.` : ''),
+            own ? _t('The connector at {cable}’s end. Blank reads {connector}, the trunk’s own.', { cable: l.cable.name, connector: own })
+                : _t('The connector at {cable}’s end.', { cable: l.cable.name }),
             // the trunk's own connector, typed again, is stored as blank
             // so it keeps following the trunk
             (v) => put({ trunkEnd: v === own ? '' : v }), line, own);
-        trunk.placeholder = own || 'trunk end';
+        trunk.placeholder = own || _t('trunk end');
         // "to" folds with the box end, never left at the end of a line
         const toItem = document.createElement('span');
         toItem.className = 'hw-dock-fiber-field hw-dock-fiber-ext-to';
-        toItem.appendChild(document.createTextNode('to'));
-        end(`fiber-ext-box-${base}`, ends.box, `The connector at ${l.title}.`,
-            (v) => put({ boxEnd: v }), toItem).placeholder = 'box end';
+        toItem.appendChild(document.createTextNode(_tc('to', 'before the box end of an extension')));
+        end(`fiber-ext-box-${base}`, ends.box, _t('The connector at {link}.', { link: l.title }),
+            (v) => put({ boxEnd: v }), toItem).placeholder = _t('box end');
         line.appendChild(toItem);
         const ft = document.createElement('input');
         ft.type = 'text';
@@ -1921,7 +1918,7 @@ class _DockCableSheets {
         ft.dataset.lrdField = `fiber-ext-ft-${base}`;
         const len = this.parseCableLength(ext.ft);
         ft.value = len !== null ? String(len) : '';
-        ft.title = `The extension's length in ${this.cableUnitWord()}.`;
+        ft.title = _t("The extension's length in {unit}.", { unit: this.cableUnitWord() });
         ft.addEventListener('change', () => {
             // read the way every typed length is (readTypedLength)
             const read = this.readTypedLength(ft.value.trim(), 'extension');
@@ -1941,8 +1938,8 @@ class _DockCableSheets {
         const rm = document.createElement('button');
         rm.type = 'button';
         rm.className = 'btn hw-dock-btn';
-        rm.textContent = 'Remove';
-        rm.title = 'Take this extension off the link. One undo step.';
+        rm.textContent = _t('Remove');
+        rm.title = _t('Take this extension off the link. One undo step.');
         rm.dataset.lrdField = `fiber-ext-remove-${base}`;
         rm.addEventListener('click', (e) => {
             e.stopPropagation();
@@ -1989,8 +1986,8 @@ class _DockCableSheets {
         caret.className = 'hw-dock-combo-caret';
         caret.tabIndex = -1;
         caret.dataset.lrdComboCaret = key;
-        caret.title = 'Show the list';
-        caret.setAttribute('aria-label', 'Show the list');
+        caret.title = _t('Show the list');
+        caret.setAttribute('aria-label', _t('Show the list'));
         wrap.appendChild(caret);
 
         let last = String(value || '').trim();
@@ -2159,8 +2156,8 @@ class _DockCableSheets {
         f.dataset.lrdField = `fiber-copper-name-${box.id}-${l.key}`;
         f.value = l.copper.name || '';
         f.placeholder = l.copper.copper;
-        f.title = `The name this ${l.copper.copper} run is labeled by, on the box's sheet, `
-            + 'the binder and the pull sheet. Blank gives it its default name back.';
+        f.title = _t("The name this {cable} run is labeled by, on the box's sheet, "
+            + 'the binder and the pull sheet. Blank gives it its default name back.', { cable: l.copper.copper });
         f.addEventListener('change', () => {
             const ft = l.copper.ft;
             this.setFiberLink(box, l.key, { copper: l.copper.copper, ft: ft == null ? null : ft,
@@ -2183,8 +2180,9 @@ class _DockCableSheets {
         const ft = this.parseCableLength(l.copper.ft);
         f.value = ft !== null ? String(ft) : '';
         const max = this.copperLinkMax(l.copper.copper);
-        f.title = `The ${l.copper.copper} run's length in ${this.cableUnitWord()}`
-            + (max ? `. ${this.copperLinkMaxWords(max)} is its 10G maximum.` : '.');
+        const say = { cable: l.copper.copper, unit: this.cableUnitWord(), max: max ? this.copperLinkMaxWords(max) : '' };
+        f.title = max ? _t("The {cable} run's length in {unit}. {max} is its 10G maximum.", say)
+            : _t("The {cable} run's length in {unit}.", say);
         f.addEventListener('change', () => {
             // read the way every typed length is (readTypedLength): the
             // other unit converted and said, text that is no length refused
@@ -2209,9 +2207,8 @@ class _DockCableSheets {
         const sel = document.createElement('select');
         sel.className = 'hw-dock-cable-connector hw-dock-fiber-select';
         sel.dataset.lrdField = `fiber-link-cable-${box.id}-${l.key}`;
-        sel.title = 'The cable this link takes. Picking one takes its next '
-            + 'free strands; click a strand to change it.'
-            + (box.copperLinks ? ' Or run it on Cat6A, Cat6 or Cat5e, alone or on a shared Cat snake.' : '');
+        sel.title = _t('The cable this link takes. Picking one takes its next free strands; click a strand to change it.')
+            + (box.copperLinks ? ` ${_t('Or run it on Cat6A, Cat6 or Cat5e, alone or on a shared Cat snake.')}` : '');
         const opt = (value, label) => {
             const o = document.createElement('option');
             o.value = value;
@@ -2246,7 +2243,7 @@ class _DockCableSheets {
         // would only refuse is never sent (beta.4 QA: a full TAC drew a
         // 400 and an odd toast).
         const strandedOpt = (c, label) => {
-            opt(c.id, fits(c) ? label : `${label} · full`);
+            opt(c.id, fits(c) ? label : _t('{cable} · full', { cable: label }));
             if (!fits(c)) sel.options[sel.options.length - 1].disabled = true;
         };
         // An empty backup link offers its primary's cable ON TOP, named as
@@ -2259,18 +2256,20 @@ class _DockCableSheets {
             const same = primary && (stranded.find(c => c.id === primary)
                 || connectors.find(c => c.id === primary) || snakes.find(c => c.id === primary));
             if (same) {
-                const port = (box.linkTitles || {})[pKey] || 'the primary';
-                strandedOpt(same, `${this.fiberCableOptionText(same)} · same as ${port}`);
+                const port = (box.linkTitles || {})[pKey];
+                const name = this.fiberCableOptionText(same);
+                strandedOpt(same, port ? _t('{cable} · same as {port}', { cable: name, port })
+                    : _t('{cable} · same as the primary', { cable: name }));
                 gap();
             }
         }
         stranded.forEach(c => strandedOpt(c, this.fiberCableOptionText(c)));
         connectors.forEach(c => opt(c.id, this.fiberCableOptionText(c)));
         if (sel.options.length) gap();
-        opt('new:tac', 'New TAC…');
-        opt('new:mtp', 'New MTP…');
-        opt('new:opticalcon-duo', 'New opticalCON DUO…');
-        opt('new:opticalcon-quad', 'New opticalCON QUAD…');
+        opt('new:tac', _t('New TAC…'));
+        opt('new:mtp', _t('New MTP…'));
+        opt('new:opticalcon-duo', _t('New opticalCON DUO…'));
+        opt('new:opticalcon-quad', _t('New opticalCON QUAD…'));
         // An XD's link may run on copper instead (its etherCON beside the
         // opticalCON DUO) - the 10G kinds, Cat6A and under.
         if (box.copperLinks) {
@@ -2281,10 +2280,10 @@ class _DockCableSheets {
             // then the Cat snakes, shared by the channel like a TAC
             // (owner, 2026-11-18), and the step that makes one
             snakes.forEach(c => strandedOpt(c, this.fiberCableOptionText(c)));
-            opt('new:cat-snake', 'New Cat snake…');
+            opt('new:cat-snake', _t('New Cat snake…'));
         }
         gap();
-        opt('', 'None');
+        opt('', _t('None'));
         sel.value = l.copper ? `cu:${l.copper.copper}` : (l.link ? l.link.cable : '');
         sel.addEventListener('change', () => {
             const v = sel.value;
@@ -2344,17 +2343,18 @@ class _DockCableSheets {
         const shown = leg != null ? leg : strand;
         const snake = this.fiberCableIsSnake(cable);
         chip.title = leg != null
-            ? `Leg ${leg} at this box: strand ${strand} of ${cable.name} at the processor, `
-              + `${mtpPolarityWord(this.fiberMtpPolarity(cable))}. Click to change it.`
-            : `${snake ? 'Channel' : 'Strand'} ${strand} of ${cable.name}. Click to change it.`;
+            ? _t('Leg {leg} at this box: strand {n} of {cable} at the processor, {polarity}. Click to change it.',
+                 { leg, n: strand, cable: cable.name, polarity: mtpPolarityWord(this.fiberMtpPolarity(cable)) })
+            : snake ? _t('Channel {n} of {cable}. Click to change it.', { n: strand, cable: cable.name })
+                : _t('Strand {n} of {cable}. Click to change it.', { n: strand, cable: cable.name });
         // a Cat snake's channel has no color, nor has a strand read by number
         if (!this.fiberCableIsPlain(cable)) chip.appendChild(this._fiberSwatch(shown, cable));
         const chipName = document.createElement('span');
         chipName.textContent = this.fiberStrandName(shown, cable);
         chip.appendChild(chipName);
         if (isBad) {
-            chip.appendChild(document.createTextNode('bad'));
-            chip.title = `Strand ${strand} of ${cable.name} is bad. Click to pick another.`;
+            chip.appendChild(document.createTextNode(_tc('bad', 'strand')));
+            chip.title = _t('Strand {n} of {cable} is bad. Click to pick another.', { n: strand, cable: cable.name });
         }
         const pickKey = `fiber-strand-pick-${box.id}-${l.key}-${i}`;
         const buildPick = () => {
@@ -2369,9 +2369,10 @@ class _DockCableSheets {
                 const who = users.get(n);
                 const mine = who && who.box.id === box.id && who.key === l.key;
                 const here = leg != null ? this.fiberFarStrand(n, cable) : null;
-                o.textContent = this.fiberStrandName(n, cable) + (here != null ? `, leg ${here} here` : '') + (who && !mine
+                const strandName = this.fiberStrandName(n, cable);
+                o.textContent = (here != null ? _t('{strand}, leg {leg} here', { strand: strandName, leg: here }) : strandName) + (who && !mine
                     ? ` · ${who.box.displayTitle || who.box.deviceName} · ${this.fiberLinkTitle(who.key, who.box)}` : '')
-                    + (bad.has(n) ? ' · bad' : '');
+                    + (bad.has(n) ? ` · ${_tc('bad', 'strand')}` : '');
                 o.disabled = (!!who && !mine) || (bad.has(n) && !mine);
                 sel.appendChild(o);
             }
@@ -2473,17 +2474,18 @@ class _DockCableSheets {
             if (wz.ft) body.ft = wz.ft;
             if (wz.connector) body.connector = wz.connector;
             this._fiberWizard = null;
-            this.createFiberCable(body, `New ${word}`);
+            // (the undo step's name, in English like every one)
+            this.createFiberCable(body, `New ${lrdI18n.within('en', () => this.fiberKindWord(wz.kind))}`);
         };
         const base = `fiber-new-${box.id}-${l.key}`;
         if (snake && wz.step === 'strands') {
             // A CAT SNAKE (owner, 2026-11-18): its kind and its channels -
             // 2, 4, 6 or any count typed - then its length.
-            cap.textContent = 'New Cat snake ·';
+            cap.textContent = `${_t('New Cat snake')} ·`;
             const kind = document.createElement('select');
             kind.className = 'hw-dock-cable-connector hw-dock-fiber-select';
             kind.dataset.lrdField = `${base}-copper`;
-            kind.title = 'The snake’s Cat kind. Each has its own 10G length.';
+            kind.title = _t('The snake’s Cat kind. Each has its own 10G length.');
             COPPER_LINK_KINDS.forEach(([k]) => {
                 const o = document.createElement('option');
                 o.value = k;
@@ -2497,35 +2499,35 @@ class _DockCableSheets {
             const take = (n) => {
                 const v = parseInt(n, 10);
                 if (!(Number.isFinite(v) && v >= 1 && String(v) === String(n).trim())) {
-                    this._dockSay('Type a whole number of channels, 1 or more.');
+                    this._dockSay(_t('Type a whole number of channels, 1 or more.'));
                     return;
                 }
                 step({ strands: v, step: 'ft' });
             };
             CAT_SNAKE_CHANNELS.forEach(n => button(String(n), `${base}-strands-${n}`,
-                `A ${this.snakeSizeText('', n)}.`, () => take(n)));
+                _t('A {snake}.', { snake: this.snakeSizeText('', n) }), () => take(n)));
             const f = field('number', `${base}-strands`, wz.strands, 'n', () => take(f.value));
             f.step = '1';
             f.min = '1';
-            button('Next', `${base}-strands-next`, 'On to the length.', () => take(f.value));
+            button(_t('Next'), `${base}-strands-next`, _t('On to the length.'), () => take(f.value));
         } else if (wz.step === 'strands') {
-            cap.textContent = `New ${word} · strands:`;
+            cap.textContent = _t('New {cable} · strands:', { cable: word });
             const take = (n) => {
                 const v = parseInt(n, 10);
                 if (!(Number.isFinite(v) && v >= 1 && String(v) === String(n).trim())) {
-                    this._dockSay('Type a whole number of strands, 1 or more.');
+                    this._dockSay(_t('Type a whole number of strands, 1 or more.'));
                     return;
                 }
                 step({ strands: v, step: 'ft' });
             };
             FIBER_STRAND_SUGGESTIONS.forEach(n => button(String(n), `${base}-strands-${n}`,
-                `A ${n}-strand ${word}.`, () => take(n)));
+                _t('A {n}-strand {cable}.', { n, cable: word }), () => take(n)));
             const f = field('number', `${base}-strands`, wz.strands, 'n', () => take(f.value));
             f.step = '1';
             f.min = '1';
-            button('Next', `${base}-strands-next`, 'On to the length.', () => take(f.value));
+            button(_t('Next'), `${base}-strands-next`, _t('On to the length.'), () => take(f.value));
         } else if (wz.step === 'ft') {
-            cap.textContent = snake ? `New ${this.catSnakeWord(wz)} · length:` : `New ${word} · length:`;
+            cap.textContent = _t('New {cable} · length:', { cable: snake ? this.catSnakeWord(wz) : word });
             const go = () => {
                 const read = this.readTypedLength(f.value.trim(), word);
                 if (!read.ok) return;
@@ -2543,22 +2545,22 @@ class _DockCableSheets {
             // Enter makes a Type A as it always did.
             if (wz.kind === 'mtp') div.appendChild(this._dockBuildMtpPolarity(
                 `${base}-polarity`, wz.polarity || 'A', (v) => { wz.polarity = v; }));
-            button(wz.kind === 'tac' ? 'Next' : 'Create', `${base}-ft-next`,
-                wz.kind === 'tac' ? 'On to the ends.' : `Make the ${snake ? 'snake' : word} on this link.`, go);
+            button(wz.kind === 'tac' ? _t('Next') : _t('Create'), `${base}-ft-next`,
+                wz.kind === 'tac' ? _t('On to the ends.')
+                    : snake ? _t('Make the snake on this link.') : _t('Make the {cable} on this link.', { cable: word }), go);
         } else {
-            cap.textContent = `New ${word} · ends:`;
+            cap.textContent = _t('New {cable} · ends:', { cable: word });
             TAC_CONNECTORS.forEach(c => button(c, `${base}-conn-${c.replace(/\s+/g, '-')}`,
-                `${c} on both ends. Makes the TAC on this link.`,
+                _t('{connector} on both ends. Makes the TAC on this link.', { connector: c }),
                 () => { wz.connector = c; create(); }));
-            const f = field('text', `${base}-conn`, wz.connector, 'other', () => {
+            const f = field('text', `${base}-conn`, wz.connector, _tc('other', 'connector'), () => {
                 wz.connector = f.value.trim();
                 create();
             });
             f.setAttribute('list', `hw-fiber-connectors-${box.id}`);
-            button('Create', `${base}-create`, 'Make the TAC on this link, ends as typed, '
-                + 'or none.', () => { wz.connector = f.value.trim(); create(); });
+            button(_t('Create'), `${base}-create`, _t('Make the TAC on this link, ends as typed, or none.'), () => { wz.connector = f.value.trim(); create(); });
         }
-        button('Cancel', `${base}-cancel`, 'Make nothing.', () => {
+        button(_t('Cancel'), `${base}-cancel`, _t('Make nothing.'), () => {
             this._fiberWizard = null;
             this.renderHardwareDock();
         });
@@ -2574,13 +2576,13 @@ class _DockCableSheets {
         lab.className = 'hw-dock-fiber-field';
         const s = document.createElement('span');
         s.className = 'hw-dock-fiber-dim';
-        s.textContent = 'polarity';
+        s.textContent = _t('polarity');
         lab.appendChild(s);
         const sel = document.createElement('select');
         sel.className = 'hw-dock-cable-connector hw-dock-fiber-select';
         sel.dataset.lrdField = key;
-        sel.title = 'The MTP trunk’s polarity, off its label. The legs printed at the '
-            + 'breakout box follow it. Most touring MTP is Type A.';
+        sel.title = _t('The MTP trunk’s polarity, off its label. The legs printed at the '
+            + 'breakout box follow it. Most touring MTP is Type A.');
         this.fiberMtpPolarities().forEach(p => {
             const o = document.createElement('option');
             o.value = p;
@@ -2620,7 +2622,7 @@ class _DockCableSheets {
             f.dataset.lrdField = key;
             return f;
         };
-        const name = field('name', this._sheetRoomy(
+        const name = field(_t('name'), this._sheetRoomy(
             input('text', `fiber-cable-name-${cable.id}`, cable.name), cable.name, 14));
         const snake = this.fiberCableIsSnake(cable);
         name.addEventListener('change', () => put({ name: name.value },
@@ -2634,24 +2636,24 @@ class _DockCableSheets {
         const type = document.createElement('select');
         type.className = 'hw-dock-cable-connector hw-dock-fiber-select';
         type.dataset.lrdField = `fiber-cable-type-${cable.id}`;
-        type.title = 'What this fiber is. Its patches stay on the same strands.';
+        type.title = _t('What this fiber is. Its patches stay on the same strands.');
         this.fiberTypeChoices(cable).forEach(c => type.appendChild(new Option(c.text, c.value)));
         type.value = this.fiberTypeValue(cable);
-        field('type', type).addEventListener('change', () => {
+        field(_t('type'), type).addEventListener('change', () => {
             // a refusal leaves the list on the type the fiber still has
             this.changeFiberType(cable, type.value).then(() => {
                 type.value = this.fiberTypeValue(this.getFiberCable(cable.id) || cable);
             });
         });
         if (this.fiberCableIsStranded(cable)) {
-            const n = field('strands', input('number', `fiber-cable-strands-${cable.id}`, cable.strands));
+            const n = field(_t('strands'), input('number', `fiber-cable-strands-${cable.id}`, cable.strands));
             n.min = '1';
             n.step = '1';
             n.addEventListener('change', () => {
                 const v = parseInt(n.value, 10);
                 if (!(Number.isFinite(v) && v >= 1)) {
                     n.value = String(cable.strands);
-                    this._dockSay('Type a whole number of strands, 1 or more.');
+                    this._dockSay(_t('Type a whole number of strands, 1 or more.'));
                     return;
                 }
                 put({ strands: v }, 'Set Fiber Strand Count');
@@ -2675,28 +2677,28 @@ class _DockCableSheets {
                 (v) => put({ polarity: v }, 'Set MTP Polarity')));
         }
         if (cable.kind === 'tac') {
-            const conn = field('ends', this._sheetRoomy(
+            const conn = field(_t('ends'), this._sheetRoomy(
                 input('text', `fiber-cable-connector-${cable.id}`, cable.connector), cable.connector, 14));
             conn.placeholder = 'ST, LC, LC duplex …';
             conn.setAttribute('list', `hw-fiber-connectors-${box.id}`);
             conn.addEventListener('change', () => put({ connector: conn.value.trim() }, 'Set Fiber Ends'));
-            field('plugs', this.fiberPlugsSelect(cable, `fiber-cable-plugs-${cable.id}`));
+            field(_t('plugs'), this.fiberPlugsSelect(cable, `fiber-cable-plugs-${cable.id}`));
         }
         const labels = document.createElement('select');
         labels.className = 'hw-dock-cable-connector hw-dock-fiber-select';
         labels.dataset.lrdField = `fiber-cable-labels-${cable.id}`;
-        [['colors', 'colors'], ['numbers', 'numbers']].forEach(([v, t]) => {
+        [['colors', _t('colors')], ['numbers', _t('numbers')]].forEach(([v, t]) => {
             const o = document.createElement('option');
             o.value = v;
             o.textContent = t;
             labels.appendChild(o);
         });
         labels.value = cable.labels === 'numbers' ? 'numbers' : 'colors';
-        field('strands read', labels).addEventListener('change',
+        field(_t('strands read'), labels).addEventListener('change',
             () => put({ labels: labels.value }, 'Set Strand Labels'));
         const sub = input('checkbox', `fiber-cable-subunits-${cable.id}`, '', 'hw-dock-fiber-check');
         sub.checked = !!cable.subunits;
-        field('sub-units of 12', sub).addEventListener('change',
+        field(_t('sub-units of 12'), sub).addEventListener('change',
             () => put({ subunits: sub.checked }, 'Set Strand Labels'));
         const names = document.createElement('div');
         names.className = 'hw-dock-fiber-names';
@@ -2708,7 +2710,7 @@ class _DockCableSheets {
             const f = input('text', `fiber-strand-name-${cable.id}-${n}`,
                 (cable.strandNames || {})[String(n)] || '');
             f.placeholder = fiberStrandName(n, plain);
-            f.title = `Strand ${n}'s name. Blank reads ${f.placeholder}.`;
+            f.title = _t("Strand {n}'s name. Blank reads {name}.", { n, name: f.placeholder });
             f.addEventListener('change', () => put(
                 { strandName: { strand: n, name: f.value } }, 'Rename Strand'));
             cell.appendChild(f);
@@ -2718,7 +2720,7 @@ class _DockCableSheets {
         const done = document.createElement('button');
         done.type = 'button';
         done.className = 'btn hw-dock-btn';
-        done.textContent = 'Done';
+        done.textContent = _t('Done');
         done.dataset.lrdField = `fiber-edit-done-${cable.id}`;
         done.addEventListener('click', (e) => {
             e.stopPropagation();
@@ -2744,15 +2746,15 @@ class _DockCableSheets {
             kind.appendChild(o);
         });
         kind.value = cable.copper || 'Cat6A';
-        field('kind', kind).addEventListener('change', () => put({ copper: kind.value }, 'Set Cat Snake Kind'));
-        const n = field('channels', input('number', `fiber-cable-strands-${cable.id}`, cable.strands));
+        field(_t('kind'), kind).addEventListener('change', () => put({ copper: kind.value }, 'Set Cat Snake Kind'));
+        const n = field(_t('channels'), input('number', `fiber-cable-strands-${cable.id}`, cable.strands));
         n.min = '1';
         n.step = '1';
         n.addEventListener('change', () => {
             const v = parseInt(n.value, 10);
             if (!(Number.isFinite(v) && v >= 1)) {
                 n.value = String(cable.strands);
-                this._dockSay('Type a whole number of channels, 1 or more.');
+                this._dockSay(_t('Type a whole number of channels, 1 or more.'));
                 return;
             }
             put({ strands: v }, 'Set Cat Snake Channels');
@@ -2761,8 +2763,8 @@ class _DockCableSheets {
             Number(cable.ft) > 0 ? cable.ft : '', 'hw-dock-cable-ft'));
         ft.inputMode = 'decimal';
         const max = this.copperLinkMax(cable.copper);
-        ft.title = `The snake's length in ${this.cableUnitWord()}`
-            + (max ? `. ${this.copperLinkMaxWords(max)} is its 10G maximum.` : '.');
+        const say = { unit: this.cableUnitWord(), max: max ? this.copperLinkMaxWords(max) : '' };
+        ft.title = max ? _t("The snake's length in {unit}. {max} is its 10G maximum.", say) : _t("The snake's length in {unit}.", say);
         ft.addEventListener('change', () => {
             const read = this.readTypedLength(ft.value.trim(), 'snake');
             if (!read.ok) return;
@@ -2771,7 +2773,7 @@ class _DockCableSheets {
         const done = document.createElement('button');
         done.type = 'button';
         done.className = 'btn hw-dock-btn';
-        done.textContent = 'Done';
+        done.textContent = _t('Done');
         done.dataset.lrdField = `fiber-edit-done-${cable.id}`;
         done.addEventListener('click', (e) => {
             e.stopPropagation();
@@ -2801,7 +2803,7 @@ class _DockCableSheets {
         const list = (ports || owner.rec.ports || [])
             .filter(p => !p.cableKey && this._cableTicked(p.sheetOwner || owner, p.number));
         if (!list.length) {
-            this._dockSay('Check the ports first, then Fill.');
+            this._dockSay(_t('Check the ports first, then Fill.'));
             return Promise.resolve();
         }
         const touched = new Map();
@@ -2825,7 +2827,9 @@ class _DockCableSheets {
             cables[key] = next;
             if (this.dataPortSnake(at, p.number)) snaked += 1;
         });
-        if (held.length) this._portsHeldSaid(held, 'A fill of');
+        if (held.length) {
+            this._snakePickRefused(held, `A fill of ${this._snakePortsWords(held)}`, 'data_port_locked_refused');
+        }
         const changed = [...touched.values()]
             .filter(t => JSON.stringify(t.stores.portCables) !== t.before);
         if (!changed.length) return Promise.resolve();

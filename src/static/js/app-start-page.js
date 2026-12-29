@@ -152,12 +152,12 @@ class _StartPage {
         modal.style.display = 'none';
         modal.innerHTML = `<div class="modal-content start-page-content" role="dialog" aria-modal="true" aria-labelledby="start-page-title">
             <h2 id="start-page-title">LED Raster Designer</h2>
-            <button type="button" id="start-page-close" class="start-page-close" title="Close" aria-label="Close">&times;</button>
+            <button type="button" id="start-page-close" class="start-page-close" title="${_h('Close')}" aria-label="${_h('Close')}">&times;</button>
             <div class="start-page-actions">
-                <button type="button" id="start-page-new" class="btn btn-primary">New project</button>
-                <button type="button" id="start-page-open" class="btn">Open file…</button>
+                <button type="button" id="start-page-new" class="btn btn-primary">${_h('New project')}</button>
+                <button type="button" id="start-page-open" class="btn">${_h('Open file…')}</button>
             </div>
-            <div class="start-page-heading">Recent</div>
+            <div class="start-page-heading">${_h('Recent')}</div>
             <div id="start-page-recent" class="start-page-recent"></div>
         </div>`;
         document.body.appendChild(modal);
@@ -190,7 +190,7 @@ class _StartPage {
         if (recent.length === 0) {
             const empty = document.createElement('div');
             empty.className = 'start-page-empty';
-            empty.textContent = 'No recent files';
+            empty.textContent = _t('No recent files');
             host.appendChild(empty);
             return;
         }
@@ -346,7 +346,7 @@ class _StartPage {
             this._startupTargetId = null;
             sendClientLog('startup_question_answered_elsewhere', { reason: reason || null, layerId: target });
             if (reason !== 'guide' && typeof this._toast === 'function') {
-                this._toast('The project was started in another window.', false, 5000);
+                this._toast(_t('The project was started in another window.'), false, 5000);
             }
         }
         if (typeof this.maybeOpenStartupPicker === 'function') this.maybeOpenStartupPicker('join');

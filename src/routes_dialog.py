@@ -16,11 +16,12 @@ import threading
 import time
 from urllib.parse import urlsplit
 
-from flask import Blueprint, request, jsonify
+from flask import Blueprint, has_request_context, request, jsonify
 
+import i18n
 import show_file
 from app import log_event
-from launcher_settings import no_window_flags
+from launcher_settings import launcher_language, no_window_flags
 
 dialog_bp = Blueprint('dialog', __name__)
 
@@ -447,12 +448,25 @@ def _mac_start(folder):
     return f' default location (POSIX file "{_applescript_quote(folder)}")' if folder else ''
 
 
+def _dialog_words(text):
+    """A dialog's own words, translated, safe between the double quotes of
+    an AppleScript or PowerShell line."""
+    return re.sub('["`$\\\\\u201c\u201d\u201e]', '', text)
+
+
+def _dialog_language():
+    """The language of the page that asked; the launcher's own when its
+    Quit saves with no page (show_file.save_show)."""
+    return i18n.page_language() if has_request_context() else launcher_language()
+
+
 def _native_choose_save_file(suggested_name, folder=None):
     """The OS Save window, starting in `folder` (None: where the system
     likes): (path_or_None, status)."""
     system = platform.system()
     if system == 'Darwin':
-        script = ('POSIX path of (choose file name with prompt "Save File" '
+        prompt = _dialog_words(i18n.t('Save File', _dialog_language()))
+        script = (f'POSIX path of (choose file name with prompt "{prompt}" '
                   f'default name "{_applescript_quote(suggested_name)}"{_mac_start(folder)})')
         return _run_dialog_command(['osascript', '-e', script], 'save_file')
     if system == 'Windows':
@@ -475,26 +489,30 @@ def _native_choose_open_file(folder=None):
     """The OS Open dialog for a project file (.json). Same contract as the
     save dialog: (path_or_None, 'ok' | 'cancelled' | 'unavailable')."""
     system = platform.system()
+    lang = _dialog_language()
+    title = _dialog_words(i18n.t('Open Project', lang))
+    projects = _dialog_words(i18n.t('Project files', lang)).replace('|', '')
+    everything = _dialog_words(i18n.t('All files', lang)).replace('|', '')
     if system == 'Darwin':
         # `of type` takes UTIs and bare extensions alike; both are given so
         # a .json the system has no UTI for can still be picked.
-        script = ('POSIX path of (choose file with prompt "Open Project" '
+        script = (f'POSIX path of (choose file with prompt "{title}" '
                   'of type {"public.json", "json"}' + _mac_start(folder) + ')')
         return _run_dialog_command(['osascript', '-e', script], 'open_file')
     if system == 'Windows':
         script = (
             _WIN_OWNER_PREAMBLE
             + '$d=New-Object System.Windows.Forms.OpenFileDialog;'
-              '$d.Title="Open Project";'
-              '$d.Filter="Project files (*.json)|*.json|All files (*.*)|*.*";'
+              f'$d.Title="{title}";'
+              f'$d.Filter="{projects} (*.json)|*.json|{everything} (*.*)|*.*";'
             + (f'$d.InitialDirectory="{_ps_quote(folder)}";' if folder else '')
             + 'try{if($d.ShowDialog($owner) -eq [System.Windows.Forms.DialogResult]::OK)'
               '{' + _ps_answer('$d.FileName') + '}}finally{$owner.Close()}'
         )
         return _run_dialog_command(_WIN_PS + [script], 'open_file')
     return _run_dialog_command(
-        ['zenity', '--file-selection', '--title=Open Project',
-         '--file-filter=Project files | *.json', *_zenity_start(folder)], 'open_file')
+        ['zenity', '--file-selection', f'--title={title}',
+         f'--file-filter={projects} | *.json', *_zenity_start(folder)], 'open_file')
 
 
 def _zenity_start(folder):
@@ -504,8 +522,9 @@ def _zenity_start(folder):
 
 def _native_choose_directory(folder=None):
     system = platform.system()
+    title = _dialog_words(i18n.t('Select Export Folder', _dialog_language()))
     if system == 'Darwin':
-        script = f'POSIX path of (choose folder with prompt "Select Export Folder"{_mac_start(folder)})'
+        script = f'POSIX path of (choose folder with prompt "{title}"{_mac_start(folder)})'
         return _run_dialog_command(['osascript', '-e', script], 'choose_directory')
     if system == 'Windows':
         # FolderBrowserDialog is the tree-view picker; on Vista+ setting
@@ -514,7 +533,7 @@ def _native_choose_directory(folder=None):
         script = (
             _WIN_OWNER_PREAMBLE
             + '$d=New-Object System.Windows.Forms.FolderBrowserDialog;'
-              '$d.Description="Select Export Folder";'
+              f'$d.Description="{title}";'
               '$d.UseDescriptionForTitle=$true;'
             + (f'$d.SelectedPath="{_ps_quote(folder)}";' if folder else '')
             + 'try{if($d.ShowDialog($owner) -eq [System.Windows.Forms.DialogResult]::OK)'

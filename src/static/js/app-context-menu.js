@@ -451,15 +451,15 @@ class _ContextMenu {
 
         // Tab steps circuits in the Power view and ports everywhere else, so
         // the two items say which.
-        const stepWord = (window.canvasRenderer
-            && window.canvasRenderer.viewMode === 'power') ? 'Circuit' : 'Port';
-        [['prev-port', 'Previous'], ['next-port', 'Next']].forEach(([action, word]) => {
+        const inPower = !!window.canvasRenderer && window.canvasRenderer.viewMode === 'power';
+        [['prev-port', inPower ? _t('Previous Circuit') : _t('Previous Port')],
+         ['next-port', inPower ? _t('Next Circuit') : _t('Next Port')]].forEach(([action, words]) => {
             const item = menu.querySelector(`[data-action="${action}"]`);
             if (!item) return;
-            item.setAttribute('data-label', `${word} ${stepWord}`);
+            item.setAttribute('data-label', words);
             const key = item.getAttribute(this._isMacPlatform()
                 ? 'data-shortcut-mac' : 'data-shortcut-win');
-            item.textContent = key ? `${word} ${stepWord} (${key})` : `${word} ${stepWord}`;
+            item.textContent = key ? `${words} (${_tKeys(key)})` : words;
         });
         // Delete Screen (Matt, 2026-11-08): on the canvas only on the Pixel
         // Map tab, the one tab where the Del key deletes a screen too
@@ -469,13 +469,13 @@ class _ContextMenu {
         // hanging when it goes.
         const deleteItem = menu.querySelector('[data-action="delete"]');
         if (deleteItem) {
-            const label = deleteItem.getAttribute('data-label') || 'Delete Screen';
+            const label = deleteItem.getAttribute('data-label') || _t('Delete Screen');
             const key = deleteItem.getAttribute(this._isMacPlatform()
                 ? 'data-shortcut-mac' : 'data-shortcut-win');
             const pixelMap = !!(window.canvasRenderer && window.canvasRenderer.viewMode === 'pixel-map');
             const inList = !!(under && under.closest && under.closest('#layers-list'));
             deleteItem.style.display = !inDock && (pixelMap || inList) ? '' : 'none';
-            deleteItem.textContent = (key && pixelMap) ? `${label} (${key})` : label;
+            deleteItem.textContent = (key && pixelMap) ? `${label} (${_tKeys(key)})` : label;
         }
 
         menu.style.visibility = 'hidden';
@@ -716,21 +716,25 @@ class _ContextMenu {
         if (!layer) return null;
         const kind = view === 'power' ? 'power' : 'data';
         const on = kind === 'power' ? this.isCustomPower(layer) : this.isCustomFlow(layer);
-        const noun = kind === 'power' ? 'circuits' : 'runs';
         // The title names exactly what the item changes: the screen, or the
         // group and every screen in it - the right-clicked screen and its
         // group are all it acts on (runCustomModeMenu).
         const group = typeof this.getGroupOfLayer === 'function' ? this.getGroupOfLayer(layer) : null;
         const members = group && typeof this.groupMembersOf === 'function'
             ? this.groupMembersOf(layer) : [];
-        const names = members.map(m => m.name || `Screen ${m.id}`);
-        const list = names.length <= 1 ? (names[0] || '')
-            : names.slice(0, -1).join(', ') + ' and ' + names[names.length - 1];
+        const names = members.map(m => m.name || _t('Screen {n}', { n: m.id }));
+        const list = _tList(names);
         const who = group ? (list ? `${group.name} (${list})` : group.name) : layer.name;
+        // (whole sentences, one for each case: no language can be put
+        // together from the words)
+        const power = kind === 'power';
         return {
             kind, layer, on,
-            label: `Custom ${noun}: ${on ? 'On' : 'Off'}`,
-            title: `Turn custom ${noun} ${on ? 'off' : 'on'} for ${who}`,
+            label: power ? (on ? _t('Custom circuits: On') : _t('Custom circuits: Off'))
+                : (on ? _t('Custom runs: On') : _t('Custom runs: Off')),
+            title: power
+                ? (on ? _t('Turn custom circuits off for {name}', { name: who }) : _t('Turn custom circuits on for {name}', { name: who }))
+                : (on ? _t('Turn custom runs off for {name}', { name: who }) : _t('Turn custom runs on for {name}', { name: who })),
         };
     }
 
@@ -875,6 +879,7 @@ class _ContextMenu {
 
         this._showLockedError(lockedMet);
         if (moved.length === 0) return;
+        // (an undo step's name is kept in English: app-history.js)
         const label = axis === 'x' ? 'Center on Canvas X'
             : axis === 'y' ? 'Center on Canvas Y' : 'Center on Canvas';
         this.saveState(label);

@@ -8,6 +8,7 @@ import sys
 
 from flask import Blueprint, Response, request, jsonify
 
+import i18n
 import updater
 from updater import check_for_update, get_current_version
 from app import log_event
@@ -57,7 +58,7 @@ def api_check_update():
             "checksums": None,
             "installer": None,
             "can_install": False,
-            "error": f"Internal error: {type(e).__name__}: {e}",
+            "error": i18n.say('Internal error: {why}', why=f'{type(e).__name__}: {e}'),
         })
 
 
@@ -114,9 +115,9 @@ def api_update_install():
 
 # ── File > Quit (the host only) ─────────────────────────────────────────
 
-MSG_QUIT_NOT_HOST = 'Only the computer running the app can quit it.'
-MSG_QUIT_UNAVAILABLE = ("This copy of the app was not started from its launcher, "
-                        "so it can't be quit from here. Stop it where it was started.")
+MSG_QUIT_NOT_HOST = i18n.say('Only the computer running the app can quit it.')
+MSG_QUIT_UNAVAILABLE = i18n.say("This copy of the app was not started from its launcher, "
+                                "so it can't be quit from here. Stop it where it was started.")
 
 
 def can_quit_here():
@@ -193,11 +194,11 @@ def _serve_text(path, missing):
 def api_license():
     """Return the LICENSE text as-is (Help > License)."""
     return _serve_text(_license_path(),
-                       'The license file is missing from this build.')
+                       i18n.t('The license file is missing from this build.', i18n.page_language()))
 
 
 @version_bp.route('/api/third-party-notices', methods=['GET'])
 def api_third_party_notices():
     """Return THIRD-PARTY-NOTICES as-is (Help > License, second tab)."""
     return _serve_text(_notices_path(),
-                       'The third-party notices are missing from this build.')
+                       i18n.t('The third-party notices are missing from this build.', i18n.page_language()))

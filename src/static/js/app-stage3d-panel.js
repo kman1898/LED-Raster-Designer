@@ -61,6 +61,7 @@ import {
     DEG, round, wrap180, s3dBuild, s3dCornersOn, s3dCornerSeams, s3dCurveOn, s3dParseLength,
 } from './app-stage3d.js';
 import { cornerSpotLabel } from './app-corners.js';
+import { runOn } from './app-curve.js';
 
 const LENGTH_KEYS = ['x', 'y', 'z'];
 const ANGLE_KEYS = ['pitch', 'yaw', 'roll'];
@@ -372,7 +373,7 @@ class _Stage3DPanel {
             if (!force && (document.activeElement === el || dragging.includes(key))) continue;
             if (el.value !== text) el.value = text;
             el.dataset.text = text;
-            el.placeholder = mixed ? 'Mixed' : '';
+            el.placeholder = mixed ? _t('Mixed') : '';
             if (mixed) el.dataset.mixed = '1';
             else delete el.dataset.mixed;
             delete el.dataset.pending;
@@ -727,7 +728,7 @@ class _Stage3DPanel {
                 const was = input.dataset.text || '';
                 this._s3dRefreshPanel(true);
                 const name = input.getAttribute('aria-label') || key;
-                this._s3dFieldNote(key, `"${text}" is not a figure; ${name} is back to ${was}.`);
+                this._s3dFieldNote(key, _t('"{text}" is not a figure; {name} is back to {was}.', { text, name, was }));
                 return;
             }
         }
@@ -818,8 +819,8 @@ class _Stage3DPanel {
                 const was = input.dataset.text || '';
                 this._s3dRefreshPanel(true);
                 const name = input.getAttribute('aria-label') || key;
-                this._s3dFieldNote(key, was ? `"${text}" is not a figure; ${name} is back to ${was}.`
-                    : `"${text}" is not a figure; ${name} is unchanged.`);
+                this._s3dFieldNote(key, was ? _t('"{text}" is not a figure; {name} is back to {was}.', { text, name, was })
+                    : _t('"{text}" is not a figure; {name} is unchanged.', { text, name }));
                 return;
             }
         }
@@ -941,14 +942,14 @@ class _Stage3DPanel {
         const mixed = multi ? this._s3dMultiShown(multi) : null;
         const isMixed = (k) => !!mixed && mixed[k] === null;
         const items = [
-            ['reset', 'Reset', () => apply((u) => ({ [key]: this._s3dFieldHome(u.layer, key) }))],
-            ['copy', 'Copy value', () => this._s3dCopy(kind, [textOf(key)]), isMixed(key)],
-            ['paste', 'Paste value', () => {
+            ['reset', _t('Reset'), () => apply((u) => ({ [key]: this._s3dFieldHome(u.layer, key) }))],
+            ['copy', _t('Copy value'), () => this._s3dCopy(kind, [textOf(key)]), isMixed(key)],
+            ['paste', _t('Paste value'), () => {
                 const v = this._s3dFieldParse(key, clip.texts[0]);
                 if (v !== null) apply(() => ({ [key]: v }));
             }, !clip],
-            ['copy-all', 'Copy all three', () => this._s3dCopy(kind, row.map(textOf)), row.some(isMixed)],
-            ['paste-all', 'Paste all three', () => {
+            ['copy-all', _t('Copy all three'), () => this._s3dCopy(kind, row.map(textOf)), row.some(isMixed)],
+            ['paste-all', _t('Paste all three'), () => {
                 const values = {};
                 row.forEach((k, i) => { const v = this._s3dFieldParse(k, clip.texts[i]); if (v !== null) values[k] = v; });
                 apply(() => values);
@@ -1010,11 +1011,11 @@ class _Stage3DPanel {
         if (!s3dCurveOn(layer)) {
             // (bends set by hand at picked seams, app-bends.js)
             const wall = typeof this.riggingBentWall === 'function' ? this.riggingBentWall(layer) : null;
-            if (wall) return `Bent by hand on the Header/Footer tab. ${this.riggingCrewLine(wall)}`;
-            return 'No curve. The Curve on the Header/Footer tab bends the column joints.';
+            if (wall) return `${_t('Bent by hand on the Header/Footer tab.')} ${this.riggingCrewLine(wall)}`;
+            return _t('No curve. The Curve on the Header/Footer tab bends the column joints.');
         }
         const cannot = typeof this._curveCannot === 'function' ? this._curveCannot(layer) : '';
-        if (cannot) return `The Curve is on but cannot be laid: ${cannot}.`;
+        if (cannot) return _t('The Curve is on but cannot be laid: {why}.', { why: cannot });
         // The calculator's answer for the screen as it stands: one it
         // refused (QA, 2026-12-03: a 20% curve needing 24° a joint) lays
         // nothing, and with no angle laid the readout says so in the
@@ -1024,12 +1025,12 @@ class _Stage3DPanel {
         // the readout is drawn again when it lands.
         const solved = this._s3dCurveAnswer(layer);
         if (solved && solved.errors && solved.errors.length && !this._s3dCurveLaid(layer, p)) {
-            return `The Curve is on but cannot be laid. ${solved.errors[0]} Every joint stands flat.`;
+            return `${_t('The Curve is on but cannot be laid.')} ${solved.errors[0]} ${_t('Every joint stands flat.')}`;
         }
         // A grouped row's Curve runs across its screens: every joint of
         // the row, the seams between them too (app-curve.js).
         const row = typeof this.riggingCurveAcross === 'function' ? this.riggingCurveAcross(layer) : null;
-        const tail = row ? ` It runs across ${row.name}.` : '';
+        const tail = row ? ` ${_t('It runs across {name}.', { name: row.name })}` : '';
         let angles = row ? row.angles : null;
         if (!angles) {
             const cols = this._s3dGridCounts(layer).cols;
@@ -1040,15 +1041,23 @@ class _Stage3DPanel {
             }
         }
         const bent = angles.filter(a => Math.abs(a) > 1e-9);
-        if (!bent.length) return `Curve on, every joint flat.${tail}`;
+        if (!bent.length) return _t('Curve on, every joint flat.') + tail;
         const deg = (a) => `${round(Math.abs(a), 2)}°`;
         const mags = [...new Set(bent.map(a => round(Math.abs(a), 2)))].sort((a, b) => a - b);
-        const bend = (layer.riggingCurve && layer.riggingCurve.bend) === 'convex' ? 'convex' : 'concave';
-        const total = `${round(Math.abs(bent.reduce((s, a) => s + a, 0)), 1)}° in all`;
-        if (mags.length === 1 && bent.length === angles.length) return `Curve: ${deg(mags[0])} per joint, ${bend}, ${total}.${tail}`;
-        const at = `${bent.length} of ${angles.length} joints`;
-        if (mags.length === 1) return `Curve: ${deg(mags[0])} at ${at}, ${bend}, ${total}.${tail}`;
-        return `Curve: ${deg(mags[0])} to ${deg(mags[mags.length - 1])} at ${at}, ${bend}, ${total}.${tail}`;
+        const convex = (layer.riggingCurve && layer.riggingCurve.bend) === 'convex';
+        const v = { angle: deg(mags[0]), most: deg(mags[mags.length - 1]), n: bent.length, total: angles.length,
+            all: `${round(Math.abs(bent.reduce((s, a) => s + a, 0)), 1)}°` };
+        let said;
+        if (mags.length === 1 && bent.length === angles.length) {
+            said = convex ? _t('Curve: {angle} per joint, convex, {all} in all.', v) : _t('Curve: {angle} per joint, concave, {all} in all.', v);
+        } else if (mags.length === 1) {
+            said = convex ? _t('Curve: {angle} at {n} of {total} joints, convex, {all} in all.', v)
+                : _t('Curve: {angle} at {n} of {total} joints, concave, {all} in all.', v);
+        } else {
+            said = convex ? _t('Curve: {angle} to {most} at {n} of {total} joints, convex, {all} in all.', v)
+                : _t('Curve: {angle} to {most} at {n} of {total} joints, concave, {all} in all.', v);
+        }
+        return said + tail;
     }
 
     // The Curve's answer for `layer` as it stands (app-curve.js), or null
@@ -1088,8 +1097,9 @@ class _Stage3DPanel {
                 : s3dCornersOn(layer, this._s3dGridCounts(layer).cols);
             const words = (at) => (typeof this.cornerSpotWords === 'function' ? this.cornerSpotWords(layer, at) : cornerSpotLabel(at));
             const lines = list.length
-                ? list.map(c => `${words(c.at)}: ${c.side === 'exterior' ? 'Exterior' : 'Interior'} 90°`)
-                : ['None.'];
+                ? list.map(c => (c.side === 'exterior' ? _t('{place}: Exterior 90°', { place: words(c.at) })
+                    : _t('{place}: Interior 90°', { place: words(c.at) })))
+                : [_t('None.')];
             const sig = lines.join('\n');
             if (host.dataset.sig !== sig) {
                 host.dataset.sig = sig;
@@ -1218,7 +1228,7 @@ class _Stage3DPanel {
         const free = had || typeof this._cornerFreeAt !== 'function' || this._cornerFreeAt(layer, c.at);
         const title = document.getElementById('s3d-corner-pop-title');
         const words = typeof this.cornerSpotWords === 'function' ? this.cornerSpotWords(layer, c.at) : cornerSpotLabel(c.at);
-        if (title) title.textContent = `Corner, ${words.charAt(0).toLowerCase()}${words.slice(1)}`;
+        if (title) title.textContent = _t('Corner, {place}', { place: runOn(words) });
         pop.querySelectorAll('[data-s3d-corner]').forEach(b => {
             const side = b.dataset.s3dCorner;
             b.classList.toggle('active', side === (had ? had.side : 'none'));
@@ -1227,7 +1237,7 @@ class _Stage3DPanel {
         const note = document.getElementById('s3d-corner-pop-note');
         if (note) {
             note.hidden = !!free;
-            note.textContent = free ? '' : 'Too close to another corner. Corners need a panel of their own for their corner bars.';
+            note.textContent = free ? '' : _t('Too close to another corner. Corners need a panel of their own for their corner bars.');
         }
     }
 

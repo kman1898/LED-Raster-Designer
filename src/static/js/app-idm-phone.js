@@ -20,7 +20,7 @@ const ADDRESS_KEY = 'lrdIdmPhoneAddress';
 // dialog's title, its line in the log and, where the code goes to one thing
 // of several, `pick` - { label, tooltip, options: [{ query, text }] }, each
 // option's query on the end of the address.
-const IDM_PAGE = { address: '/api/idm-phone/address', title: 'Use a phone', log: 'idm_phone_dialog', pick: null };
+const idmPage = () => ({ address: '/api/idm-phone/address', title: _t('Use a phone'), log: 'idm_phone_dialog', pick: null });
 
 class _IdmPhone {
     // Once, from _idmWire.
@@ -34,7 +34,7 @@ class _IdmPhone {
         });
     }
 
-    async openIdmPhoneDialog(page = IDM_PAGE) {
+    async openIdmPhoneDialog(page = idmPage()) {
         const modal = this._idmPhoneDialog();
         this._idmPhonePage = page;
         modal.querySelector('#idm-phone-title').textContent = page.title;
@@ -73,27 +73,27 @@ class _IdmPhone {
         modal.style.display = 'none';
         modal.innerHTML = `
             <div class="modal-content idm-phone-dialog" role="dialog" aria-labelledby="idm-phone-title">
-                <h2 id="idm-phone-title">Use a phone</h2>
+                <h2 id="idm-phone-title">${_h('Use a phone')}</h2>
                 <div class="idm-phone-body">
                     <div id="idm-phone-qr" class="idm-phone-qr" hidden></div>
                     <div class="idm-phone-text">
-                        <div id="idm-phone-lead">Scan the code with the phone's camera, or type the address into its browser:</div>
+                        <div id="idm-phone-lead">${_h("Scan the code with the phone's camera, or type the address into its browser:")}</div>
                         <span id="idm-phone-url" class="idm-phone-url"></span>
                         <div id="idm-phone-target-row" class="idm-phone-pick" hidden>
                             <label for="idm-phone-target"></label>
                             <select id="idm-phone-target"></select>
                         </div>
                         <div id="idm-phone-pick" class="idm-phone-pick" hidden>
-                            <label for="idm-phone-address">Network</label>
-                            <select id="idm-phone-address" data-tooltip="Network, This computer is on more than one network. Pick the one the phones are on."></select>
+                            <label for="idm-phone-address">${_h('Network')}</label>
+                            <select id="idm-phone-address" data-tooltip="${_h('Network, This computer is on more than one network. Pick the one the phones are on.')}"></select>
                         </div>
-                        <div>The phone must be on the same network as this computer.</div>
+                        <div>${_h('The phone must be on the same network as this computer.')}</div>
                         <div id="idm-phone-note" class="idm-phone-note" hidden></div>
                     </div>
                 </div>
                 <div class="idm-phone-actions">
-                    <button type="button" class="btn" id="idm-phone-copy" data-tooltip="Copy address, Copy the phone page's address, to send it to a phone.">Copy address</button>
-                    <button type="button" class="btn btn-primary" id="idm-phone-close">Close</button>
+                    <button type="button" class="btn" id="idm-phone-copy" data-tooltip="${_h("Copy address, Copy the phone page's address, to send it to a phone.")}">${_h('Copy address')}</button>
+                    <button type="button" class="btn btn-primary" id="idm-phone-close">${_h('Close')}</button>
                 </div>
             </div>`;
         document.body.appendChild(modal);
@@ -164,16 +164,16 @@ class _IdmPhone {
         const link = ip ? this._idmPhoneUrl(info, ip) : '';
         let why = '';
         if (!info) {
-            why = 'The address could not be read. Close this and try again.';
+            why = _t('The address could not be read. Close this and try again.');
         } else if (!info.reachable && info.why === 'local-only') {
-            why = 'Phones can\'t reach the app yet: it is set to this computer only. In the launcher, set Network interface to All Interfaces, restart the app, then open this again.';
+            why = _t("Phones can't reach the app yet: it is set to this computer only. In the launcher, set Network interface to All Interfaces, restart the app, then open this again.");
         } else if (!info.reachable) {
-            why = 'This computer has no network address a phone can reach. Join the network the phones are on (Wi-Fi or a cable), then open this again.';
+            why = _t('This computer has no network address a phone can reach. Join the network the phones are on (Wi-Fi or a cable), then open this again.');
         } else if (info.addresses.length > 1) {
-            why = 'This computer is on more than one network. If the phone can\'t open the page, pick another network above.';
+            why = _t("This computer is on more than one network. If the phone can't open the page, pick another network above.");
         }
         qr.hidden = !link;
-        qr.innerHTML = link ? qrSvg(link, `QR code for ${link}`) : '';
+        qr.innerHTML = link ? qrSvg(link, _t('QR code for {address}', { address: link })) : '';
         qr.dataset.url = link;
         url.textContent = link;
         url.hidden = !link;
@@ -219,7 +219,7 @@ class _IdmPhone {
             sel.removeAllRanges();
             sel.addRange(range);
         }
-        this._toast(ok ? 'Address copied.' : 'Press Ctrl+C (Cmd+C on a Mac) to copy the address.');
+        this._toast(ok ? _t('Address copied.') : _t('Press Ctrl+C (Cmd+C on a Mac) to copy the address.'));
     }
 }
 

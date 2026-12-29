@@ -108,9 +108,9 @@ class _ScreenInfo {
         const layers = (this.project && this.project.layers) || [];
         const names = list.map(id => {
             const l = layers.find(x => String(x.id) === String(id));
-            return (l && l.name) || 'a screen';
+            return (l && l.name) || _t('a screen');
         });
-        return `No weight figure: ${names.join(', ')}`;
+        return _t('No weight figure: {names}', { names: names.join(', ') });
     }
 
     // The note under Weight per Panel: shown while every screen in the
@@ -122,8 +122,8 @@ class _ScreenInfo {
         const noneHave = screens.length > 0 && screens.every(l => !this.hasPanelWeight(l));
         noteEl.textContent = !noneHave ? ''
             : (screens.every(l => this._libraryPanelHasNoWeight(l))
-                ? 'No published weight for this panel. Type its weight.'
-                : 'No weight figure for this panel. Type its weight.');
+                ? _t('No published weight for this panel. Type its weight.')
+                : _t('No weight figure for this panel. Type its weight.'));
         noteEl.style.display = noneHave ? '' : 'none';
     }
 
@@ -1488,7 +1488,7 @@ class _ScreenInfo {
             if (ids.length === 0) return;
         }
         if (this.project.layers.length === 1) {
-            this._toast('The last screen cannot be deleted.', true);
+            this._toast(_t('The last screen cannot be deleted.'), true);
             return;
         }
         
@@ -2315,7 +2315,7 @@ class _ScreenInfo {
                 error: error ? String(error.message || error) : ''
             });
             if (typeof this._toast === 'function') {
-                this._toast('Screen settings were not saved to the server. Check the connection and save again.', true);
+                this._toast(_t('Screen settings were not saved to the server. Check the connection and save again.'), true);
             }
         });
     }
@@ -2803,8 +2803,8 @@ class _ScreenInfo {
         const wPx = cols * (Number(primary.cabinet_width) || 0);
         const hPx = rows * (Number(primary.cabinet_height) || 0);
         const ft = (m) => (m / 0.3048).toFixed(2);
-        result.innerHTML = `${cols} &times; ${rows} = <b>${cols * rows} tiles</b><br>` +
-            `Actual: ${wM.toFixed(2)} &times; ${hM.toFixed(2)} m &nbsp;&middot;&nbsp; ` +
+        result.innerHTML = `${cols} &times; ${rows} = <b>${_h('{n} tiles', { n: cols * rows })}</b><br>` +
+            `${_h('Actual:')} ${wM.toFixed(2)} &times; ${hM.toFixed(2)} m &nbsp;&middot;&nbsp; ` +
             `${ft(wM)} &times; ${ft(hM)} ft &nbsp;&middot;&nbsp; ${wPx} &times; ${hPx} px`;
     }
 
@@ -3383,7 +3383,7 @@ class _ScreenInfo {
             // blank, it says what the estimate uses: 16% of max, never
             // stored (owner, 2026-12-25)
             if (!idleCommon.mixed && idleCommon.value === '') {
-                document.getElementById('power-panel-watts-idle').placeholder = '16% of max';
+                document.getElementById('power-panel-watts-idle').placeholder = _t('16% of max');
             }
         }
         const powerPlanAverageCheckbox = document.getElementById('power-plan-average');

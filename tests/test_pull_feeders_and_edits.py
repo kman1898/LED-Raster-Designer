@@ -393,7 +393,7 @@ def test_the_feeder_row_its_gear_and_old_edits(seeded):
             titles,
             keys: ["Power in|50'", 'Power in|', "Feeder|50'", "L21-30 feeder|EA", "L21-30 power in|EA",
                    "Feedback|EA", "Feed|50'"].map(k => app.pullEditKey(k)),
-            list: app.feederTypeOf(d).type, text: app.feederText(d),
+            list: app.feederTypeOf(d).words, text: app.feederText(d),
             sides: ['Power in', 'L21-30 power in', 'Feed', 'SDI feed', 'Feeder'].map(t => app.pullGuessSide(t)),
         };
     }""", ids['distroId'])

@@ -269,10 +269,10 @@ class _Power {
         mappingMaxBtn.style.pointerEvents = 'auto';
 
         const rectNote = usesRectangle
-            ? ' NovaStar Armor reserves a pixel rectangle enclosing every cabinet in the port, so a port holds fewer pixels than the raw limit.'
+            ? ` ${_t('NovaStar Armor reserves a pixel rectangle enclosing every cabinet in the port, so a port holds fewer pixels than the raw limit.')}`
             : '';
-        mappingOrgBtn.title = 'Ports fill complete rows or columns. A row or column too long for one port is cut into ports of whole cabinets.' + rectNote;
-        mappingMaxBtn.title = 'Ports fill to max pixel capacity, and may split mid-row/column.' + rectNote;
+        mappingOrgBtn.title = _t('Ports fill complete rows or columns. A row or column too long for one port is cut into ports of whole cabinets.') + rectNote;
+        mappingMaxBtn.title = _t('Ports fill to max pixel capacity, and may split mid-row/column.') + rectNote;
 
         // v0.11.0: the theme styles .mapping-mode-btn / .mapping-mode-btn.active
         // with !important, so the .active class is the ONLY thing that can move
@@ -355,9 +355,8 @@ class _Power {
                 const rates = (typeof this.getSupportedFrameRates === 'function')
                     ? this.getSupportedFrameRates(processorType, bitDepth) : [];
                 capacityEl.title = (rates.length > 0 && frameRate > rates[rates.length - 1])
-                    ? `${processorType} publishes no ${frameRate} Hz figure at `
-                      + `${bitDepth}-bit. Published frame rates: `
-                      + `${rates.join(', ')} Hz.`
+                    ? _t('{processor} publishes no {rate} Hz figure at {depth}-bit. Published frame rates: {rates} Hz.',
+                         { processor: processorType, rate: frameRate, depth: bitDepth, rates: rates.join(', ') })
                     : '';
             }
         }
@@ -543,15 +542,19 @@ class _Power {
         if (packA > 0 && packA < breakerA && packA * pct < amps - 1e-9
                 && !(cap && cap.amps <= packA * pct + 1e-9)) {
             const et = outletHit && outletHit.outlet;
-            cap = { amps: packA * pct, why: et
-                ? `Its circuits are on Edison ${et.name} outputs, which carry `
-                    + `${+(et.ratingA * pct).toFixed(1)} A continuous (${Math.round(pct * 100)}% of ${et.ratingA} A).`
-                : `Its circuits are held to ${+(packA * pct).toFixed(1)} A by the outputs they are plugged into.` };
+            const usable = packA * pct;
+            cap = { amps: usable, get why() {
+                return et ? _t('Its circuits are on Edison {type} outputs, which carry {amps} A continuous ({pct}% of {rating} A).',
+                               { type: et.name, amps: +(et.ratingA * pct).toFixed(1), pct: Math.round(pct * 100), rating: et.ratingA })
+                    : _t('Its circuits are held to {amps} A by the outputs they are plugged into.', { amps: +usable.toFixed(1) });
+            } };
         }
         // The Amperage is the most a circuit carries, on a distro too
         // (owner, 2026-12-27): 10 A on a 20 A breaker is laid out at 10 A.
         if (heldA > 0 && heldA < amps - 1e-9 && !(cap && cap.amps <= heldA + 1e-9)) {
-            cap = { amps: heldA, why: `The screen's Amperage holds each circuit to ${+heldA.toFixed(2)} A.` };
+            cap = { amps: heldA, get why() {
+                return _t("The screen's Amperage holds each circuit to {amps} A.", { amps: +heldA.toFixed(2) });
+            } };
         }
         const capped = !!cap && breakerA > 0 && cap.amps < amps - 1e-9;
         if (capped) amps = cap.amps;
@@ -581,8 +584,9 @@ class _Power {
     _circuitConnectorCap(layer) {
         if (!layer) return null;
         let best = null;
-        const take = (amps, why) => {
-            if (amps > 0 && (!best || amps < best.amps)) best = { amps, why };
+        // (`say` words the reason, asked only where it is shown)
+        const take = (amps, say) => {
+            if (amps > 0 && (!best || amps < best.amps)) best = { amps, get why() { return say(); } };
         };
         const group = (layer.group_id && typeof this.groupMembersOf === 'function')
             ? this.groupMembersOf(layer) : [];
@@ -607,8 +611,8 @@ class _Power {
             const et = !old && !onOutlet && typeof this.screenEdisonType === 'function'
                 ? this.screenEdisonType(s) : null;
             if (et) {
-                take(et.ratingA * 0.8, `Its Edison breakout is ${et.name}, which carries `
-                     + `${+(et.ratingA * 0.8).toFixed(1)} A continuous (80% of ${et.ratingA} A).`);
+                take(et.ratingA * 0.8, () => _t('Its Edison breakout is {type}, which carries {amps} A continuous (80% of {rating} A).',
+                                                { type: et.name, amps: +(et.ratingA * 0.8).toFixed(1), rating: et.ratingA }));
             }
             // The L21-30 feed: the strictest distro the screen is on, else
             // the US rule a 208V L21-30 runs under (80% of 30 A).
@@ -624,11 +628,13 @@ class _Power {
                     if (!feed || r.limitA < feed.limitA) feed = r;
                 }
                 if (!feed) feed = { ratingA: bt.feedLegA, pct: 0.8, limitA: bt.feedLegA * 0.8 };
-                const note = feed.pct < 1 ? ` (${Math.round(feed.pct * 100)}% of ${+feed.ratingA.toFixed(1)} A)` : '';
-                take(feed.limitA / Math.sqrt(3),
-                     `An L21-30 carries ${+feed.limitA.toFixed(1)} A per leg${note}, and its three 208V `
-                     + 'circuits load each leg 1.73 times one circuit, so a circuit is held to '
-                     + `${+(feed.limitA / Math.sqrt(3)).toFixed(2)} A.`);
+                const say = { leg: +feed.limitA.toFixed(1), pct: Math.round(feed.pct * 100), rating: +feed.ratingA.toFixed(1),
+                              amps: +(feed.limitA / Math.sqrt(3)).toFixed(2) };
+                take(feed.limitA / Math.sqrt(3), () => (feed.pct < 1
+                    ? _t('An L21-30 carries {leg} A per leg ({pct}% of {rating} A), and its three 208V circuits load each leg 1.73 times one circuit, '
+                        + 'so a circuit is held to {amps} A.', say)
+                    : _t('An L21-30 carries {leg} A per leg, and its three 208V circuits load each leg 1.73 times one circuit, '
+                        + 'so a circuit is held to {amps} A.', say)));
             }
             // An Edison output with its 5-15 or 5-20 picked. A row from
             // before the choice packs as it was laid out; its check says
@@ -652,8 +658,8 @@ class _Power {
                         .some(rec => rec && rec.distroId === d.id && rec.rowId === box.rowId)) continue;
                     const et = this.edisonRowType(box.row);
                     if (!et.picked) continue;
-                    take(et.ratingA * 0.8, `Its circuits are on Edison ${et.name} outputs, which carry `
-                         + `${+(et.ratingA * 0.8).toFixed(1)} A continuous (80% of ${et.ratingA} A).`);
+                    take(et.ratingA * 0.8, () => _t('Its circuits are on Edison {type} outputs, which carry {amps} A continuous ({pct}% of {rating} A).',
+                                                    { type: et.name, amps: +(et.ratingA * 0.8).toFixed(1), pct: 80, rating: et.ratingA }));
                 }
             }
         }
@@ -671,11 +677,10 @@ class _Power {
     // no percentage of the breaker: "a 20 A circuit held to 12 A".
     circuitLimitText(layer) {
         const cap = this.circuitCapacity(layer);
-        const breaker = +cap.breakerA.toFixed(2);
-        if (cap.cap) return `a ${breaker} A circuit held to ${+cap.amps.toFixed(2)} A`;
-        if (cap.pct >= 1) return `a ${breaker} A circuit`;
-        return `a ${breaker} A circuit held to ${+cap.amps.toFixed(2)} A `
-            + `(${Math.round(cap.pct * 100)}%)`;
+        const say = { breaker: +cap.breakerA.toFixed(2), amps: +cap.amps.toFixed(2), pct: Math.round(cap.pct * 100) };
+        if (cap.cap) return _t('a {breaker} A circuit held to {amps} A', say);
+        if (cap.pct >= 1) return _t('a {breaker} A circuit', say);
+        return _t('a {breaker} A circuit held to {amps} A ({pct}%)', say);
     }
 
     // The sidebar's line beside the Amperage box: "20 A breaker · 16 A
@@ -700,8 +705,8 @@ class _Power {
             const plugged = outlets.reduce((m, o) => (o.ratingA < m.ratingA ? o : m));
             if (!et || plugged.ratingA <= et.ratingA) et = plugged;
         }
-        return `${+cap.breakerA.toFixed(2)} A breaker · ${+cap.amps.toFixed(2)} A usable`
-            + (et ? ` · Edison ${et.name}` : '');
+        const say = { breaker: +cap.breakerA.toFixed(2), amps: +cap.amps.toFixed(2), type: et ? et.name : '' };
+        return et ? _t('{breaker} A breaker · {amps} A usable · Edison {type}', say) : _t('{breaker} A breaker · {amps} A usable', say);
     }
 
     // The Amperage select of a Multi -> Edison screen offers only what an
@@ -743,8 +748,8 @@ class _Power {
         }
         if (fixed) sel.dataset.fixedA = fixed;
         else delete sel.dataset.fixedA;
-        sel.title = fixed ? `The ${this._breakoutShortName(bt)} box puts every circuit on ${fixed} A.`
-            : (edison ? 'An Edison breakout is a 5-15 at 15 A or a 5-20 at 20 A.' : '');
+        sel.title = fixed ? _t('The {breakout} box puts every circuit on {amps} A.', { breakout: this._breakoutShortName(bt), amps: fixed })
+            : (edison ? _t('An Edison breakout is a 5-15 at 15 A or a 5-20 at 20 A.') : '');
     }
 
     // Why the screen's circuits pack at the % they do, in one sentence.
@@ -758,8 +763,7 @@ class _Power {
         // A screen an older show keeps packs as the build that saved it
         // did: on no distro above 208 V, to its breaker.
         if (cap.oldRules && !cap.byDistro && cap.pct >= 1) {
-            return 'This screen keeps the circuits the show was saved with: a screen on no distro '
-                + 'above 208 V packed to its breaker then.';
+            return _t('This screen keeps the circuits the show was saved with: a screen on no distro above 208 V packed to its breaker then.');
         }
         // ONE rule for a screen on no distro, whatever its voltage (owner,
         // 2026-11-12: "we should do it how other screens do it at 208 and
@@ -768,14 +772,13 @@ class _Power {
         // so its screen packs by the same rule.
         if (!cap.onDistro) return this.noDistroPackText(cap);
         if (!cap.byDistro) {
-            return `Its distro has no system picked, so the screen packs as on no distro. ${this.noDistroPackText(cap)}`;
+            return `${_t('Its distro has no system picked, so the screen packs as on no distro.')} ${this.noDistroPackText(cap)}`;
         }
         if (cap.pct < 1) {
-            return 'A US circuit carries a continuous load to 80% of its breaker. '
-                + 'A US distro marked "100% rated breakers" packs to the breaker.';
+            return _t('A US circuit carries a continuous load to 80% of its breaker. A US distro marked "100% rated breakers" packs to the breaker.');
         }
-        if (cap.us) return 'Its distro has 100% rated breakers, so it packs to the breaker.';
-        return 'A UK/EU circuit packs to its breaker.';
+        if (cap.us) return _t('Its distro has 100% rated breakers, so it packs to the breaker.');
+        return _t('A UK/EU circuit packs to its breaker.');
     }
 
     // The no-distro rule in words (_noDistroPct). A screen a show saved
@@ -783,11 +786,11 @@ class _Power {
     // packs to while it is kept.
     noDistroPackText(cap = null) {
         if (cap && (cap.keptAt80 || cap.oldRules) && !cap.byDistro && cap.pct < 1) {
-            return 'This screen keeps the circuits the show was saved with: a screen on no distro '
-                + 'packed to 80% of its breaker then. Any change to its power packs it to its full Amperage.';
+            return _t('This screen keeps the circuits the show was saved with: a screen on no distro packed to 80% of its breaker then. '
+                + 'Any change to its power packs it to its full Amperage.');
         }
-        return 'A screen on no distro packs to its full Amperage. Plugged into a distro, a circuit '
-            + 'carries 80% of the breaker, or all of it on 100% rated breakers, and never more than the Amperage.';
+        return _t('A screen on no distro packs to its full Amperage. Plugged into a distro, a circuit '
+            + 'carries 80% of the breaker, or all of it on 100% rated breakers, and never more than the Amperage.');
     }
 
     // The packing % one distro holds its circuits to: 80% on a US system,
@@ -1029,14 +1032,16 @@ class _Power {
             const hit = typeof this.breakerOverChecks === 'function'
                 ? this.breakerOverChecks(layer) : [];
             overEl.textContent = hit.length
-                ? `OVER: ${+hit[0].breakerA.toFixed(1)} A breaker on ${hit[0].item} (${hit[0].ratingA} A)` : '';
+                ? _t('OVER: {breaker} A breaker on {connector} ({rating} A)',
+                     { breaker: +hit[0].breakerA.toFixed(1), connector: hit[0].item, rating: hit[0].ratingA }) : '';
             overEl.title = hit.map(g => g.text).join(' ');
             // A Soca two-fer pair past the breaker it shares (2026-11-12).
             const tw = !hit.length && typeof this.twoferOverChecks === 'function'
                 ? this.twoferOverChecks().filter(r => r.holders.some(h => h.layer === layer)) : [];
             if (tw.length) {
-                overEl.textContent = `OVER: ${tw[0].holders.map(h => h.label).join(' + ')} on one `
-                    + `${tw[0].breakerA > 0 ? `${+tw[0].breakerA.toFixed(1)} A ` : ''}breaker`;
+                const say = { circuits: tw[0].holders.map(h => h.label).join(' + '), breaker: +(Number(tw[0].breakerA) || 0).toFixed(1) };
+                overEl.textContent = tw[0].breakerA > 0 ? _t('OVER: {circuits} on one {breaker} A breaker', say)
+                    : _t('OVER: {circuits} on one breaker', say);
                 overEl.title = tw.map(r => r.text).join(' ');
             }
             overEl.style.display = hit.length || tw.length ? '' : 'none';
@@ -1061,19 +1066,19 @@ class _Power {
         if (wattsEl) {
             wattsEl.textContent = wattsPerCircuit > 0 ? wattsShown : '0';
             wattsEl.title = wattsPerCircuit > 0
-                ? `What one circuit carries: ${voltage} V × ${+capacity.amps.toFixed(2)} A usable `
-                    + (capacity.cap ? `on the ${+capacity.breakerA.toFixed(2)} A breaker. `
-                        : `(${Math.round(capacity.pct * 100)}% of the ${+capacity.breakerA.toFixed(2)} A breaker). `)
-                    + this.circuitPctReason(layer)
+                ? `${capacity.cap
+                    ? _t('What one circuit carries: {volts} V × {amps} A usable on the {breaker} A breaker.',
+                         { volts: voltage, amps: +capacity.amps.toFixed(2), breaker: +capacity.breakerA.toFixed(2) })
+                    : _t('What one circuit carries: {volts} V × {amps} A usable ({pct}% of the {breaker} A breaker).',
+                         { volts: voltage, amps: +capacity.amps.toFixed(2), pct: Math.round(capacity.pct * 100),
+                           breaker: +capacity.breakerA.toFixed(2) })} ${this.circuitPctReason(layer)}`
                 : '';
         }
         if (panelsEl) {
             panelsEl.textContent = panelsPerCircuit > 0 ? panelsPerCircuit.toLocaleString('en-US') : '0';
             panelsEl.title = wattsPerCircuit > 0 && packWatts > 0
-                ? `How many ${+packWatts.toFixed(1)} W panels${byAverage ? ' (average power)' : ''}`
-                    + `${this.screenBrightnessPct(layer) < 100 ? ` at ${this.screenBrightnessPct(layer)}% brightness` : ''} fit on one circuit: its `
-                    + `${+capacity.amps.toFixed(2)} A usable of the ${+capacity.breakerA.toFixed(2)} A breaker, `
-                    + `${wattsShown} W.`
+                ? this._panelsPerCircuitTitle(byAverage, { watts: +packWatts.toFixed(1), pct: this.screenBrightnessPct(layer),
+                    amps: +capacity.amps.toFixed(2), breaker: +capacity.breakerA.toFixed(2), circuit: wattsShown })
                 : '';
         }
         // Screens selected together on different voltages, breakers or
@@ -1150,8 +1155,8 @@ class _Power {
         if (noteEl) {
             noteEl.textContent = !noneHave ? ''
                 : (scope.every(l => this._libraryPanelHasNoPower(l))
-                    ? 'No published power for this panel. Type its watts.'
-                    : 'No power figure for this panel. Type its watts.');
+                    ? _t('No published power for this panel. Type its watts.')
+                    : _t('No power figure for this panel. Type its watts.'));
             noteEl.style.display = noneHave ? '' : 'none';
         }
         this._syncBrightnessNotes(scope);
@@ -1180,6 +1185,18 @@ class _Power {
         });
     }
 
+    // How the Panels per Circuit figure was reached.
+    _panelsPerCircuitTitle(byAverage, say) {
+        if (say.pct < 100) {
+            return byAverage
+                ? _t('How many {watts} W panels (average power) at {pct}% brightness fit on one circuit: its {amps} A usable of the {breaker} A breaker, {circuit} W.', say)
+                : _t('How many {watts} W panels at {pct}% brightness fit on one circuit: its {amps} A usable of the {breaker} A breaker, {circuit} W.', say);
+        }
+        return byAverage
+            ? _t('How many {watts} W panels (average power) fit on one circuit: its {amps} A usable of the {breaker} A breaker, {circuit} W.', say)
+            : _t('How many {watts} W panels fit on one circuit: its {amps} A usable of the {breaker} A breaker, {circuit} W.', say);
+    }
+
     // The lines under Brightness in Screen Info (owner, 2026-12-25): the
     // estimate note where the screens shown run below 100%, and a small
     // hint where their panel has no idle power, that typing it makes the
@@ -1195,7 +1212,7 @@ class _Power {
         }
         if (hintEl) {
             const hint = note && screens.some(l => this.brightnessLowered(l) && !(this.panelIdleWattsOf(l) > 0))
-                ? 'This assumes the panel idles at 16% of its max power. Type its real idle power to make it closer.' : '';
+                ? _t('This assumes the panel idles at 16% of its max power. Type its real idle power to make it closer.') : '';
             hintEl.textContent = hint;
             hintEl.style.display = hint ? '' : 'none';
         }
@@ -1206,10 +1223,11 @@ class _Power {
             const one = screens.length ? screens[0] : null;
             const full = one ? (this.plansByAverage(one) ? this.panelWattsAvgOf(one) : (parseFloat(one.panelWatts) || 0)) : 0;
             const idle = one ? Math.min(this.brightnessIdleWatts(one, full), full > 0 ? full : Infinity) : 0;
-            idleEl.placeholder = '16% of max';
+            idleEl.placeholder = _t('16% of max');
             idleEl.title = idle > 0
-                ? `Blank: the estimate takes 16% of the panel's max power, ${+idle.toFixed(1)} W a panel. Type the panel's real idle power to replace it.`
-                : 'Blank: the estimate takes 16% of the panel\'s max power. Type the panel\'s real idle power to replace it.';
+                ? _t("Blank: the estimate takes 16% of the panel's max power, {watts} W a panel. Type the panel's real idle power to replace it.",
+                     { watts: +idle.toFixed(1) })
+                : _t("Blank: the estimate takes 16% of the panel's max power. Type the panel's real idle power to replace it.");
         } else if (idleEl) {
             idleEl.title = '';
         }
@@ -1247,7 +1265,7 @@ class _Power {
                 circuits: loads.reduce((n, x) => n + x.load.circuits, 0),
                 amps1: loads.reduce((n, x) => n + x.load.amps1, 0),
                 amps3: loads.reduce((n, x) => n + x.load.amps3, 0),
-                title: `The wall's load on these circuits: ${[...names.values()].join(' + ')}`,
+                title: _t("The wall's load on these circuits: {screens}", { screens: [...names.values()].join(' + ') }),
             };
         };
         if (own > 0) {
@@ -2303,9 +2321,9 @@ class _Power {
     // leaves the second sentence off (the map's label). '' at 100%.
     brightnessNote(pct, idle, short = false) {
         if (!(pct < 100)) return '';
-        const first = `At ${pct}% brightness: an estimate, not verified.`;
-        return short ? first : `${first} Worked out from the panel's `
-            + `${idle ? 'idle and full power' : 'full power, with 16% of its max at idle'}.`;
+        const first = _t('At {pct}% brightness: an estimate, not verified.', { pct });
+        return short ? first : `${first} ${idle ? _t("Worked out from the panel's idle and full power.")
+            : _t("Worked out from the panel's full power, with 16% of its max at idle.")}`;
     }
 
     // The note for one screen, '' where it runs at 100%.
@@ -2323,9 +2341,9 @@ class _Power {
         const pcts = [...new Set(low.map(l => this.screenBrightnessPct(l)))];
         const idle = low.every(l => this.panelIdleWattsOf(l) > 0);
         if (pcts.length === 1) return this.brightnessNote(pcts[0], idle, short);
-        if (short) return 'Below 100% brightness: an estimate, not verified.';
-        return `Below 100% brightness: ${low.map(l => `${l.name || 'a screen'} ${this.screenBrightnessPct(l)}%`).join(', ')}. `
-            + 'An estimate, not verified.';
+        if (short) return _t('Below 100% brightness: an estimate, not verified.');
+        return _t('Below 100% brightness: {screens}. An estimate, not verified.',
+            { screens: low.map(l => `${l.name || _t('a screen')} ${this.screenBrightnessPct(l)}%`).join(', ') });
     }
 
     // The screens that hang the same panel as `layer`: its library model
@@ -2472,7 +2490,7 @@ class _Power {
 
     // "17.1 A of 20 A": a circuit's average amps against its breaker.
     circuitAvgText(ampsAvg, breakerA) {
-        return `${(Number(ampsAvg) || 0).toFixed(1)} A of ${+(Number(breakerA) || 0).toFixed(1)} A`;
+        return _t('{amps} A of {breaker} A', { amps: (Number(ampsAvg) || 0).toFixed(1), breaker: +(Number(breakerA) || 0).toFixed(1) });
     }
 
     // The load this screen's CIRCUITS carry - the wall's load when the
@@ -2646,12 +2664,14 @@ class _Power {
     // feed's per-leg rating for the dock's over check. Everything that
     // segments circuits into boxes, deals tails or maps tails onto legs
     // reads the size through socaBoxSize below, never the literal 6.
+    // Built once: a draw reads it for every circuit, and each name is read
+    // in the language shown at that moment.
     getPowerBreakoutTypes() {
-        return [
-            { id: 'soca-true1', name: 'Multi → TRUE1', connector: 'TRUE1', boxSize: 6, breakoutItem: 'Multi breakouts → TRUE1' },
-            { id: 'soca-powercon', name: 'Multi → powerCON', connector: 'powerCON', boxSize: 6, breakoutItem: 'Multi breakouts → powerCON' },
-            { id: 'soca-edison', name: 'Multi → Edison (120V)', connector: 'Edison', boxSize: 6, breakoutItem: 'Multi breakouts → Edison', tailItem: 'Edison → panels' },
-            { id: 'soca-l620', name: 'Multi → L6-20', connector: 'L6-20', boxSize: 6, breakoutItem: 'Multi breakouts → L6-20', tailItem: 'L6-20 → panels' },
+        return this._breakoutTypes || (this._breakoutTypes = [
+            { id: 'soca-true1', get name() { return _t('Multi → TRUE1'); }, connector: 'TRUE1', boxSize: 6, breakoutItem: 'Multi breakouts → TRUE1' },
+            { id: 'soca-powercon', get name() { return _t('Multi → powerCON'); }, connector: 'powerCON', boxSize: 6, breakoutItem: 'Multi breakouts → powerCON' },
+            { id: 'soca-edison', get name() { return _t('Multi → Edison (120V)'); }, connector: 'Edison', boxSize: 6, breakoutItem: 'Multi breakouts → Edison', tailItem: 'Edison → panels' },
+            { id: 'soca-l620', get name() { return _t('Multi → L6-20'); }, connector: 'L6-20', boxSize: 6, breakoutItem: 'Multi breakouts → L6-20', tailItem: 'L6-20 → panels' },
             // The L21-30 breakout (user ruling, 2026-08-28): fed by an
             // L21-30 at 30 A per leg, splitting to 3 x 208V circuits on
             // True1 or powerCON - a leg-PAIR circuit per tail, never a
@@ -2667,7 +2687,7 @@ class _Power {
             // circuit (`circuitA`), packed to 12 A, whatever the screen's
             // own Amperage box says. Pass-through is not modeled.
             { id: 'l2130-edison', name: 'L21-30 → Edison', connector: 'Edison', boxSize: 6, feedLegA: 30, circuitA: 15, outletBreakerA: 20, outletRatingA: 20, outletName: 'Edison 5-20', legOrder: 'xyz', breakoutItem: 'L21-30 Edison breakouts', tailItem: 'Edison → panels' }
-        ];
+        ].map(Object.freeze));
     }
 
     // The breakout a screen with nothing (eligible) stored reads and is
@@ -2866,12 +2886,18 @@ class _Power {
     // Why the select grays a breakout at this voltage - the option title.
     _breakoutIneligibleTitle(type, voltage) {
         const v = this.voltageNumber(voltage);
-        const at = v > 0 ? `at ${v}V` : 'until a voltage is set';
         const id = String(type && type.id);
-        if (id === 'l2130-edison') return `Not available ${at}: the L21-30 Edison box is six 120V circuits.`;
-        if (id.startsWith('l2130-')) return `Not available ${at}: L21-30 is 208V only.`;
-        if (id === 'soca-edison') return `Not available ${at}: Edison is for screens up to 120V.`;
-        return `Not available ${at}: a screen up to 120V runs Multi → TRUE1, powerCON or Edison.`;
+        if (!(v > 0)) {
+            if (id === 'l2130-edison') return _t('Not available until a voltage is set: the L21-30 Edison box is six 120V circuits.');
+            if (id.startsWith('l2130-')) return _t('Not available until a voltage is set: L21-30 is 208V only.');
+            if (id === 'soca-edison') return _t('Not available until a voltage is set: Edison is for screens up to 120V.');
+            return _t('Not available until a voltage is set: a screen up to 120V runs Multi → TRUE1, powerCON or Edison.');
+        }
+        const say = { volts: v };
+        if (id === 'l2130-edison') return _t('Not available at {volts}V: the L21-30 Edison box is six 120V circuits.', say);
+        if (id.startsWith('l2130-')) return _t('Not available at {volts}V: L21-30 is 208V only.', say);
+        if (id === 'soca-edison') return _t('Not available at {volts}V: Edison is for screens up to 120V.', say);
+        return _t('Not available at {volts}V: a screen up to 120V runs Multi → TRUE1, powerCON or Edison.', say);
     }
 
     // The voltage CLASS a screen belongs to for distro matching, as a
@@ -2910,12 +2936,11 @@ class _Power {
     _outputFeedsText(type) {
         const volts = (type && type.volts) || [];
         if (type && type.voltsExact) {
-            return `${volts.map(x => `${x}V`).join(' and ')} screens`;
+            return _t('{volts} screens', { volts: _tList(volts.map(x => `${x}V`)) });
         }
         const classes = [...new Set(volts.map(x => this._voltageClass(x)))]
             .filter(c => c != null);
-        return classes.map(c => c === 120 ? 'screens up to 120V'
-                                          : 'screens above 120V').join(' and ');
+        return _tList(classes.map(c => (c === 120 ? _t('screens up to 120V') : _t('screens above 120V'))));
     }
 
     // How a refusal says the voltage mismatch: "WALL B runs at 120V — a
@@ -2924,9 +2949,10 @@ class _Power {
     _voltageMismatchMessage(type, layer) {
         if (!type || !layer || this._outputFeedsVoltage(type, layer.powerVoltage)) return null;
         const v = this.voltageNumber(layer.powerVoltage);
-        const article = /^(?:[AEIOU]|[FHLMNRSX](?![a-z]))/.test(type.name) ? 'an' : 'a';
-        return `${layer.name} runs at ${v}V, and ${article} ${type.name} output `
-            + `feeds ${this._outputFeedsText(type)}`;
+        const say = { screen: layer.name, volts: v, type: type.name, screens: this._outputFeedsText(type) };
+        return /^(?:[AEIOU]|[FHLMNRSX](?![a-z]))/.test(type.name)
+            ? _t('{screen} runs at {volts}V, and an {type} output feeds {screens}', say)
+            : _t('{screen} runs at {volts}V, and a {type} output feeds {screens}', say);
     }
 
     // Gated like the sidebar select: a breakout the screen's voltage
@@ -2977,6 +3003,7 @@ class _Power {
     // type moved onto the box: "when a new Multi/group of circuits is
     // where the port type should be moved to").
     getDistroOutputTypes() {
+        if (this._distroOutputTypes) return this._distroOutputTypes;
         const bts = this.getPowerBreakoutTypes();
         const shape = (ids) => {
             const m = bts.filter(b => ids.includes(b.id));
@@ -2986,13 +3013,13 @@ class _Power {
                 feedLegA: Math.max(0, ...m.map(b => Number(b.feedLegA) || 0)),
             };
         };
-        return [
-            { id: 'soca208', name: 'Multi 208', sub: 'TRUE1 / powerCON',
+        return (this._distroOutputTypes = [
+            { id: 'soca208', get name() { return _t('Multi 208'); }, sub: 'TRUE1 / powerCON',
               glyph: 'soca', faces: ['true1', 'powercon'], volts: [208],
-              breakouts: ['soca-true1', 'soca-powercon'], badge: 'MULTI 208' },
-            { id: 'soca120', name: 'Multi 120', sub: 'Edison / TRUE1 / powerCON',
+              breakouts: ['soca-true1', 'soca-powercon'], get badge() { return _t('MULTI 208'); } },
+            { id: 'soca120', get name() { return _t('Multi 120'); }, sub: 'Edison / TRUE1 / powerCON',
               glyph: 'soca', faces: ['edison', 'true1', 'powercon'], volts: [110, 120],
-              breakouts: ['soca-edison', 'soca-true1', 'soca-powercon'], badge: 'MULTI 120' },
+              breakouts: ['soca-edison', 'soca-true1', 'soca-powercon'], get badge() { return _t('MULTI 120'); } },
             // voltsExact: the L21-30 is documented at 208V and nowhere
             // else, so it matches the figure, not the >120V class.
             { id: 'l2130', name: 'L21-30', sub: '3 × 208V',
@@ -3005,7 +3032,7 @@ class _Power {
             { id: 'l2130e', name: 'L21-30 Edison', sub: '6 × 120V Edison', optIn: true,
               glyph: 'l2130', faces: ['edison'], volts: [110, 120],
               breakouts: ['l2130-edison'], badge: 'L21-30 EDISON' },
-        ].map(t => Object.assign(t, shape(t.breakouts)));
+        ].map(t => Object.freeze(Object.assign(t, shape(t.breakouts)))));
     }
 
     // What one distro offers, as type records, in catalog order. No
@@ -3420,7 +3447,7 @@ class _Power {
     // Edison (120V)" - the connector the box is set to, said the way the
     // crew says it.
     _breakoutShortName(bt) {
-        if (!bt) return 'an unknown breakout';
+        if (!bt) return _t('an unknown breakout');
         if (bt.id === 'l2130-edison') return 'L21-30 Edison';
         if (String(bt.id).startsWith('l2130-')) return 'L21-30';
         if (bt.id === 'soca-edison') return 'Edison (120V)';
@@ -3722,7 +3749,7 @@ class _Power {
                 ? (b.lnAmps3 || 0) + Math.max(0, b.watts - (b.lnWatts || 0)) / (lineV * 1.73) : null;
             return {
                 id: d ? d.id : null,
-                name: d ? this.distroLabel(d) : 'Unassigned',
+                name: d ? this.distroLabel(d) : _t('Unassigned'),
                 location: (d && d.location) || null,
                 ratingA: rating, voltage: v, phase: d ? d.phase : null,
                 system: d ? (d.system || null) : null,
@@ -3786,13 +3813,20 @@ class _Power {
         const now = thru ? load.thru.amps : load.amps;
         if (!(Math.abs(amps - now) >= 0.05)) return '';
         const worst = thru ? thru.worstLeg : m.worstLeg;
-        const leg = worst && (thru ? thru.legs : m.legs) && at
-            ? ` worst leg ${this.distroLegLabel(at, worst)}` : '';
+        const leg = worst && (thru ? thru.legs : m.legs) && at ? this.distroLegLabel(at, worst) : '';
         const limit = Number(load.limitA) || 0;
         const past = limit > 0 && amps > limit + 1e-9;
-        return `At max: ${amps.toFixed(1)} A${leg}`
-            + (limit > 0 ? `, ${past ? 'over' : 'within'} its ${+limit.toFixed(1)} A limit` : '')
-            + '. Screens planned by average power count at their average.';
+        const say = { amps: amps.toFixed(1), leg, limit: +limit.toFixed(1) };
+        let first;
+        if (!(limit > 0)) first = leg ? _t('At max: {amps} A worst leg {leg}.', say) : _t('At max: {amps} A.', say);
+        else if (past) {
+            first = leg ? _t('At max: {amps} A worst leg {leg}, over its {limit} A limit.', say)
+                : _t('At max: {amps} A, over its {limit} A limit.', say);
+        } else {
+            first = leg ? _t('At max: {amps} A worst leg {leg}, within its {limit} A limit.', say)
+                : _t('At max: {amps} A, within its {limit} A limit.', say);
+        }
+        return `${first} ${_t('Screens planned by average power count at their average.')}`;
     }
 
     // The LEGS line's figures at max, for its hover: "At max: X 450 A ·
@@ -3802,8 +3836,8 @@ class _Power {
         if (!m || !m.legs || !load.legs) return '';
         const names = load.legs.names || ['X', 'Y', 'Z'];
         if (!names.some(k => Math.abs((m.legs[k] ? m.legs[k].amps : 0) - load.legs[k].amps) >= 0.5)) return '';
-        return `At max: ${names.map(k => `${at ? this.distroLegLabel(at, k) : k} `
-            + `${(m.legs[k] ? m.legs[k].amps : 0).toFixed(0)} A`).join(' · ')}.`;
+        return _t('At max: {legs}.', { legs: names.map(k => `${at ? this.distroLegLabel(at, k) : k} `
+            + `${(m.legs[k] ? m.legs[k].amps : 0).toFixed(0)} A`).join(' · ') });
     }
 
     // A distro bucket's line-to-neutral share of `watts` at circuit volts
@@ -3880,13 +3914,20 @@ class _Power {
     distroThruText(load) {
         const t = load && load.thru;
         if (!t) return '';
-        const names = t.names.length > 1
-            ? `${t.names.slice(0, -1).join(', ')} and ${t.names[t.names.length - 1]}` : t.names[0];
-        const per = t.legs ? (t.balanced ? ' per leg' : ' on the busiest leg') : '';
-        const lim = +(+t.limitA).toFixed(1);
-        const an = /^(8|11(?!\d)|18(?!\d))/.test(String(lim)) ? 'an' : 'a';
-        return `Feeds ${names}: ${t.amps.toFixed(1)} A${per} on ${an} ${lim} A limit`;
-    }
+            const lim = +(+t.limitA).toFixed(1);
+            const an = /^(8|11(?!\d)|18(?!\d))/.test(String(lim));
+            const say = { distros: _tList(t.names), amps: t.amps.toFixed(1), limit: lim };
+            if (!t.legs) {
+                return an ? _t('Feeds {distros}: {amps} A on an {limit} A limit', say)
+                    : _t('Feeds {distros}: {amps} A on a {limit} A limit', say);
+            }
+            if (t.balanced) {
+                return an ? _t('Feeds {distros}: {amps} A per leg on an {limit} A limit', say)
+                    : _t('Feeds {distros}: {amps} A per leg on a {limit} A limit', say);
+            }
+            return an ? _t('Feeds {distros}: {amps} A on the busiest leg on an {limit} A limit', say)
+                : _t('Feeds {distros}: {amps} A on the busiest leg on a {limit} A limit', say);
+        }
 
     // Per-leg amps in ONE physical box's feed - the same phasor walk
     // getDistroLoads runs for a service, scoped to the box. `members` is
@@ -4005,9 +4046,11 @@ class _Power {
             .filter(sc => sc.lineToLine === ph.derived.lineToLine);
         if (ph.explicit && !offered.some(sc => sc.id === ph.scheme.id)) {
             offered.push({ ...ph.scheme,
-                name: `${ph.scheme.name}, which does not match the `
-                    + `${Math.round(ph.circuitVoltage)} V circuits `
-                    + `(${ph.derived.coupling.toLowerCase()})` });
+                name: ph.derived.lineToLine
+                    ? _t('{scheme}, which does not match the {volts} V circuits (line-to-line)',
+                         { scheme: ph.scheme.name, volts: Math.round(ph.circuitVoltage) })
+                    : _t('{scheme}, which does not match the {volts} V circuits (line-to-neutral)',
+                         { scheme: ph.scheme.name, volts: Math.round(ph.circuitVoltage) }) });
         }
         return offered;
     }
@@ -4022,7 +4065,7 @@ class _Power {
         const heading = document.createElement('div');
         heading.className = 'hw-pop-heading';
         // The display label (distroLabel): SR-1 where two distros are SR.
-        heading.textContent = this.distroLabel(d) || 'distro';
+        heading.textContent = this.distroLabel(d) || _t('distro');
         wrap.appendChild(heading);
 
         // Returns updateDistro's answer: null when it refused or asked.
@@ -4062,12 +4105,9 @@ class _Power {
             row2.style.gap = '6px';
             row2.style.alignItems = 'center';
             row2.style.marginTop = '6px';
-            row2.title = 'Phasing. How a multi\'s 6 circuits land on the '
-                + 'phase legs, a property of the distro\'s bus and breaker '
-                + 'arrangement, read off the distro. Not the connector\'s '
-                + 'E1.80 pinout type. Each name gives the coupling, then '
-                + 'the dealing order.';
-            row2.appendChild(cap('Phasing'));
+            row2.title = _t("Phasing. How a multi's 6 circuits land on the phase legs, a property of the distro's bus and breaker arrangement, "
+                + "read off the distro. Not the connector's E1.80 pinout type. Each name gives the coupling, then the dealing order.");
+            row2.appendChild(cap(_t('Phasing')));
             const sel = document.createElement('select');
             sel.className = 'info-select';
             sel.style.flex = '1 1 0';
@@ -4082,21 +4122,21 @@ class _Power {
             // property of any scheme (line-to-neutral is 120V on a 208V
             // service, 230V on a 400V one).
             const derive = document.createElement('optgroup');
-            derive.label = 'Let the voltage decide';
+            derive.label = _t('Let the voltage decide');
             const followOpt = document.createElement('option');
             followOpt.value = '';
             followOpt.textContent =
-                `Follow the circuit voltage: ${this.distroSchemeName(d, ph.derived)}`;
+                _t('Follow the circuit voltage: {scheme}', { scheme: this.distroSchemeName(d, ph.derived) });
             if (!ph.explicit) followOpt.selected = true;
             derive.appendChild(followOpt);
             sel.appendChild(derive);
             const wired = document.createElement('optgroup');
             const sysRec = this.distroSystem(d);
-            wired.label = 'Read it off the distro · '
-                + (sysRec && sysRec.lnOnly
-                    ? `${sysRec.vln} V line-to-neutral`
-                    : `${sysRec ? sysRec.vln : Math.round(d.voltage / Math.sqrt(3))} V line-to-neutral, `
-                        + `${Math.round(sysRec ? sysRec.vll : d.voltage)} V line-to-line`);
+            const vln = sysRec ? sysRec.vln : Math.round(d.voltage / Math.sqrt(3));
+            wired.label = sysRec && sysRec.lnOnly
+                ? _t('Read it off the distro · {vln} V line-to-neutral', { vln })
+                : _t('Read it off the distro · {vln} V line-to-neutral, {vll} V line-to-line',
+                     { vln, vll: Math.round(sysRec ? sysRec.vll : d.voltage) });
             this._distroPhasingOptions(ph, d).forEach(sc => {
                 const opt = document.createElement('option');
                 opt.value = sc.id;
@@ -4109,7 +4149,7 @@ class _Power {
             row2.appendChild(sel);
             const help = document.createElement('button');
             help.textContent = '?';
-            help.title = 'What do these mean?';
+            help.title = _t('What do these mean?');
             help.dataset.lrdField = `distro-phasing-help-${d.id}`;
             help.addEventListener('click', () => this.showPhasingHelp());
             row2.appendChild(help);
@@ -4128,14 +4168,12 @@ class _Power {
         // here - app-beaches.js builds the same picker the box's gear and
         // Screen Info use. Every power row the distro produces is pulled
         // there. One 'Set Distro Beach' entry; the blank entry clears.
-        row3.appendChild(cap('Beach'));
+        row3.appendChild(cap(_t('Beach')));
         const beachSelect = document.createElement('select');
         beachSelect.style.flex = '1';
         beachSelect.style.minWidth = '0';
         beachSelect.dataset.lrdField = `distro-beach-${d.id}`;
-        beachSelect.title = 'The beach this distro sits on: the dimmer beach, '
-            + 'stage left world, FOH. Its multis, breakouts and circuit cables '
-            + 'are pulled there.';
+        beachSelect.title = _t('The beach this distro sits on: the dimmer beach, stage left world, FOH. Its multis, breakouts and circuit cables are pulled there.');
         this.fillBeachPicker(beachSelect, d.beachId);
         this.wireBeachPicker(beachSelect, (beachId) => {
             this.updateDistro(d.id, { beachId }, 'Set Distro Beach');
@@ -4162,9 +4200,9 @@ class _Power {
         if (hasFace) outs.style.display = 'none';
         const outsCap = document.createElement('div');
         outsCap.className = 'hw-pop-outs-cap';
-        outsCap.appendChild(cap('Outputs'));
+        outsCap.appendChild(cap(_t('Outputs')));
         const outsSub = document.createElement('small');
-        outsSub.textContent = 'what this distro can hand a screen';
+        outsSub.textContent = _t('what this distro can hand a screen');
         outsCap.appendChild(outsSub);
         outs.appendChild(outsCap);
         const offered = new Set(this.distroOutputs(d).map(t => t.id));
@@ -4172,9 +4210,8 @@ class _Power {
             const row = document.createElement('label');
             row.className = 'hw-pop-out'
                 + (offered.has(t.id) ? '' : ' hw-pop-out-off');
-            row.title = `${t.name} → ${t.sub}. Checked, the tray shows a `
-                + `${t.name} chip under this distro's LEGS line to drag `
-                + 'onto a screen; unchecked, it never does.';
+            row.title = _t("{type} → {connectors}. Checked, the tray shows a {type} chip under this distro's LEGS line to drag onto a screen; "
+                + 'unchecked, it never does.', { type: t.name, connectors: t.sub });
             const cb = document.createElement('input');
             cb.type = 'checkbox';
             cb.checked = offered.has(t.id);
@@ -4200,18 +4237,15 @@ class _Power {
         });
         const hint = document.createElement('div');
         hint.className = 'hw-pop-outs-hint';
-        hint.textContent = 'Unchecked types never show as chips. A distro '
-            + 'with nothing checked still drags whole onto a screen, as it '
-            + 'always has.';
+        hint.textContent = _t('Unchecked types never show as chips. A distro with nothing checked still drags whole onto a screen, as it always has.');
         outs.appendChild(hint);
         wrap.appendChild(outs);
         this._buildDistroOutputRows(d, wrap, patch);
 
         const remove = document.createElement('button');
         remove.className = 'btn hw-pop-remove';
-        remove.textContent = 'Remove distro';
-        remove.title = 'Remove this power source. Multis assigned to it '
-            + 'come free; undo puts it back.';
+        remove.textContent = _t('Remove distro');
+        remove.title = _t('Remove this power source. Multis assigned to it come free; undo puts it back.');
         remove.dataset.lrdField = `distro-del-${d.id}`;
         remove.addEventListener('click', () => {
             if (typeof this._hwPopoverClose === 'function') {
@@ -4282,14 +4316,17 @@ class _Power {
         const err = this.calculatePowerAssignments(layer).error;
         if (!err) return null;
         const cap = this.circuitCapacity(layer);
-        const fmt = (w) => `${Math.round(w).toLocaleString('en-US')} W`;
-        const held = cap.cap ? ` (held to ${+cap.amps.toFixed(2)} A)`
-            : (cap.pct < 1 ? ` (${Math.round(cap.pct * 100)}% of the breaker)` : '');
-        const circuit = `a circuit at ${cap.voltage} V / ${cap.breakerA} A carries ${fmt(cap.watts)}${held}`;
+        const fmt = (w) => Math.round(w).toLocaleString('en-US');
+        const say = { panel: fmt(this.panelDrawWatts(layer)), volts: cap.voltage, breaker: cap.breakerA, watts: fmt(cap.watts),
+                      amps: +cap.amps.toFixed(2), pct: Math.round(cap.pct * 100) };
         // PANEL WATTS EXCEED CIRCUIT CAPACITY: one cabinet alone is over,
         // so no pattern can help.
-        return `one panel is ${fmt(this.panelDrawWatts(layer))} and ${circuit}. `
-            + `Fix in Power Settings: higher voltage or amperage.`;
+        const reads = cap.cap
+            ? _t('one panel is {panel} W and a circuit at {volts} V / {breaker} A carries {watts} W (held to {amps} A).', say)
+            : cap.pct < 1
+                ? _t('one panel is {panel} W and a circuit at {volts} V / {breaker} A carries {watts} W ({pct}% of the breaker).', say)
+                : _t('one panel is {panel} W and a circuit at {volts} V / {breaker} A carries {watts} W.', say);
+        return `${reads} ${_t('Fix in Power Settings: higher voltage or amperage.')}`;
     }
 
     // The soca tiles died with the Power sidebar - a multi's name and
@@ -4400,8 +4437,9 @@ class _Power {
             if (skipped.length) {
                 const names = skipped.map(l => `${l.name || l.id} `
                     + `(${parseFloat(l.powerVoltage) || 0}V)`).join(', ');
-                const msg = `${type.name} is not available at ${names}, so `
-                    + `${skipped.length === 1 ? 'that screen keeps its' : 'those screens keep their'} breakout.`;
+                const msg = _tn('{type} is not available at {screens}, so that screen keeps its breakout.',
+                    '{type} is not available at {screens}, so those screens keep their breakout.', skipped.length,
+                    { type: type.name, screens: names });
                 if (typeof this._toast === 'function') this._toast(msg, true, 4000);
                 else if (typeof this._dockSay === 'function') this._dockSay(msg);
             }
@@ -4644,11 +4682,9 @@ class _Power {
     // Without a layer, the run numbers: "Runs 5 and 6".
     _runListText(runIds, layer) {
         const ids = (runIds || []).slice();
-        const list = (xs) => (xs.length <= 1 ? `${xs[0]}`
-            : `${xs.slice(0, -1).join(', ')} and ${xs[xs.length - 1]}`);
         if (!layer) {
-            if (ids.length <= 1) return `Run ${ids[0]}`;
-            return `Runs ${list(ids)}`;
+            if (ids.length <= 1) return _t('Run {n}', { n: `${ids[0]}` });
+            return _t('Runs {runs}', { runs: _tList(ids) });
         }
         const where = new Map();
         this._wallCircuits(layer).forEach(({ layer: m, c }) => {
@@ -4661,11 +4697,11 @@ class _Power {
         });
         const names = ids.map(id => {
             const at = where.get(String(id));
-            if (!at) return `run ${id}`;
+            if (!at) return _t('run {n}', { n: id });
             const name = this.getPowerCircuitLabel(at.m, at.c.num);
-            return at.of > 1 ? `${name} leg ${at.k + 1}` : name;
-        });
-        return list([...new Set(names)]);
+                return at.of > 1 ? _t('{circuit} leg {n}', { circuit: name, n: at.k + 1 }) : name;
+            });
+            return _tList([...new Set(names)]);
     }
 
     // The refusal for a share of `groups` (arrays of run ids, each one
@@ -4681,9 +4717,8 @@ class _Power {
             if (!load.over) continue;
             return {
                 runs: g.slice(), amps: load.amps, cap: load.cap,
-                text: `${this._runListText(g, layer)} together draw `
-                    + `${load.amps.toFixed(1)} A on ${this.circuitLimitText(layer)}. `
-                    + 'Share past the amps only in custom mode.',
+                text: _t('{circuits} together draw {amps} A on {circuit}. Share past the amps only in custom mode.',
+                         { circuits: this._runListText(g, layer), amps: load.amps.toFixed(1), circuit: this.circuitLimitText(layer) }),
             };
         }
         return null;
@@ -4704,14 +4739,15 @@ class _Power {
             const name = this.getPowerCircuitLabel(layer, c.num);
             const ways = (c.runIds || []).length;
             if (ways > 1) {
-                return `${name} is already a ${ways}fer, and a shared circuit `
-                    + 'never joins another. Only a circuit of one run shares.';
+                return _t('{circuit} is already a {ways}fer, and a shared circuit never joins another. Only a circuit of one run shares.',
+                          { circuit: name, ways });
             }
             const legs = this._runLegs(layer, c.num);
             const n = legs ? legs.legs.length : 0;
             if (n > 1) {
-                return `${name} runs across ${n} ${legs.noun}s, so it splits into `
-                    + `its own legs (${n}fer it) and never joins another.`;
+                return legs.noun === 'row'
+                    ? _t('{circuit} runs across {n} rows, so it splits into its own legs ({n}fer it) and never joins another.', { circuit: name, n })
+                    : _t('{circuit} runs across {n} columns, so it splits into its own legs ({n}fer it) and never joins another.', { circuit: name, n });
             }
         }
         return null;
@@ -4860,7 +4896,7 @@ class _Power {
         (sizes || []).forEach(s => tally.set(s, (tally.get(s) || 0) + 1));
         return [...tally.entries()].sort((a, b) => b[0] - a[0])
             .map(([sz, k]) => sz === 1
-                ? `${k} plain`
+                ? _t('{n} plain', { n: k })
                 : (k === 1 ? `1 × ${sz}fer` : `${k} × ${sz}fer`))
             .join(' + ');
     }
@@ -5647,11 +5683,9 @@ class _Power {
                 sendClientLog('circuits_off_wall_locked',
                     { layerId: owner.id, cut, circuits: emptied });
                 const labels = emptied.map(n => this.getPowerCircuitLabel(owner, n));
-                const one = labels.length === 1;
-                this._sayTrimHeld(owner, 'owner', [owner], null, labels.length
-                    ? `${owner.name || 'Screen'}: ${this._trimCircuitsText(labels, load)} `
-                        + `and ${one ? 'stays' : 'stay'} as ${one ? 'it is' : 'they are'}.`
-                    : `${owner.name || 'Screen'}: its circuits keep the cabinets that came off the wall.`,
+                this._sayTrimHeld(owner, 'owner', [owner], null, `${owner.name || 'Screen'}: ${labels.length
+                    ? this._trimCircuitsText(labels, load, 'kept')
+                    : _t('its circuits keep the cabinets that came off the wall.')}`,
                 `${cut}:${emptied.join(',')}`);
                 return;
             }
@@ -5668,21 +5702,18 @@ class _Power {
             r.touched.forEach(l => touched.add(l));
             const name = plan.owner.name || 'Screen';
             const said = [];
-            if (r.removed.length) {
-                const one = r.removed.length === 1;
-                said.push(this._trimCircuitsText(r.removed, load)
-                    + `, so ${one ? 'it is' : 'they are'} gone`
-                    + (plan.custom ? ' and the other circuits keep their numbers.' : '.'));
-            }
+            if (r.removed.length) said.push(this._trimCircuitsText(r.removed, load, plan.custom ? 'gone-numbered' : 'gone'));
             if (r.unplugged.length) {
-                const one = r.unplugged.length === 1;
-                said.push(`${r.unplugged.join(', ')} ${one ? 'is' : 'are'} unplugged `
-                    + `from ${one ? 'its' : 'their'} distro.`);
+                said.push(_tn('{circuits} is unplugged from its distro.', '{circuits} are unplugged from their distro.',
+                    r.unplugged.length, { circuits: r.unplugged.join(', ') }));
             }
             r.shares.forEach(s => {
-                said.push(`Circuit ${s.label} lost ${s.lost === 1 ? 'a leg' : 'legs'} `
-                    + 'that came off the wall'
-                    + (s.ways >= 2 ? ` and is a ${s.ways}fer now.` : ' and is one circuit now.'));
+                const say = { circuit: s.label, ways: s.ways };
+                said.push(s.ways >= 2
+                    ? (s.lost === 1 ? _t('Circuit {circuit} lost a leg that came off the wall and is a {ways}fer now.', say)
+                        : _t('Circuit {circuit} lost legs that came off the wall and is a {ways}fer now.', say))
+                    : (s.lost === 1 ? _t('Circuit {circuit} lost a leg that came off the wall and is one circuit now.', say)
+                        : _t('Circuit {circuit} lost legs that came off the wall and is one circuit now.', say)));
             });
             if (said.length) out.notes.push(`${name}: ${said.join(' ')}`);
             sendClientLog('circuits_off_wall_trimmed', {
@@ -5704,12 +5735,36 @@ class _Power {
         return out;
     }
 
-    // "circuits S1-2, S1-3 had only cabinets that came off the wall" (or,
-    // opening a show, "had no cabinets on the wall").
-    _trimCircuitsText(labels, load) {
-        const one = labels.length === 1;
-        return `circuit${one ? '' : 's'} ${labels.join(', ')} `
-            + (load ? 'had no cabinets on the wall' : 'had only cabinets that came off the wall');
+    // "circuits S1-2, S1-3 had only cabinets that came off the wall and stay
+    // as they are." (or, opening a show, "had no cabinets on the wall"), by
+    // what becomes of them: 'kept' or 'now' under a lock, 'gone', or
+    // 'gone-numbered' on a custom screen.
+    _trimCircuitsText(labels, load, end) {
+        const n = labels.length;
+        const say = { circuits: labels.join(', ') };
+        if (end === 'kept') {
+            return load ? _tn('circuit {circuits} had no cabinets on the wall and stays as it is.',
+                              'circuits {circuits} had no cabinets on the wall and stay as they are.', n, say)
+                : _tn('circuit {circuits} had only cabinets that came off the wall and stays as it is.',
+                      'circuits {circuits} had only cabinets that came off the wall and stay as they are.', n, say);
+        }
+        if (end === 'now') {
+            return load ? _tn('circuit {circuits} had no cabinets on the wall and stays for now.',
+                              'circuits {circuits} had no cabinets on the wall and stay for now.', n, say)
+                : _tn('circuit {circuits} had only cabinets that came off the wall and stays for now.',
+                      'circuits {circuits} had only cabinets that came off the wall and stay for now.', n, say);
+        }
+        if (end === 'gone-numbered') {
+            return load
+                ? _tn('circuit {circuits} had no cabinets on the wall, so it is gone and the other circuits keep their numbers.',
+                      'circuits {circuits} had no cabinets on the wall, so they are gone and the other circuits keep their numbers.', n, say)
+                : _tn('circuit {circuits} had only cabinets that came off the wall, so it is gone and the other circuits keep their numbers.',
+                      'circuits {circuits} had only cabinets that came off the wall, so they are gone and the other circuits keep their numbers.', n, say);
+        }
+        return load ? _tn('circuit {circuits} had no cabinets on the wall, so it is gone.',
+                          'circuits {circuits} had no cabinets on the wall, so they are gone.', n, say)
+            : _tn('circuit {circuits} had only cabinets that came off the wall, so it is gone.',
+                  'circuits {circuits} had only cabinets that came off the wall, so they are gone.', n, say);
     }
 
     // The locked error for a trim the lock held, said once while that same
@@ -5852,9 +5907,7 @@ class _Power {
         });
         const out = { touched: [owner], removed, removedNums: emptied, unplugged: [], shares: [] };
         if (!emptied.length) return out;
-        const one = removed.length === 1;
-        const lead = `${owner.name || 'Screen'}: ${this._trimCircuitsText(removed, load)} `
-            + `and ${one ? 'stays' : 'stay'} for now.`;
+        const lead = `${owner.name || 'Screen'}: ${this._trimCircuitsText(removed, load, 'now')}`;
         const done = this._trimUnderLocks(owner, lead, emptied.join(','), () => {
             emptied.forEach(n => {
                 delete paths[n];
@@ -5923,10 +5976,7 @@ class _Power {
         let unplugged = [];
         let held = [];
         if (whole.length) {
-            const one = whole.length === 1;
-            const lead = `${owner.name || 'Screen'}: `
-                + `${this._trimCircuitsText(whole.map(g => g.label), load)} `
-                + `and ${one ? 'stays' : 'stay'} for now.`;
+            const lead = `${owner.name || 'Screen'}: ${this._trimCircuitsText(whole.map(g => g.label), load, 'now')}`;
             let r = null;
             const done = this._trimUnderLocks(owner, lead, whole.map(g => g.num).join(','),
                 () => { r = this._removeCircuitsKeepFeeds(owner, whole); });
@@ -6438,14 +6488,17 @@ class _Power {
         // 80% of the breaker on a US screen (circuitCapacity).
         const cap = this.circuitCapacity(layer).amps;
         const name = this.getPowerCircuitLabel(layer, num);
-        const label = ways >= 2 ? `${ways}fer it (${ways} ${noun} runs)` : '2fer / 3fer it';
+        const rowRuns = noun === 'row';
+        const label = ways < 2 ? _t('2fer / 3fer it')
+            : rowRuns ? _t('{ways}fer it ({ways} row runs)', { ways }) : _t('{ways}fer it ({ways} column runs)', { ways });
         let reason = null;
         if (ways < 2) {
-            reason = `${name} feeds one ${noun}. A 2fer or 3fer needs a run `
-                + `per ${noun} on the circuit.`;
+            reason = rowRuns
+                ? _t('{circuit} feeds one row. A 2fer or 3fer needs a run per row on the circuit.', { circuit: name })
+                : _t('{circuit} feeds one column. A 2fer or 3fer needs a run per column on the circuit.', { circuit: name });
         } else if (cap > 0 && amps > cap + 1e-9) {
-            reason = `${name} draws ${amps.toFixed(1)} A on ${this.circuitLimitText(layer)}. `
-                + 'That is over the amps, so it cannot be one splitter circuit.';
+            reason = _t('{name} draws {amps} A on {circuit}. That is over the amps, so it cannot be one splitter circuit.',
+                { name, amps: amps.toFixed(1), circuit: this.circuitLimitText(layer) });
         }
         return { mode, layer, num, path, noun, legs, ways, amps, cap,
                  label, reason };
@@ -6867,6 +6920,7 @@ class _Power {
             this._circuitTailCache = null;
             const name = layer.name || 'Screen';
             const labelOf = (num) => this.getPowerCircuitLabel(layer, num);
+            const note = (screen, text) => carry.notes.push({ screen, text });
             const next = {};
             // A cable the snapshot did not see (on a number no circuit had)
             // stays where it is, unless a carried cable takes that number.
@@ -6879,20 +6933,21 @@ class _Power {
                 const keep = list[0];
                 next[num] = keep.rec;
                 if (!keep.begins) {
-                    carry.notes.push(`${name}: the ${keep.h.text || 'cable'} on circuit `
-                        + `${keep.h.label} moved to circuit ${labelOf(num)}. Its first `
-                        + `cabinet no longer starts a circuit, and ${labelOf(num)} now holds it.`);
+                    note(name, _t('{screen}: the {cable} on circuit {old} moved to circuit {circuit}. Its first cabinet no longer starts a circuit, '
+                        + 'and {circuit} now holds it.', { screen: name, cable: keep.h.text || _t('cable'), old: keep.h.label, circuit: labelOf(num) }));
                 }
                 list.slice(1).forEach(lost => {
-                    carry.notes.push(`${name}: two cables landed on circuit ${labelOf(num)}. `
-                        + `The ${keep.h.text || 'cable'} from ${keep.h.label} stays, `
-                        + (keep.begins ? 'since it plugs into the circuit’s first cabinet'
-                            : 'since its cabinet comes first on the circuit')
-                        + `, and the ${lost.h.text || 'cable'} from ${lost.h.label} was removed.`);
+                    const say = { screen: name, circuit: labelOf(num), kept: keep.h.text || _t('cable'), keptFrom: keep.h.label,
+                                  lost: lost.h.text || _t('cable'), lostFrom: lost.h.label };
+                    note(name, keep.begins
+                        ? _t('{screen}: two cables landed on circuit {circuit}. The {kept} from {keptFrom} stays, since it plugs into the '
+                            + 'circuit’s first cabinet, and the {lost} from {lostFrom} was removed.', say)
+                        : _t('{screen}: two cables landed on circuit {circuit}. The {kept} from {keptFrom} stays, since its cabinet comes '
+                            + 'first on the circuit, and the {lost} from {lostFrom} was removed.', say));
                 });
             }
-            gone.forEach(g => carry.notes.push(`${name}: circuit ${g.h.label}’s first `
-                + `cabinet is on no circuit now, so its ${g.h.text || 'cable'} was removed.`));
+            gone.forEach(g => note(name, _t('{screen}: circuit {circuit}’s first cabinet is on no circuit now, so its {cable} was removed.',
+                { screen: name, circuit: g.h.label, cable: g.h.text || _t('cable') })));
             Object.keys(store).forEach(k => { delete store[k]; });
             Object.assign(store, next);
             layer.powerCircuitCables = store;
@@ -6912,10 +6967,10 @@ class _Power {
         carry.said = true;
         // A screen whose multis this same change unplugged lost its cables
         // with them (app-replan-multis.js): no note about where they went.
-        const gone = (this._replanCleared || []).map(l => `${l.name || 'Screen'}: `);
-        if (gone.length) carry.notes = carry.notes.filter(n => !gone.some(g => n.startsWith(g)));
+        const gone = (this._replanCleared || []).map(l => l.name || 'Screen');
+        if (gone.length) carry.notes = carry.notes.filter(n => !gone.includes(n.screen));
         if (!carry.notes.length) return;
-        if (typeof this._toast === 'function') this._toast(carry.notes.join(' '), true, 9000);
+        if (typeof this._toast === 'function') this._toast(carry.notes.map(n => n.text).join(' '), true, 9000);
     }
 
     // A carry whose change records no history entry of its own (a redraw
@@ -7948,7 +8003,7 @@ class _Power {
         }
 
         if (panelWatts > wattsPerCircuit) {
-            return { circuits: [], error: { message: 'PANEL WATTS EXCEED CIRCUIT CAPACITY' } };
+            return { circuits: [], error: { get message() { return _t('PANEL WATTS EXCEED CIRCUIT CAPACITY'); } } };
         }
 
         // `layers`, index-aligned with `circuits` the way screenCircuits has
@@ -8389,7 +8444,8 @@ _Power.prototype._notePowerPlan = function (id) {
     if (!this._powerPlanSince) this._powerPlanSince = now;
     clearTimeout(this._powerPlanTimer);
     const wait = now - this._powerPlanSince >= POWER_PLAN_LOG_MAX_MS ? 0 : POWER_PLAN_LOG_MS;
-    this._powerPlanTimer = setTimeout(() => this._flushPowerPlanLog(), wait);
+    // (the log is in English whatever the page shows)
+    this._powerPlanTimer = setTimeout(() => lrdI18n.within('en', () => this._flushPowerPlanLog()), wait);
 };
 
 // One screen's plan in the log's words: { sig, details } or null.

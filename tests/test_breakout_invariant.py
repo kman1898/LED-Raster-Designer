@@ -455,7 +455,8 @@ def test_every_js_write_path_goes_through_the_helpers():
                 rhs = key.group('rhs').strip()
                 # a copy of another object's voltage, or a label / id string,
                 # is not a write of a screen's voltage
-                if re.search(r'\.powerVoltage\b', rhs) or rhs[:1] in ("'", '"', '`'):
+                # (translated or not)
+                if re.search(r'\.powerVoltage\b', rhs) or re.match(r'''(?:_tk?\()?['"`]''', rhs):
                     key = None
             if not is_write and not key:
                 continue

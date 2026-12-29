@@ -129,6 +129,17 @@
   .ask-buttons .btn:disabled { opacity: .5; cursor: default; }
   .ask-buttons { display: flex; gap: 10px; margin-top: 16px; }
   .ask-buttons .btn { flex: 1; height: 40px; font-size: 13.5px; }
+
+  /* Longer words in another language: the window cannot grow, so the room
+     for a second line comes from the header and the gaps. */
+  .port-wrap button, .btn { white-space: nowrap; }
+  .port-wrap input { min-width: 0; }
+  html:not([lang="en"]) .header { padding: 12px 18px 9px; }
+  html:not([lang="en"]) .logo-tile { width: 54px; height: 54px; border-radius: 13px; padding: 10px; }
+  html:not([lang="en"]) .title { margin-top: 6px; }
+  html:not([lang="en"]) .divider { margin: 9px 0 8px; }
+  html:not([lang="en"]) .toggles { gap: 8px 14px; }
+  html:not([lang="en"]) .btn-ghost { padding: 0 13px; }
 </style>
 </head>
 <body>
@@ -136,18 +147,18 @@
   <div class="header">
     <div class="logo-tile" id="logo"></div>
     <div class="title">
-      <div class="name">LED Raster Designer</div>
-      <div class="ver" id="ver">v0.10.0</div>
+      <div class="name" translate="no">LED Raster Designer</div>
+      <div class="ver" id="ver" translate="no">v0.10.0</div>
     </div>
   </div>
 
   <div class="status up" id="status">
     <div class="line1">
       <span class="dot"></span>
-      <span class="word" id="status-word">Running</span>
+      <span class="word" id="status-word" data-tr-up="Running" data-tr-down="Stopped">Running</span>
       <span class="badge">Server</span>
     </div>
-    <a class="url" id="url" href="#" onclick="api('open_browser'); return false;">http://127.0.0.1:8050/</a>
+    <a class="url" id="url" translate="no" href="#" onclick="api('open_browser'); return false;">http://127.0.0.1:8050/</a>
   </div>
 
   <div class="body">
@@ -160,7 +171,7 @@
         <span class="lbl">Port</span>
         <div class="port-wrap">
           <input type="text" id="port" value="8050" inputmode="numeric">
-          <button onclick="api('set_port', document.getElementById('port').value)">Set</button>
+          <button onclick="api('set_port', document.getElementById('port').value)">Set Port</button>
         </div>
       </div>
       <div class="field">
@@ -277,8 +288,29 @@
     if (e.key === 'Escape') closeQuitAsk();
   });
 
+  // The window's words. The page is English; for another language get_state
+  // brings its words, {English: translation} (launcher_window.py).
+  var words = {}, wordNodes = [];
+  (function () {
+    var walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT), n;
+    while ((n = walker.nextNode())) {
+      if (n.nodeValue.trim() && !n.parentNode.closest('script, [translate="no"], [data-tr-up]')) {
+        wordNodes.push({ node: n, english: n.nodeValue });
+      }
+    }
+  })();
+  function word(english) {
+    return words[english.trim().replace(/\s+/g, ' ')] || english;
+  }
+  function applyWords(lang, texts) {
+    words = texts || {};
+    document.documentElement.lang = lang || 'en';
+    wordNodes.forEach(function (w) { w.node.nodeValue = word(w.english); });
+  }
+
   function applyState(s) {
     if (!s) return;
+    applyWords(s.lang, s.texts);
     if (s.version) document.getElementById('ver').textContent = s.version;
     if (s.url) {
       var u = document.getElementById('url');
@@ -287,7 +319,8 @@
     if (s.running != null) {
       var st = document.getElementById('status');
       st.className = 'status ' + (s.running ? 'up' : 'down');
-      document.getElementById('status-word').textContent = s.running ? 'Running' : 'Stopped';
+      var sw = document.getElementById('status-word');
+      sw.textContent = word(sw.getAttribute(s.running ? 'data-tr-up' : 'data-tr-down'));
     }
     if (s.port != null) document.getElementById('port').value = s.port;
     if (s.interfaces) fill('iface', s.interfaces, s.interface);

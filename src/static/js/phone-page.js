@@ -16,6 +16,10 @@ const TOAST_MS = 3200;
 
 export const $ = (id) => document.getElementById(id);
 
+// A sentence as the app log keeps it: made in English, whatever language
+// the phone is in.
+export const inEnglish = (sentence) => lrdI18n.within('en', sentence);
+
 // A line of the app log (phone_boot.html window.lrdPhoneLog): what the
 // tech did here and what the page could not do, area 'phone'.
 export function plog(action, details, opts) {
@@ -214,11 +218,11 @@ export function noZoom(prefix) {
 // What stands in the way of any phone page, in plain words, or ''.
 export function phoneMessage({ connected, guide, loaded, showOpen }) {
     if (!connected) {
-        return 'Not connected to the computer. Keep this phone on the same network as the computer; it connects again by itself.';
+        return _t('Not connected to the computer. Keep this phone on the same network as the computer; it connects again by itself.');
     }
-    if (guide) return 'A guide is running on the computer. This page waits until it ends.';
-    if (!loaded) return 'Waiting for the show from the computer.';
-    if (!showOpen) return 'No show is open on the computer yet. Open or start one there.';
+    if (guide) return _t('A guide is running on the computer. This page waits until it ends.');
+    if (!loaded) return _t('Waiting for the show from the computer.');
+    if (!showOpen) return _t('No show is open on the computer yet. Open or start one there.');
     return '';
 }
 

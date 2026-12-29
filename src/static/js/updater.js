@@ -76,10 +76,13 @@
         else if (window.console) console.warn(msg);
     }
 
-    function setAction(label) {
+    // `act`: what a press does, 'update' or 'install' (never read back
+    // from the button's words, which follow the language).
+    function setAction(label, act) {
         if (!actionBtn) return;
         if (label) {
             actionBtn.textContent = label;
+            actionBtn.dataset.act = act;
             actionBtn.disabled = false;
             actionBtn.style.display = '';
         } else {
@@ -109,10 +112,10 @@
         }
     }
 
-    var NOT_DOWNLOADED = 'The update could not be downloaded. Check the internet connection and click Update to try again.';
+    var NOT_DOWNLOADED = _tk('The update could not be downloaded. Check the internet connection and click Update to try again.');
 
     function availableText(data) {
-        return 'Version ' + data.latest_version + ' is available (you have ' + data.current_version + ')';
+        return _t('Version {version} is available (you have {current})', { version: data.latest_version, current: data.current_version });
     }
 
     // ── Show / hide banner ──────────────────────────────────────────
@@ -123,7 +126,7 @@
         setProgress(null);
         if (data.can_install && actionBtn) {
             setLink(false);
-            setAction('Update');
+            setAction(_t('Update'), 'update');
             // A download already under way (or done) picks up where it is.
             fetchStatus().then(applyStatus).catch(function () { /* idle */ });
         } else {
@@ -136,7 +139,7 @@
     // ── Update in place ─────────────────────────────────────────────
     function fetchStatus() {
         return fetch('/api/update/status').then(function (r) {
-            if (!r.ok) throw new Error('Server returned HTTP ' + r.status);
+            if (!r.ok) throw new Error(_t('Server returned HTTP {status}', { status: r.status }));
             return r.json();
         });
     }
@@ -151,7 +154,7 @@
             pollTimer = null;
             fetchStatus().then(applyStatus).catch(function () {
                 downloading = false;
-                say(NOT_DOWNLOADED, true);
+                say(_t(NOT_DOWNLOADED), true);
                 if (shown) showBanner(shown);
             });
         }, 400);
@@ -162,28 +165,28 @@
         if (!st || installing) return;
         downloading = st.state === 'downloading' || st.state === 'verifying';
         if (st.state === 'downloading') {
-            bannerText.textContent = 'Downloading ' + (st.percent || 0) + '%';
+            bannerText.textContent = _t('Downloading {percent}%', { percent: st.percent || 0 });
             setAction(null);
             setProgress(st.percent || 0);
             poll();
         } else if (st.state === 'verifying') {
-            bannerText.textContent = 'Checking the download';
+            bannerText.textContent = _t('Checking the download');
             setAction(null);
             setProgress(100);
             poll();
         } else if (st.state === 'ready') {
             stopPolling();
-            bannerText.textContent = 'Version ' + (st.version || (shown && shown.latest_version) || '')
-                + ' is ready to install';
+            bannerText.textContent = _t('Version {version} is ready to install',
+                { version: st.version || (shown && shown.latest_version) || '' });
             setProgress(null);
-            setAction('Install and restart');
+            setAction(_t('Install and restart'), 'install');
         } else if (st.state === 'error') {
             stopPolling();
-            if (st.error) say(st.error, true);
+            if (st.error) say(_tError(st), true);
             if (shown) {
                 bannerText.textContent = availableText(shown);
                 setProgress(null);
-                setAction('Update');
+                setAction(_t('Update'), 'update');
                 setLink(true);
             }
         }
@@ -193,14 +196,14 @@
         downloading = true;
         setAction(null);
         setLink(false);
-        bannerText.textContent = 'Downloading 0%';
+        bannerText.textContent = _t('Downloading {percent}%', { percent: 0 });
         setProgress(0);
         fetch('/api/update/download', { method: 'POST' })
             .then(function (r) { return r.json(); })
             .then(applyStatus)
             .catch(function () {
                 downloading = false;
-                say(NOT_DOWNLOADED, true);
+                say(_t(NOT_DOWNLOADED), true);
                 if (shown) showBanner(shown);
             });
     }
@@ -235,7 +238,7 @@
             answer = await postInstall(true);
         }
         if (!answer.ok) {
-            say(answer.error || 'The update could not be installed.', true);
+            say(_tError(answer, _t('The update could not be installed.')), true);
             fetchStatus().then(applyStatus).catch(function () { /* left as is */ });
             actionBtn.disabled = false;
             return;
@@ -248,8 +251,8 @@
         setAction(null);
         setProgress(null);
         bannerClose.style.display = 'none';
-        bannerText.textContent = 'Installing version ' + (answer.version || '')
-            + '. The app closes now and opens again when the update is done.';
+        bannerText.textContent = _t('Installing version {version}. The app closes now and opens again when the update is done.',
+            { version: answer.version || '' });
         reloadWhenUpdated(shown && shown.current_version);
     }
 
@@ -260,8 +263,7 @@
         var tries = 0;
         function again() {
             if (++tries > 300) {   // ten minutes
-                bannerText.textContent = 'The update is taking longer than it should. '
-                    + 'Open LED Raster Designer from the Start menu.';
+                bannerText.textContent = _t('The update is taking longer than it should. Open LED Raster Designer from the Start menu.');
                 return;
             }
             setTimeout(function () {
@@ -282,10 +284,10 @@
     if (actionBtn) {
         actionBtn.addEventListener('click', function () {
             if (actionBtn.disabled) return;
-            if (actionBtn.textContent === 'Install and restart') {
+            if (actionBtn.dataset.act === 'install') {
                 install().catch(function () {
                     actionBtn.disabled = false;
-                    say('The update could not be started. Click Install and restart to try again.', true);
+                    say(_t('The update could not be started. Click Install and restart to try again.'), true);
                 });
             } else {
                 startDownload();
@@ -302,18 +304,18 @@
         fetch(url)
             .then(function (r) {
                 if (!r.ok) {
-                    throw new Error('Server returned HTTP ' + r.status);
+                    throw new Error(_t('Server returned HTTP {status}', { status: r.status }));
                 }
                 return r.json();
             })
             .then(function (data) {
                 if (data.error && opts.userInitiated) {
-                    say('Update check failed: ' + data.error, true);
+                    say(_t('Update check failed: {why}', { why: _tError(data) }), true);
                     return;
                 }
                 if (!data.available) {
                     if (opts.userInitiated) {
-                        say('You are running the latest version (' + data.current_version + ').');
+                        say(_t('You are running the latest version ({version}).', { version: data.current_version }));
                     }
                     return;
                 }
@@ -325,7 +327,7 @@
             })
             .catch(function (err) {
                 if (opts.userInitiated) {
-                    say('Could not reach the update server. ' + (err.message || err), true);
+                    say(_t('Could not reach the update server.') + ' ' + (err.message || err), true);
                 }
                 console.warn('Update check failed:', err);
             });

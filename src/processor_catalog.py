@@ -27,10 +27,13 @@ Three things here are deliberately awkward, and all three are the hardware:
   (resolve_card's `usable`, the backup mapping), never on socket numbers.
 """
 import copy
+import functools
 import json
 import math
 import os
 import re
+
+import i18n
 
 # The nearest named device upstream supplies both halves of a port's label, so
 # the default template names it and numbers within it: card "SR" -> SR-1, SR-2.
@@ -222,7 +225,7 @@ def card_slot_title(card, proc):
         held = (slot or {}).get('card')
         if held is card or (held and held.get('id') == card.get('id')):
             try:
-                return f'Card {int(slot.get("index") or 0) + 1}'
+                return i18n.say('Card {n}', n=int(slot.get("index") or 0) + 1)
             except (TypeError, ValueError):
                 return ''
     return ''
@@ -311,6 +314,12 @@ def mode_entry(device, mode_id=None):
         hit = next((m for m in modes
                     if chosen_id in (m.get('aliases') or [])), None)
     return hit
+
+
+# The catalog's own words for a mode, for the list of texts (the page's
+# "Mode" list and a sentence's {mode}).
+_MODE_LABELS = (i18n.say('Independent'), i18n.say('Copy'), i18n.say('Backup'), i18n.say('40-port mode'),
+                i18n.say('20-port mode'), i18n.say('Copper only'), i18n.say('With a copper SFP'))
 
 
 def canonical_mode(device, mode_id):
@@ -537,31 +546,54 @@ def canvas_fits(spec, width, height, ull=False):
     return False
 
 
+def _or_list(names):
+    """Names as "A", "A or B", "A, B or C", for a sentence to take."""
+    names = [str(n) for n in names]
+    if len(names) < 2:
+        return ''.join(names)
+    return i18n.say('{a} or {b}', a=', '.join(names[:-1]), b=names[-1])
+
+
+def _canvas_owner(spec):
+    """Whose canvas it is, as the catalog says it ("An SX40", "A T1"), the
+    model a value of its own."""
+    says = spec.get('says') or i18n.say('This processor')
+    for article, words in (('An ', i18n.say('An {model}', model=says[3:])),
+                           ('A ', i18n.say('A {model}', model=says[2:]))):
+        if says.startswith(article):
+            return words
+    return says
+
+
 def canvas_limit_text(spec, ull=False):
     """The canvas said in one sentence - "An SX40's canvas is 4096 × 2160,
     or up to 4094 wide and 4095 tall within 9,000,000 px." """
-    says = spec.get('says') or 'This processor'
+    says = _canvas_owner(spec)
     custom = spec.get('custom')
     ull_rule = spec.get('ull') if ull else None
     sizes = [f'{pw} × {ph}' for pw, ph in spec.get('presets') or []]
     if custom:
         if ull_rule:
             max_h = ull_rule.get('maxH', custom.get('maxH'))
-            lead = says[0].lower() + says[1:]
-            return (f'With low latency on, {lead}\'s canvas is up to '
-                    f'{custom["maxW"]} wide and {max_h} tall within '
-                    f'{custom["maxPixels"]:,} px.')
-        head = f'{sizes[0]}, or ' if sizes else ''
-        return (f'{says}\'s canvas is {head}up to {custom["maxW"]} wide and '
-                f'{custom["maxH"]} tall within {custom["maxPixels"]:,} px.')
+            lead = {'An {model}': i18n.say('an {model}', **says.values),
+                    'A {model}': i18n.say('a {model}', **says.values),
+                    }.get(says.text) if isinstance(says, i18n.Said) and says.values else None
+            return i18n.say("With low latency on, {unit}'s canvas is up to {width} wide and {height} tall "
+                            "within {pixels} px.", unit=lead or says[0].lower() + says[1:],
+                            width=custom['maxW'], height=max_h, pixels=f'{custom["maxPixels"]:,}')
+        said = {'unit': says, 'width': custom['maxW'], 'height': custom['maxH'],
+                'pixels': f'{custom["maxPixels"]:,}'}
+        if sizes:
+            return i18n.say("{unit}'s canvas is {size}, or up to {width} wide and {height} tall within "
+                            "{pixels} px.", size=sizes[0], **said)
+        return i18n.say("{unit}'s canvas is up to {width} wide and {height} tall within {pixels} px.", **said)
     if sizes:
-        listed = sizes[0] if len(sizes) == 1 \
-            else ', '.join(sizes[:-1]) + ' or ' + sizes[-1]
-        return f'{says}\'s canvas is {listed}.'
+        return i18n.say("{unit}'s canvas is {sizes}.", unit=says, sizes=_or_list(sizes))
     if spec.get('maxW') == spec.get('maxH'):
-        return f'{says}\'s canvas is up to {spec["maxW"]:,} px wide or tall.'
-    return (f'{says}\'s canvas is up to {spec["maxW"]:,} px wide and '
-            f'{spec["maxH"]:,} px tall.')
+        return i18n.say("{unit}'s canvas is up to {width} px wide or tall.", unit=says,
+                        width=f'{spec["maxW"]:,}')
+    return i18n.say("{unit}'s canvas is up to {width} px wide and {height} px tall.", unit=says,
+                    width=f'{spec["maxW"]:,}', height=f'{spec["maxH"]:,}')
 
 
 def canvas_span_screens(screens):
@@ -573,11 +605,10 @@ def canvas_span_screens(screens):
     plural); ('its screens', True) where none are known."""
     pairs = [(str(n), c) for n, c in (screens or []) if n not in (None, '')]
     if not pairs:
-        return 'its screens', True
+        return i18n.say('its screens'), True
     canvases = {c for _n, c in pairs if c}
     named = [f'{n} ({c})' if len(canvases) > 1 and c else n for n, c in pairs]
-    text = named[0] if len(named) == 1 \
-        else ', '.join(named[:-1]) + ' and ' + named[-1]
+    text = named[0] if len(named) == 1 else i18n.put('{names}', names=named)
     return text, len(named) > 1
 
 
@@ -593,12 +624,21 @@ def canvas_fit(device, width, height, ull=False, title=None, present=False,
     spec = canvas_spec(device)
     if not spec or canvas_fits(spec, width, height, ull):
         return None
-    who = title or (device or {}).get('name') or 'This processor'
+    who = title or (device or {}).get('name') or i18n.say('This processor')
     what, plural = canvas_span_screens(screens)
-    verb = ('span' if plural else 'spans') if present else 'would span'
-    return (f'{who} can\'t take this: {what} {verb} '
-            f'{canvas_extent(width)} × {canvas_extent(height)} px. '
-            f'{canvas_limit_text(spec, ull)}')
+    text = "{unit} can't take this: {screens} would span {width} × {height} px."
+    if present:
+        text = ("{unit} can't take this: {screens} span {width} × {height} px." if plural else
+                "{unit} can't take this: {screens} spans {width} × {height} px.")
+    return i18n.say_all([i18n.say(text, unit=who, screens=what, width=canvas_extent(width),
+                                  height=canvas_extent(height)), canvas_limit_text(spec, ull)])
+
+
+# (what canvas_fit says, for the list)
+_CANVAS_SAYS = (
+    i18n.say("{unit} can't take this: {screens} would span {width} × {height} px."),
+    i18n.say("{unit} can't take this: {screens} span {width} × {height} px."),
+    i18n.say("{unit} can't take this: {screens} spans {width} × {height} px."))
 
 
 def trunk_pair_marks(device):
@@ -678,24 +718,25 @@ def redundancy_pairing(device, redundancy_on, only=None):
     # "A to B or C to D") states only those.
     pairs = [p for p in pairs_all
              if only is None or not trunks or p['primary'] in only]
+    def said_pair(p):
+        return i18n.say('{main} backs up to {backup}', main=p['primary'], backup=p['backup'])
     if pairs:
-        text = ', '.join(f'{p["primary"]} backs up to {p["backup"]}'
-                         for p in pairs)
+        text = functools.reduce(lambda a, b: i18n.chain(a, ', ', b), map(said_pair, pairs))
     else:
-        text = 'adjacent outputs back each other (A to B, C to D)'
-    statement = (f'{text}, automatically. It is the only way this device '
-                 f'pairs.')
+        text = i18n.say('adjacent outputs back each other (A to B, C to D)')
+    statement = i18n.say('{pairs}, automatically. It is the only way this device pairs.', pairs=text)
     if trunks:
         # Lettered loops are each optional ("you can do A to B or C to D or
         # A to B and C to D"), so the sentence reads the state, not a rule:
         # "A backs up to B and C backs up to D.", "A backs up to B; C and D
         # are primaries."
-        said = ' and '.join(f'{p["primary"]} backs up to {p["backup"]}'
-                            for p in pairs)
+        def both(items):
+            return functools.reduce(lambda a, b: i18n.say('{a} and {b}', a=a, b=b), items) if items else ''
+        said = both([said_pair(p) for p in pairs])
         alone = [m for p in pairs_all if p not in pairs
                  for m in (p['primary'], p['backup'])]
-        statement = f'{said}.' if not alone else \
-            f'{said}; {" and ".join(alone)} are primaries.'
+        statement = i18n.put('{pairs}.', pairs=said) if not alone else \
+            i18n.say('{pairs}; {names} are primaries.', pairs=said, names=both(alone))
     return {
         'scheme': 'adjacent',
         'fixed': True,
@@ -812,21 +853,25 @@ def mixed_redundancy_refusal(proc):
     SQ200's loops, Brompton's adjacent pairs) has no kind to pick at all.
     """
     device = get_device((proc or {}).get('deviceId')) or {}
-    name = device.get('name', 'This processor')
+    name = device.get('name') or i18n.say('This processor')
     if not is_chassis(device) or len((proc or {}).get('slots') or []) < 2:
-        return (f'{name} is one unit. Mixed is for a chassis with more '
-                f'than one slot.')
+        return i18n.say('{name} is one unit. Mixed is for a chassis with more than one slot.', name=name)
     if ((device.get('redundancy') or {}).get('pairing')) == 'adjacent':
-        return (f'{name} pairs its outputs itself, so there is nothing to '
-                f'mix.')
+        return i18n.say('{name} pairs its outputs itself, so there is nothing to mix.', name=name)
     for slot in (proc or {}).get('slots') or []:
         card = (slot or {}).get('card')
         cdev = get_device((card or {}).get('deviceId')) or {}
         if ((cdev.get('redundancy') or {}).get('pairing')) == 'adjacent':
-            return (f'Slot {(slot.get("index") or 0) + 1}: '
-                    f'{cdev.get("name", "this card")} pairs its outputs '
-                    f'itself - there is nothing to mix.')
+            return i18n.say('Slot {n}: {card} pairs its outputs itself - there is nothing to mix.',
+                            n=(slot.get('index') or 0) + 1, card=cdev.get('name') or i18n.say('this card'))
     return None
+
+
+def _paired(pairs):
+    """A pairing's words: `short` for the card row's pill, `shortPairs` the
+    pairs alone, for a column headed Backup already; with their parts for
+    any page, since the binder prints them in a language of its own."""
+    return i18n.with_parts({'short': i18n.say('Backup: {pairs}', pairs=pairs), 'shortPairs': pairs})
 
 
 def across_pairing(proc, device, cards):
@@ -838,7 +883,7 @@ def across_pairing(proc, device, cards):
     if not red.get('acrossCards') or not (proc or {}).get('redundancy'):
         return None
     fitted = [c for c in cards or [] if c.get('unitTitle')]
-    note = 'Provisional until verified in a Brompton manual.'
+    note = i18n.say('Provisional until verified in a Brompton manual.')
     if len(fitted) >= 2:
         near, far = fitted[0]['unitTitle'], fitted[1]['unitTitle']
         letters = [chr(ord('A') + i)
@@ -848,30 +893,31 @@ def across_pairing(proc, device, cards):
             'scheme': 'across', 'fixed': True, 'provisional': True,
             'pairs': [{'primary': f'{near} {m}', 'backup': f'{far} {m}'}
                       for m in letters],
-            'statement': (f'Each output of {near} is backed up by the '
-                          f'same output of {far}: {near} A to {far} A, through {near} '
-                          f'{last} to {far} {last}. {note}'),
-            'short': f'Backup: {near} to {far}',
+            'statement': i18n.say_all([
+                i18n.say('Each output of {near} is backed up by the same output of {far}: {near} A to '
+                         '{far} A, through {near} {last} to {far} {last}.', near=near, far=far, last=last),
+                note]),
+            **_paired(i18n.say('{main} to {backup}', main=near, backup=far)),
         }
     if fitted:
         unit = fitted[0]['unitTitle']
         marks = [chr(ord('A') + i)
                  for i in range(fitted[0].get('trunks') or 0)]
         duos = [(marks[i], marks[i + 1]) for i in range(0, len(marks) - 1, 2)]
-        said = ', '.join(f'{a} to {b}' for a, b in duos)
-        short = (f'Backup: {duos[0][0]} to {duos[0][1]} … {duos[-1][0]} to '
-                 f'{duos[-1][1]}' if len(duos) > 2 else f'Backup: {said}')
+        tos = [i18n.say('{main} to {backup}', main=a, backup=b) for a, b in duos]
+        said = functools.reduce(lambda a, b: i18n.chain(a, ', ', b), tos) if tos else ''
         return {
             'scheme': 'adjacent', 'fixed': True, 'provisional': True,
             'pairs': [{'primary': f'{unit} {a}', 'backup': f'{unit} {b}'}
                       for a, b in duos],
-            'statement': f'{unit} backs up in pairs: {said}. {note}',
-            'short': short,
+            'statement': i18n.say_all([
+                i18n.say('{unit} backs up in pairs: {pairs}.', unit=unit, pairs=said), note]),
+            **_paired(i18n.chain(tos[0], ' … ', tos[-1]) if len(tos) > 2 else said),
         }
     return {'scheme': 'adjacent', 'fixed': True, 'provisional': True,
             'pairs': [],
-            'statement': f'Nothing is backed up until a QD-S is fitted. {note}',
-            'short': 'Redundancy on'}
+            'statement': i18n.say_all([i18n.say('Nothing is backed up until a QD-S is fitted.'), note]),
+            **i18n.with_parts({'short': i18n.say('Redundancy on')})}
 
 
 # ── Processors in fiber converter mode (owner, 2026-12-01) ──
@@ -942,11 +988,11 @@ def converter_refusal(cvt_device, sender_device):
     names = [(get_device(i) or {}).get('name', i)
              for i in (cvt_device.get('converterPorts') or {})
              if (get_device(i) or {}).get('trunks')]
-    listed = (', '.join(names[:-1]) + ' or ' + names[-1]
-              if len(names) > 1 else ''.join(names))
-    return (f'{cvt_device.get("name")} does not take fiber from a '
-            f'{(sender_device or {}).get("name", "this unit")}. It works '
-            f'behind the {listed}.')
+    sender = (sender_device or {}).get('name')
+    said = {'box': cvt_device.get('name'), 'models': _or_list(names)}
+    if not sender:
+        return i18n.say('{box} does not take fiber from this unit. It works behind the {models}.', **said)
+    return i18n.say('{box} does not take fiber from a {unit}. It works behind the {models}.', unit=sender, **said)
 
 
 def converter_view(cvt_device, sender_device):
@@ -1062,10 +1108,9 @@ def box_inputs_refusal(cvt_device, value):
     allowed = box_inputs_allowed(cvt_device)
     if isinstance(value, bool) or not isinstance(value, int) \
             or value not in allowed:
-        name = (cvt_device or {}).get('name', 'This box')
+        name = (cvt_device or {}).get('name') or i18n.say('This box')
         word = box_input_word(cvt_device)
-        return (f'{name} runs on '
-                f'{" or ".join(str(n) for n in allowed)} {word}.')
+        return i18n.say('{box} runs on {n} {inputs}.', box=name, n=_or_list(allowed), inputs=word)
     return ''
 
 
@@ -1223,28 +1268,26 @@ def can_add_cvt(card, device_id, inputs=None):
     """
     device = get_device((card or {}).get('deviceId')) or {}
     trunks = device.get('trunks') or 0
-    name = device.get('name', 'This card')
+    name = device.get('name') or i18n.say('This card')
     if not trunks:
-        return False, (f'{name} has no optical trunks. Its ports come out on '
-                       f'copper, so there is nothing to hang a box off.')
+        return False, i18n.say('{name} has no optical trunks. Its ports come out on copper, so there is '
+                               'nothing to hang a box off.', name=name)
     box = get_device(device_id)
     if not box or box.get('kind') != 'cvt':
         return False, f'Unknown device: {device_id}'
     # A RETIRED BOX ENTRY is kept only so an old file opens (the QD-S was a
     # box before 2026-09-28 and is the SQ200's card now); it never goes on.
     if box.get('legacy'):
-        return False, (f'The {box.get("name", device_id)} is not a breakout '
-                       f'box. It goes in an SQ200 OUT slot, and its outputs '
-                       f'take the boxes.')
+        return False, i18n.say('The {box} is not a breakout box. It goes in an SQ200 OUT slot, and its '
+                               'outputs take the boxes.', box=box.get('name', device_id))
     # A BOX ONLY HANGS OFF ITS OWN VENDOR'S TRUNKS - vendor_mismatch above,
     # the same rule _fills_the_card declines to advise by, now refusing the
     # add as well. Both vendors go in the reason: which side is the wrong one
     # is the whole question, and the answer might be "swap the card".
     if vendor_mismatch(device, box):
-        return False, (f'{box.get("name", device_id)} is a '
-                       f'{box.get("vendor")} box and {name} is '
-                       f'{device.get("vendor")}, and a box only hangs off its '
-                       f'own vendor’s trunks.')
+        return False, i18n.say('{box} is a {box_vendor} box and {name} is {vendor}, and a box only hangs '
+                               'off its own vendor’s trunks.', box=box.get('name', device_id),
+                               box_vendor=box.get('vendor'), name=name, vendor=device.get('vendor'))
     # THE TRUNK'S LINE RATE IS PART OF THE METAL, the same way the trunk
     # count is. The user's ruling, verbatim: "40g fiber ports only worjks
     # with cvt 8 f5 boxes" - a 40G OPT takes the CVT8-5G and nothing else,
@@ -1255,9 +1298,9 @@ def can_add_cvt(card, device_id, inputs=None):
     card_rate = device.get('trunkRate')
     box_rate = box.get('trunkRate')
     if card_rate and box_rate and card_rate != box_rate:
-        return False, (f'{box.get("name", device_id)} hangs off a {box_rate} '
-                       f'trunk and the trunks on {name} are {card_rate}. The '
-                       f'rates must match.')
+        return False, i18n.say('{box} hangs off a {box_rate} trunk and the trunks on {name} are {rate}. '
+                               'The rates must match.', box=box.get('name', device_id),
+                               box_rate=box_rate, name=name, rate=card_rate)
     # A PROCESSOR IN FIBER CONVERTER MODE goes only behind the senders
     # NovaStar's combination table lists it for (converter_ranges).
     why = converter_refusal(box, device)
@@ -1267,11 +1310,15 @@ def can_add_cvt(card, device_id, inputs=None):
     free = trunks - trunks_used(card)
     if need > free:
         if free <= 0:
-            every = 'Both' if trunks == 2 else f'All {trunks}'
-            return False, (f'{every} trunks on {name} are used. Remove a '
-                           f'box before adding another.')
-        return False, (f'{box.get("name", device_id)} takes {need} trunks and '
-                       f'{name} has {free} left.')
+            return False, (
+                i18n.say('Both trunks on {name} are used. Remove a box before adding another.', name=name)
+                if trunks == 2 else
+                i18n.sayn('All {n} trunks on {name} are used. Remove a box before adding another.',
+                          'All {n} trunks on {name} are used. Remove a box before adding another.',
+                          trunks, name=name))
+        return False, i18n.sayn('{box} takes {n} trunks and {name} has {free} left.',
+                                '{box} takes {n} trunks and {name} has {free} left.', need,
+                                box=box.get('name', device_id), name=name, free=free)
     return True, ''
 
 
@@ -2585,10 +2632,12 @@ def fiber_mode_refusal(cable_name, title, mode, other_title, other_mode):
     """Why a box of one mode cannot take a cable a box of the other mode is
     on, said plainly. The JS twin is app-fiber.js fiberModeRefusalText; a
     test pins that the two read the same."""
-    return (f'{cable_name} carries {fiber_mode_word(other_mode, True)} fiber '
-            f'to {other_title}, and {title} is a '
-            f'{fiber_mode_word(mode, True)} box. Single mode and multimode '
-            f'never share a fiber cable.')
+    names = {'cable': cable_name, 'other': other_title, 'box': title}
+    if fiber_mode_word(other_mode) == 'Multimode':
+        return i18n.say('{cable} carries multimode fiber to {other}, and {box} is a single mode box. '
+                        'Single mode and multimode never share a fiber cable.', **names)
+    return i18n.say('{cable} carries single mode fiber to {other}, and {box} is a multimode box. '
+                    'Single mode and multimode never share a fiber cable.', **names)
 
 
 def fiber_cable_mode_clash(boxes, box_id, cable_id):
@@ -2673,6 +2722,16 @@ def fiber_link_title(key, cvt_device=None):
     return f'{"Backup" if backup else "Link"} {n}'
 
 
+def _link_said(key, cvt_device=None):
+    """fiber_link_title in a sentence for the page: the neutral names are
+    words, a maker's own stay."""
+    title = fiber_link_title(key, cvt_device)
+    word, _, n = title.partition(' ')
+    if title == f'Link {n}':
+        return i18n.say('Link {n}', n=n)
+    return i18n.say('Backup {n}', n=n) if title == f'Backup {n}' else title
+
+
 def link_ports_documented(cvt_device):
     """Whether a box's inputs carry the maker's own names - the catalog's
     linkPorts, each model's checked against its maker's documents - so
@@ -2697,6 +2756,15 @@ def cable_unit_words(unit):
     """'meters' for a meters show, else 'feet' - what a refusal says a
     length is typed in (the show's cable unit, app.cable_unit)."""
     return 'meters' if unit == 'm' else 'feet'
+
+
+def cable_length_why(unit, least=False):
+    """Why a typed length is refused: no number, or (`least`) below 0."""
+    if unit == 'm':
+        return i18n.say('ft must be a number of meters, 0 or more.') if least \
+            else i18n.say('ft must be a number of meters.')
+    return i18n.say('ft must be a number of feet, 0 or more.') if least \
+        else i18n.say('ft must be a number of feet.')
 
 
 def copper_link_max_ft(kind):
@@ -2793,6 +2861,29 @@ def fiber_strand_name(n, cable=None):
     return f'{n} {color}/{tracer}' + (f' x{tier}' if tier > 1 else '')
 
 
+_STRAND_NAME_RE = re.compile(r'(?:(\w+) unit · )?(\d+) ([A-Z][a-z]+)(?:/([A-Z][a-z]+))?((?: x\d+)?)')
+
+
+def _strand_said(n, cable):
+    """fiber_strand_name in a sentence for the page: its colors are words, a
+    typed name and a figure stay."""
+    name = fiber_strand_name(n, cable)
+    if (cable or {}).get('kind') == CAT_SNAKE:
+        return i18n.say('Ch {n}', n=n)
+    m = _STRAND_NAME_RE.fullmatch(name)
+    if not m or str(((cable or {}).get('strandNames') or {}).get(str(n)) or '').strip():
+        return name
+    unit, num, color, tracer, tier = m.groups()
+    # (the colors are in the list from app-fiber.js FIBER_COLORS)
+    color = i18n.say(color)
+    if tracer:
+        color = i18n.put('{color}/{tracer}{tier}', color=color, tracer=i18n.say(tracer), tier=tier)
+    said = i18n.put('{n} {color}', n=num, color=color)
+    if unit:
+        said = i18n.put('{unit} · {strand}', unit=i18n.say('{unit} unit', unit=i18n.say(unit)), strand=said)
+    return said
+
+
 def show_fiber_cables(project):
     """The show's fiber cables, never creating the key on a read."""
     return (project or {}).get('fiberCables') or []
@@ -2843,6 +2934,13 @@ def fiber_positions_text(positions):
     words = [f'{a}-{b}' if a != b else str(a) for a, b in runs]
     return ' and '.join(words) if len(words) <= 2 \
         else ', '.join(words[:-1]) + ' and ' + words[-1]
+
+
+def _positions_said(positions):
+    """fiber_positions_text in a sentence for the page."""
+    text = fiber_positions_text(positions)
+    a, both, b = text.partition(' and ')
+    return i18n.say('{a} and {b}', a=a, b=b) if both else text
 
 
 def migrate_mtp_base8(project):
@@ -3043,15 +3141,14 @@ def check_fiber_extension(body, unit='ft'):
         if body.get(key) is not None and not isinstance(body[key], str):
             return f'{key} must be text.'
     if body.get('ft') not in (None, ''):
-        words = cable_unit_words(unit)
         if isinstance(body['ft'], bool):
-            return f'ft must be a number of {words}.'
+            return cable_length_why(unit)
         try:
             ft = float(body['ft'])
         except (TypeError, ValueError):
-            return f'ft must be a number of {words}.'
+            return cable_length_why(unit)
         if not math.isfinite(ft) or ft < 0:
-            return f'ft must be a number of {words}, 0 or more.'
+            return cable_length_why(unit, True)
     return None
 
 
@@ -3155,15 +3252,14 @@ def check_mtp_breakouts(body, cable):
     """Why a {processor?, box?} pick of breakout connectors cannot be
     stored on `cable`, or None."""
     if (cable or {}).get('kind') != 'mtp':
-        return 'Only an MTP has MTP breakouts.'
+        return i18n.say('Only an MTP has MTP breakouts.')
     if not isinstance(body, dict) or not body \
             or any(k not in MTP_ENDS for k in body):
         return 'breakouts must be {processor, box}.'
     for end, value in body.items():
         if value not in MTP_BREAKOUT_CONNECTORS:
-            return (f'An MTP breakout turns the MTP into '
-                    f'{", ".join(MTP_BREAKOUT_CONNECTORS[:-1])} or '
-                    f'{MTP_BREAKOUT_CONNECTORS[-1]}.')
+            return i18n.say('An MTP breakout turns the MTP into {connectors} or {last}.',
+                            connectors=', '.join(MTP_BREAKOUT_CONNECTORS[:-1]), last=MTP_BREAKOUT_CONNECTORS[-1])
     return None
 
 
@@ -3295,8 +3391,8 @@ def mtp_ends_count(ends, cable_id=None):
 
 def mtp_ends_words(breakouts, patches):
     """"2 MTP breakouts and 6 patch cables"."""
-    return (f'{breakouts} MTP breakout{"" if breakouts == 1 else "s"} and '
-            f'{patches} patch cable{"" if patches == 1 else "s"}')
+    return i18n.say('{a} and {b}', a=i18n.sayn('{n} MTP breakout', '{n} MTP breakouts', breakouts),
+                    b=i18n.sayn('{n} patch cable', '{n} patch cables', patches))
 
 
 def settle_mtp_breakouts(project, boxes=None):
@@ -3382,18 +3478,23 @@ def mtp_breakouts_note(report):
     n = sum(a['breakouts'] for a in added)
     patches = sum(a['patches'] for a in added)
     names = [a['name'] for a in added if a.get('name')]
-    which = f' ({", ".join(names)})' if names else ''
-    text = (f'An MTP cannot plug straight into a processor or a box, so '
-            f'{mtp_ends_words(n, patches)} were added to '
-            f'{"this MTP" if len(added) == 1 else f"these {len(added)} MTPs"}'
-            f'{which}, each breakout MTP to LC duplex. Change the connector '
-            f'or the lengths on the fiber.')
+    said = {'gear': mtp_ends_words(n, patches), 'names': ', '.join(names)}
+    text = i18n.sayn(
+        'An MTP cannot plug straight into a processor or a box, so {gear} were added to this MTP ({names}), '
+        'each breakout MTP to LC duplex. Change the connector or the lengths on the fiber.',
+        'An MTP cannot plug straight into a processor or a box, so {gear} were added to these {n} MTPs '
+        '({names}), each breakout MTP to LC duplex. Change the connector or the lengths on the fiber.',
+        len(added), **said) if names else i18n.sayn(
+        'An MTP cannot plug straight into a processor or a box, so {gear} were added to this MTP, '
+        'each breakout MTP to LC duplex. Change the connector or the lengths on the fiber.',
+        'An MTP cannot plug straight into a processor or a box, so {gear} were added to these {n} MTPs, '
+        'each breakout MTP to LC duplex. Change the connector or the lengths on the fiber.',
+        len(added), gear=said['gear'])
     conv = report.get('converted') or []
     if conv:
-        text += (f' {len(conv)} fan-out{"" if len(conv) == 1 else "s"} at '
-                 f'the box {"is" if len(conv) == 1 else "are"} now '
-                 f'{"its link’s patch cable" if len(conv) == 1 else "their links’ patch cables"}, '
-                 f'the length kept.')
+        text = i18n.say_all([text, i18n.sayn(
+            '{n} fan-out at the box is now its link’s patch cable, the length kept.',
+            '{n} fan-outs at the box are now their links’ patch cables, the length kept.', len(conv))])
     return text
 
 
@@ -3693,10 +3794,10 @@ def add_run_barrels(project, legs):
     nothing changed: a strand another barrel already joins differently.
     Each leg's checks (`patched`) become the Fiber Plan's checks."""
     if not isinstance(project, dict):
-        return [], 'There is no show.'
+        return [], i18n.say('There is no show.')
     plan = project.get(FIBER_PLAN_KEY)
     if plan is not None and fiber_plan_record(project) is None:
-        return [], 'The show holds an older fiber plan that is not in yet.'
+        return [], i18n.say('The show holds an older fiber plan that is not in yet.')
     plan = dict(plan or {})
     barrels = [dict(b) for b in plan.get('barrels') or []
                if isinstance(b, dict)]
@@ -3730,7 +3831,7 @@ def add_run_barrels(project, legs):
                 or near['cable'] == far['cable'] \
                 or len(near.get('strands') or []) != len(
                     far.get('strands') or []):
-            return [], 'A leg of the run is not on a fiber of the show.'
+            return [], i18n.say('A leg of the run is not on a fiber of the show.')
         into, off = joined(far['cable'])
         pairs = list(zip(far['strands'], near['strands']))
         fresh = []
@@ -3738,13 +3839,12 @@ def add_run_barrels(project, legs):
             have = into.get(t)
             if have is not None:
                 if have[0]['from'] != near['cable'] or have[1] != s:
-                    return [], (f'{cables[far["cable"]].get("name") or "A fiber"}'
-                                f' strand {t} is joined to another strand '
-                                f'already.')
+                    return [], i18n.say('{cable} strand {n} is joined to another strand already.', n=t,
+                                        cable=cables[far['cable']].get('name') or i18n.say('A fiber'))
                 continue
             if s in off.get(near['cable'], set()):
-                return [], (f'{cables[near["cable"]].get("name") or "A fiber"}'
-                            f' strand {s} goes to another barrel already.')
+                return [], i18n.say('{cable} strand {n} goes to another barrel already.', n=s,
+                                    cable=cables[near['cable']].get('name') or i18n.say('A fiber'))
             fresh.append((t, s))
         fresh.sort()
         block = []
@@ -4029,12 +4129,12 @@ def widen_fiber_ends(project, boxes, box_id, keys, signals=None):
             if i >= 0 else []
         other = next((s for s in near if s not in held and s not in bad), None)
         if at in bad:
-            stuck[key] = f'strand {fiber_strand_name(at, cable)} on ' \
-                f'{cable.get("name") or "its fiber"} is bad'
+            stuck[key] = i18n.say('strand {strand} on {fiber} is bad', strand=_strand_said(at, cable),
+                                  fiber=cable.get('name') or i18n.say('its fiber'))
         elif other is None:
-            stuck[key] = f'no strand beside {fiber_strand_name(at, cable)} ' \
-                f'on {cable.get("name") or "its fiber"} is free for its ' \
-                'output, and a Duplex link takes two'
+            stuck[key] = i18n.say(
+                'no strand beside {strand} on {fiber} is free for its output, and a Duplex link takes two',
+                strand=_strand_said(at, cable), fiber=cable.get('name') or i18n.say('its fiber'))
         else:
             e['strands'] = sorted((at, other), key=row.index)
     return stuck
@@ -4346,7 +4446,7 @@ def set_network(node, patch, fields=NETWORK_UNIT_FIELDS):
         if value is not None and not isinstance(value, str):
             return f'The {key} must be text.'
         if isinstance(value, str) and len(value.strip()) > NETWORK_MAX_CHARS:
-            return f'The {key} is longer than {NETWORK_MAX_CHARS} characters.'
+            return i18n.say('The {field} is longer than {n} characters.', field=key, n=NETWORK_MAX_CHARS)
     current = network_of(node, fields)
     for key, value in patch.items():
         text = (value or '').strip()
@@ -4583,22 +4683,36 @@ def _strand_words(n, cable):
     """A strand mid sentence: "3 Green", or "strand 3" where the cable
     reads in numbers."""
     name = fiber_strand_name(n, cable)
-    return f'strand {name}' if name.isdigit() else name
+    return i18n.say('strand {n}', n=name) if name.isdigit() else _strand_said(n, cable)
 
 
 def _strands_words(strands, cable):
-    return ' and '.join(_strand_words(s, cable) for s in strands)
+    words = [_strand_words(s, cable) for s in strands]
+    return functools.reduce(lambda a, b: i18n.say('{a} and {b}', a=a, b=b), words) if words else ''
+
+
+# The words _cap starts a sentence with, for the list of texts.
+_CAPPED = (i18n.say('Strand {n}'), i18n.say('The barrel at {place}'), i18n.say('A barrel'),
+           i18n.say('The {kind} signal'))
 
 
 def _cap(text):
-    return text[:1].upper() + text[1:]
+    """TEXT as a sentence starts with it; a say() keeps its parts."""
+    capped = text[:1].upper() + text[1:]
+    if not isinstance(text, i18n.Said):
+        return capped
+    first = re.match(r'\{(\w+)\}', text.text)
+    if not first:
+        return i18n.say(_cap(str(text.text)), **text.values)
+    was = text.values[first.group(1)]
+    return i18n.say(text.text, **{**text.values, first.group(1): _cap(was) if isinstance(was, str) else was})
 
 
 def fiber_link_words(boxes, box_id, key):
     """"XD A X1": a link by its box and the box's own port."""
     entry = boxes.get(box_id)
     device = get_device(((entry or {}).get('res') or {}).get('deviceId'))
-    return f"{box_model_title((entry or {}).get('res') or {})} {fiber_link_title(key, device)}"
+    return i18n.put('{box} {input}', box=box_model_title((entry or {}).get('res') or {}), input=_link_said(key, device))
 
 
 def fiber_signal_words(signal):
@@ -4606,7 +4720,7 @@ def fiber_signal_words(signal):
     signal = signal or {}
     name = (signal.get('name') or '').strip() if isinstance(
         signal.get('name'), str) else ''
-    return name or f'the {fiber_signal_type(signal.get("type"))["name"]} signal'
+    return name or i18n.say('the {kind} signal', kind=i18n.say(fiber_signal_type(signal.get('type'))['name']))
 
 
 def _signal_by_id(signals, signal_id):
@@ -4629,7 +4743,7 @@ def fiber_run_words(boxes, owner, key, signals=None):
         bar = _barrel_by_id(boxes, owner) or {}
         where = _beach_name(getattr(boxes, 'project', None),
                             bar.get('beachId')) if bar.get('beachId') else ''
-        return f'the barrel at {where}' if where else 'a barrel'
+        return i18n.say('the barrel at {place}', place=where) if where else i18n.say('a barrel')
     return fiber_link_words(boxes, owner, key)
 
 
@@ -4831,12 +4945,12 @@ def mark_fiber_strand(boxes, cable, n, bad, signals=None):
     marked = set(fiber_bad_strands(cable))
     if not bad:
         _set_bad_strands(cable, marked - {n})
-        out['note'] = f'{name} is marked good.'
+        out['note'] = i18n.say('{strand} is marked good.', strand=name)
         return out
     _set_bad_strands(cable, marked | {n})
     holder = fiber_strands_taken(boxes, signals=signals).get((cable['id'], n))
     if not holder:
-        out['note'] = f'{name} is marked bad.'
+        out['note'] = i18n.say('{strand} is marked bad.', strand=name)
         return out
     owner, key, i = holder
     raw = fiber_run_record(boxes, owner, key, signals)
@@ -4849,21 +4963,21 @@ def mark_fiber_strand(boxes, cable, n, bad, signals=None):
         boxes, (owner, key), signals))
     if to is None:
         pair = len(leg['strands']) == 2 and fiber_plug_is_duplex(cable)
-        what = 'pair' if pair else 'strand'
         out['to'] = list(leg['strands'])
-        out['note'] = (f'{name} is marked bad, but {cable.get("name")} has no '
-                       f'good free {what} left, so {where} is still on it.')
+        said = {'strand': name, 'fiber': str(cable.get('name')), 'plug': where}
+        out['note'] = i18n.say('{strand} is marked bad, but {fiber} has no good free pair left, so {plug} is still on it.', **said) \
+            if pair else i18n.say('{strand} is marked bad, but {fiber} has no good free strand left, so {plug} is still on it.', **said)
         return out
     before = list(leg['strands'])
     again = restrand_fiber_link(raw, key, to, i, boxes)
     fresh = [s for s in to if s not in before]
     spare = [s for s in before if s != n and s not in to and s not in marked]
     out.update({'moved': True, 'to': to})
-    out['note'] = (f'{name} is marked bad. {where} moved to '
-                   f'{_strands_words(fresh, cable)}'
-                   + (f', and {_strands_words(spare, cable)} is a spare.'
-                      if spare else '.')
-                   + (' Patch both ends again.' if again else ''))
+    said = {'strand': name, 'plug': where, 'strands': _strands_words(fresh, cable)}
+    moved = i18n.say('{strand} is marked bad. {plug} moved to {strands}, and {spare} is a spare.',
+                     spare=_strands_words(spare, cable), **said) \
+        if spare else i18n.say('{strand} is marked bad. {plug} moved to {strands}.', **said)
+    out['note'] = i18n.say_all([moved, i18n.say('Patch both ends again.')]) if again else moved
     return out
 
 
@@ -4877,18 +4991,16 @@ def check_fiber_swap(boxes, cable, frm, to, signals=None):
         if not isinstance(strands, list) or not strands or any(
                 isinstance(s, bool) or not isinstance(s, int) for s in strands):
             return None, 'from and to must be lists of strand numbers.'
-    name = cable.get('name') or 'That cable'
+    name = cable.get('name') or i18n.say('That cable')
     if len(frm) != len(to):
-        return None, ('That needs as many strands to move to as there are '
-                      'to move.')
+        return None, i18n.say('That needs as many strands to move to as there are to move.')
     if len(set(frm + to)) != len(frm) + len(to):
-        return None, 'A strand is named twice.'
+        return None, i18n.say('A strand is named twice.')
     positions = fiber_cable_positions(cable)
     for s in frm + to:
         if s not in positions:
-            return None, (f'{name} has strands '
-                          f'{fiber_positions_text(positions)}, so there is '
-                          f'no strand {s}.')
+            return None, i18n.say('{fiber} has strands {strands}, so there is no strand {n}.',
+                                  fiber=name, strands=_positions_said(positions), n=s)
     trade = {**dict(zip(frm, to)), **dict(zip(to, frm))}
     bad = set(fiber_bad_strands(cable))
     taken = fiber_strands_taken(boxes, signals=signals)
@@ -4900,8 +5012,8 @@ def check_fiber_swap(boxes, cable, frm, to, signals=None):
     if not holders:
         stuck = [s for s in frm + to if s in bad]
         if stuck:
-            return None, f'{_cap(_strand_words(stuck[0], cable))} is bad.'
-        return None, 'Those strands are spares. There is no link to move.'
+            return None, i18n.say('{strand} is bad.', strand=_cap(_strand_words(stuck[0], cable)))
+        return None, i18n.say('Those strands are spares. There is no link to move.')
     moves = []
     for owner, key, i in holders:
         raw = fiber_run_record(boxes, owner, key, signals)
@@ -4909,14 +5021,12 @@ def check_fiber_swap(boxes, cable, frm, to, signals=None):
         strands = list(legs[i]['strands'])
         words = fiber_run_words(boxes, owner, key, signals)
         if fiber_plug_is_duplex(cable) and any(s not in trade for s in strands):
-            return None, (f'{_cap(words)} is on '
-                          f'{_strands_words(strands, cable)}, and a duplex '
-                          f'plug moves as a pair.')
+            return None, i18n.say('{run} is on {strands}, and a duplex plug moves as a pair.',
+                                  run=_cap(words), strands=_strands_words(strands, cable))
         new = [trade.get(s, s) for s in strands]
         stuck = [s for s in new if s in bad and s not in strands]
         if stuck:
-            return None, (f'{_cap(_strand_words(stuck[0], cable))} is bad. '
-                          f'Pick another strand.')
+            return None, i18n.say('{strand} is bad. Pick another strand.', strand=_cap(_strand_words(stuck[0], cable)))
         moves.append(dict(_run_move(owner, key, i, len(legs)),
                           **{'from': strands, 'to': new}))
     return moves, None
@@ -4948,11 +5058,11 @@ def fiber_swap_note(boxes, cable, moves, again, signals=None):
     words = [_cap(fiber_run_words(boxes, *_move_owner(m), signals=signals))
              for m in moves]
     if len(moves) == 2:
-        text = f'{words[0]} and {words[1]} swapped strands.'
+        said = [i18n.say('{a} and {b} swapped strands.', a=words[0], b=words[1])]
     else:
-        text = ' '.join(f'{w} moved to {_strands_words(m["to"], cable)}.'
-                        for w, m in zip(words, moves))
-    return text + (' Patch both ends again.' if again else '')
+        said = [i18n.say('{plug} moved to {strands}.', plug=w, strands=_strands_words(m['to'], cable))
+                for w, m in zip(words, moves)]
+    return i18n.say_all(said + ([i18n.say('Patch both ends again.')] if again else []))
 
 
 def fiber_holder_words(boxes, held, signals=None):
@@ -4963,7 +5073,7 @@ def fiber_holder_words(boxes, held, signals=None):
         return fiber_run_words(boxes, owner, key, signals)
     other = boxes.get(owner)
     other_device = get_device(((other or {}).get('res') or {}).get('deviceId'))
-    return f'{fiber_box_title(other)} {fiber_link_title(key, other_device)}'
+    return i18n.put('{box} {input}', box=fiber_box_title(other), input=_link_said(key, other_device))
 
 
 def check_fiber_link(boxes, cables, box_id, key, cable_id, strands,
@@ -4980,24 +5090,24 @@ def check_fiber_link(boxes, cables, box_id, key, cable_id, strands,
     """
     entry = boxes.get(box_id)
     if entry is None:
-        return 'There is no such breakout box in this project.'
+        return i18n.say('There is no such breakout box in this project.')
     res, raw = entry['res'], entry['raw']
     title = fiber_box_title(entry)
     device = get_device(res.get('deviceId'))
     if key not in (res.get('fiberLinkKeys') or []):
-        return (f'{title} has no link {fiber_link_title(key, device)}. Its '
-                f'links are {", ".join(fiber_link_title(k, device) for k in res.get("fiberLinkKeys") or [])}.')
+        return i18n.say('{box} has no link {input}. Its links are {links}.', box=title, input=_link_said(key, device),
+                        links=', '.join(fiber_link_title(k, device) for k in res.get('fiberLinkKeys') or []))
     cable = cables.get(cable_id)
     if cable is None:
-        return 'That fiber cable is not in this project.'
-    name = cable.get('name') or 'That cable'
+        return i18n.say('That fiber cable is not in this project.')
+    name = cable.get('name') or i18n.say('That cable')
     snake = cable.get('kind') == CAT_SNAKE
     # A Cat snake runs to a box that takes Cat cable on its links (the
     # XD's etherCON beside each opticalCON DUO) and to no other: an XD-S,
     # an XD-T and every CVT are fiber only.
     if snake and not res.get('copperLinks'):
-        return (f'{res.get("deviceName") or title} takes fiber only on its '
-                f'links. A Cat snake is offered on an XD.')
+        return i18n.say('{box} takes fiber only on its links. A Cat snake is offered on an XD.',
+                        box=res.get('deviceName') or title)
     # SINGLE MODE AND MULTIMODE NEVER SHARE ONE CABLE: a multimode box (a
     # CVT10-M) and a single mode box (a CVT10-S) cannot both take strands
     # of one TAC, MTP or opticalCON, whichever is the backup. Refused, the
@@ -5021,31 +5131,30 @@ def check_fiber_link(boxes, cables, box_id, key, cable_id, strands,
         return _check_snake_channel(boxes, cable_id, cable, box_id, key,
                                     strands, title, device, taken, signals)
     if len(strands) != need:
-        why = 'a BiDi link takes 1' if need == 1 else 'a link takes 2'
-        return (f'{title} {fiber_link_title(key, device)} needs {need} '
-                f'strand{"" if need == 1 else "s"}: {why}.')
+        said = {'box': title, 'input': _link_said(key, device)}
+        return i18n.say('{box} {input} needs 1 strand: a BiDi link takes 1.', **said) if need == 1 \
+            else i18n.say('{box} {input} needs {n} strands: a link takes 2.', n=need, **said)
     if len(set(strands)) != len(strands):
-        return 'A strand is named twice.'
+        return i18n.say('A strand is named twice.')
     positions = fiber_cable_positions(cable)
     for s in strands:
         if s not in positions:
-            return (f'{name} has strands {fiber_positions_text(positions)}, so '
-                    f'there is no strand {s}.')
+            return i18n.say('{fiber} has strands {strands}, so there is no strand {n}.',
+                            fiber=name, strands=_positions_said(positions), n=s)
     # A bad strand is never taken. A link still on one (nothing good was
     # free when it was marked) can keep it while its other strand moves.
     kept = own.get('strands') or [] if own.get('cable') == cable_id else []
     for s in strands:
         if s in fiber_bad_strands(cable) and s not in kept:
-            return (f'{name} strand {fiber_strand_name(s, cable)} is bad. '
-                    f'Pick another strand.')
+            return i18n.say('{fiber} strand {strand} is bad. Pick another strand.',
+                            fiber=name, strand=_strand_said(s, cable))
     if taken is None:
         taken = fiber_strands_taken(boxes, (box_id, key), signals)
     for s in strands:
         held = taken.get((cable_id, s))
         if held:
-            return (f'{name} strand {fiber_strand_name(s, cable)} is already '
-                    f'used by {fiber_holder_words(boxes, held, signals)}, and '
-                    f'a strand carries one link.')
+            return i18n.say('{fiber} strand {strand} is already used by {run}, and a strand carries one link.',
+                            fiber=name, strand=_strand_said(s, cable), run=fiber_holder_words(boxes, held, signals))
     return None
 
 
@@ -5053,22 +5162,20 @@ def _check_snake_channel(boxes, cable_id, cable, box_id, key, channels,
                          title, device, taken=None, signals=None):
     """Why a link cannot take these channels of a Cat snake, or None: one
     channel, within the snake, not held by another link."""
-    name = cable.get('name') or 'That snake'
-    port = fiber_link_title(key, device)
+    name = cable.get('name') or i18n.say('That snake')
+    port = _link_said(key, device)
     if len(channels) != 1:
-        return f'{title} {port} takes 1 channel of a Cat snake.'
+        return i18n.say('{box} {input} takes 1 channel of a Cat snake.', box=title, input=port)
     total = fiber_cable_strand_count(cable)
     ch = channels[0]
     if ch < 1 or ch > total:
-        return (f'{name} has channels 1-{total}. There is no channel '
-                f'{ch}.')
+        return i18n.say('{snake} has channels 1-{total}. There is no channel {n}.', snake=name, total=total, n=ch)
     if taken is None:
         taken = fiber_strands_taken(boxes, (box_id, key), signals)
     held = taken.get((cable_id, ch))
     if held:
-        return (f'{name} channel {ch} is already used by '
-                f'{fiber_holder_words(boxes, held, signals)}. A channel '
-                f'carries one link.')
+        return i18n.say('{snake} channel {n} is already used by {run}. A channel carries one link.',
+                        snake=name, n=ch, run=fiber_holder_words(boxes, held, signals))
     return None
 
 
@@ -5261,74 +5368,70 @@ def check_fiber_cable(rec, cable=None, used_strands=0, unit='ft'):
     if snake and ('copper' in rec or cable is None) \
             and copper_link_max_ft(rec.get('copper')) is None:
         kinds = ', '.join(k for k, _ft in COPPER_LINK_KINDS)
-        return f'A Cat snake is one of {kinds}.'
+        return i18n.say('A Cat snake is one of {kinds}.', kinds=kinds)
     if not snake and 'copper' in rec:
-        return 'Only a Cat snake is Cat6A, Cat6 or Cat5e.'
+        return i18n.say('Only a Cat snake is Cat6A, Cat6 or Cat5e.')
     if snake:
         for key in ('labels', 'subunits', 'strandName'):
             if key in rec:
-                return 'A Cat snake’s channels are numbered, never colored or renamed.'
+                return i18n.say('A Cat snake’s channels are numbered, never colored or renamed.')
     # (a change of type checked its count above)
     if not retype and ('strands' in rec
                        or (cable is None and kind in FIBER_COUNTED_KINDS)):
         value = rec.get('strands')
         if kind in FIBER_KIND_FIBERS:
             if value not in (None, FIBER_KIND_FIBERS[kind]):
-                return (f'An opticalCON {"DUO" if kind.endswith("duo") else "QUAD"}'
-                        f' has {FIBER_KIND_FIBERS[kind]} fibers.')
+                return i18n.say('An {connector} has {n} fibers.', n=FIBER_KIND_FIBERS[kind],
+                                connector='opticalCON DUO' if kind.endswith('duo') else 'opticalCON QUAD')
         elif snake:
             if isinstance(value, bool) or not isinstance(value, int) \
                     or value < 1:
-                return 'The channel count must be a whole number, 1 or more.'
+                return i18n.say('The channel count must be a whole number, 1 or more.')
             # the highest channel a link holds (a set from
             # update_fiber_cable, else a number)
             top = max(used_strands) \
                 if isinstance(used_strands, (set, list, tuple)) \
                 and used_strands else (used_strands or 0)
             if value < top:
-                return (f'Channel {top} is in use, so the count '
-                        f'cannot go below it. Move that link first.')
+                return i18n.say('Channel {n} is in use, so the count cannot go below it. Move that link first.', n=top)
         else:
             if isinstance(value, bool) or not isinstance(value, int) \
                     or value < 1:
-                return 'The strand count must be a whole number, 1 or more.'
+                return i18n.say('The strand count must be a whole number, 1 or more.')
             used = set(used_strands) \
                 if isinstance(used_strands, (set, list, tuple)) \
                 else ({used_strands} if used_strands else set())
             have = fiber_positions_for(kind, value)
             lost = sorted(s for s in used if s not in have)
             if lost and lost[-1] > value:
-                return (f'Strand {lost[-1]} is in use, so the count cannot '
-                        f'go below it. Move that link first.')
+                return i18n.say('Strand {n} is in use, so the count cannot go below it. Move that link first.', n=lost[-1])
             if lost:
-                return (f'Strand {lost[0]} is in use, and an 8 fiber MTP '
-                        f'has no strand {lost[0]}: its strands are 1-4 and '
-                        f'9-12. Move that link first.')
+                return i18n.say('Strand {n} is in use, and an 8 fiber MTP has no strand {n}: its strands are 1-4 and 9-12. '
+                                'Move that link first.', n=lost[0])
     if 'ft' in rec and rec['ft'] not in (None, ''):
-        words = cable_unit_words(unit)
         if isinstance(rec['ft'], bool):
-            return f'ft must be a number of {words}.'
+            return cable_length_why(unit)
         try:
             ft = float(rec['ft'])
         except (TypeError, ValueError):
-            return f'ft must be a number of {words}.'
+            return cable_length_why(unit)
         if not math.isfinite(ft) or ft < 0:
-            return f'ft must be a number of {words}, 0 or more.'
+            return cable_length_why(unit, True)
     if 'connector' in rec and rec['connector'] not in (None, ''):
         if kind != 'tac':
-            return 'Only a TAC names a connector.'
+            return i18n.say('Only a TAC names a connector.')
         if not isinstance(rec['connector'], str):
             return 'connector must be text.'
     if 'duplex' in rec:
         if kind != 'tac':
-            return 'Only a TAC is set to single or duplex.'
+            return i18n.say('Only a TAC is set to single or duplex.')
         if not isinstance(rec['duplex'], bool):
             return 'duplex must be true or false.'
     if 'polarity' in rec:
         if kind != 'mtp':
-            return 'Only an MTP has a polarity.'
+            return i18n.say('Only an MTP has a polarity.')
         if rec['polarity'] not in MTP_POLARITIES:
-            return 'An MTP’s polarity is Type A, B or C.'
+            return i18n.say('An MTP’s polarity is Type A, B or C.')
     if 'name' in rec and rec['name'] is not None \
             and not isinstance(rec['name'], str):
         return 'name must be text.'
@@ -5347,10 +5450,10 @@ def check_fiber_cable(rec, cable=None, used_strands=0, unit='ft'):
             else fiber_cable_positions(cable or rec)
         if isinstance(n, bool) or not isinstance(n, int) \
                 or n not in positions:
-            return f'There is no strand {n} on this cable.'
+            return i18n.say('There is no strand {n} on this cable.', n=n)
         if spec.get('name') is not None \
                 and not isinstance(spec.get('name'), str):
-            return 'A strand’s name must be text.'
+            return i18n.say('A strand’s name must be text.')
     return None
 
 
@@ -5376,9 +5479,9 @@ def check_fiber_cable(rec, cable=None, used_strands=0, unit='ft'):
 #     setting that went (fiber_retype_note), and the log keeps it.
 # A Cat snake is another thing: it never becomes a fiber, nor a fiber one.
 # Locked screens are the route's (update_fiber_cable).
-FIBER_TYPE_WORDS = {'tac': 'a TAC', 'mtp': 'an MTP',
-                    'opticalcon-duo': 'an opticalCON DUO',
-                    'opticalcon-quad': 'an opticalCON QUAD'}
+FIBER_TYPE_WORDS = {'tac': i18n.say('a TAC'), 'mtp': i18n.say('an MTP'),
+                    'opticalcon-duo': i18n.say('an opticalCON DUO'),
+                    'opticalcon-quad': i18n.say('an opticalCON QUAD')}
 
 
 def fiber_retype_count(rec, cable):
@@ -5397,20 +5500,19 @@ def _check_fiber_retype(rec, cable, used_strands):
     """Why `cable` cannot become the kind `rec` names, or None."""
     old, new = cable.get('kind'), rec.get('kind')
     if old == CAT_SNAKE or new == CAT_SNAKE:
-        return ('A Cat snake cannot become a fiber, or a fiber a Cat snake. '
-                'Make a new cable instead.')
+        return i18n.say('A Cat snake cannot become a fiber, or a fiber a Cat snake. Make a new cable instead.')
     if new not in FIBER_KIND_FIBERS and new not in FIBER_STRANDED_KINDS:
         return 'kind must be one of tac, mtp, opticalcon-duo or opticalcon-quad.'
     count = fiber_retype_count(rec, cable)
     if new in FIBER_KIND_FIBERS:
         if rec.get('strands') not in (None, count):
-            return (f'An opticalCON {"DUO" if new.endswith("duo") else "QUAD"}'
-                    f' has {count} fibers.')
+            return i18n.say('An {connector} has {n} fibers.', n=count,
+                            connector='opticalCON DUO' if new.endswith('duo') else 'opticalCON QUAD')
         what = FIBER_TYPE_WORDS[new]
     elif isinstance(count, bool) or not isinstance(count, int) or count < 1:
-        return 'The strand count must be a whole number, 1 or more.'
+        return i18n.say('The strand count must be a whole number, 1 or more.')
     else:
-        what = f'{FIBER_TYPE_WORDS[new]} {count}'
+        what = i18n.put('{type} {n}', type=FIBER_TYPE_WORDS[new], n=count)
     used = set(used_strands) \
         if isinstance(used_strands, (set, list, tuple)) \
         else ({used_strands} if used_strands else set())
@@ -5419,10 +5521,10 @@ def _check_fiber_retype(rec, cable, used_strands):
     if not lost:
         return None
     n = lost[0]
-    base8 = ': its strands are 1-4 and 9-12' if new == 'mtp' and count == 8 \
-        else ''
-    return (f'Strand {n} is patched, and {what} has no strand {n}{base8}. '
-            f'Move or unpatch it first.')
+    if new == 'mtp' and count == 8:
+        return i18n.say('Strand {n} is patched, and {type} has no strand {n}: its strands are 1-4 and 9-12. '
+                        'Move or unpatch it first.', n=n, type=what)
+    return i18n.say('Strand {n} is patched, and {type} has no strand {n}. Move or unpatch it first.', n=n, type=what)
 
 
 def fiber_plan_strands_held(project, cable_id):
@@ -5571,77 +5673,69 @@ def store_fiber_retype(project, rec, cable, boxes=None):
     return {'was': was, 'barrelsKept': pinned, 'dropped': dropped}
 
 
-def _strand_list_words(strands):
-    """"strand 5", "strands 5 and 6", "strands 5, 6 and 7"."""
-    xs = [str(n) for n in strands]
-    if len(xs) == 1:
-        return f'strand {xs[0]}'
-    return f'strands {", ".join(xs[:-1])} and {xs[-1]}'
-
-
 def fiber_retype_note(was, cable, dropped):
     """What a change of type says after it: the fiber's new type (and its
     new name where the app named it anew), then everything the person had
     set that went with it, plainly - never dropped silently. `was` and
     `dropped` are store_fiber_retype's."""
     kind, count = cable.get('kind'), fiber_cable_strand_count(cable)
-    what = FIBER_TYPE_WORDS.get(kind, 'a fiber')
+    what = FIBER_TYPE_WORDS.get(kind) or i18n.say('a fiber')
     if kind in FIBER_STRANDED_KINDS:
-        what = f'{what} {count}'
+        what = i18n.put('{type} {n}', type=what, n=count)
     old, now = (was.get('name') or '').strip(), (cable.get('name') or '').strip()
-    out = [f'{old} is now {now}, {what}.' if old and now and old != now
-           else f'{now or old or "The fiber"} is {what} now.']
-    kind_word = {'tac': 'a TAC', 'mtp': 'an MTP'}.get(kind, 'an opticalCON')
+    out = [i18n.say('{old} is now {name}, {type}.', old=old, name=now, type=what) if old and now and old != now
+           else i18n.say('{name} is {type} now.', name=now or old or i18n.say('The fiber'), type=what)]
+    kind_word = FIBER_TYPE_WORDS[kind] if kind in FIBER_STRANDED_KINDS else i18n.say('an opticalCON')
     exts = dropped.get('extensions') or []
     if exts:
         kinds = {e.get('kind') for e in exts}
         n = len(exts)
-        thing = 'duplex patch' if kinds == {'patch'} else 'fan-out' \
-            if kinds == {'fanout'} else 'fan-out or duplex patch'
-        if n == 1:
-            out.append(f'The {thing} on its link is gone, since {kind_word} '
-                       f'has none.')
+        if kinds == {'patch'}:
+            out.append(i18n.sayn('The duplex patch on its link is gone, since {type} has none.',
+                                 'The duplex patches on its {n} links are gone, since {type} has none.', n, type=kind_word))
+        elif kinds == {'fanout'}:
+            out.append(i18n.sayn('The fan-out on its link is gone, since {type} has none.',
+                                 'The fan-outs on its {n} links are gone, since {type} has none.', n, type=kind_word))
         else:
-            plural = {'duplex patch': 'duplex patches', 'fan-out': 'fan-outs'}\
-                .get(thing, 'fan-outs and duplex patches')
-            out.append(f'The {plural} on its {n} links are gone, since '
-                       f'{kind_word} has none.')
+            out.append(i18n.sayn('The fan-out or duplex patch on its link is gone, since {type} has none.',
+                                 'The fan-outs and duplex patches on its {n} links are gone, since {type} has none.',
+                                 n, type=kind_word))
     gone = dropped.get('mtpEnds')
     if gone:
-        out.append(f'Its {mtp_ends_words(gone["breakouts"], gone["patches"])}'
-                   f' are gone, since {kind_word} plugs in without them.')
+        out.append(i18n.say('Its {ends} are gone, since {type} plugs in without them.',
+                            ends=mtp_ends_words(gone['breakouts'], gone['patches']), type=kind_word))
     if kind == 'mtp' and dropped.get('mtpEndsNow'):
         n, patches = dropped['mtpEndsNow']
-        out.append(f'An MTP cannot plug straight into a processor or a box, '
-                   f'so it has {mtp_ends_words(n, patches)} now, each '
-                   f'breakout MTP to LC duplex.')
+        out.append(i18n.say('An MTP cannot plug straight into a processor or a box, so it has {ends} now, '
+                            'each breakout MTP to LC duplex.', ends=mtp_ends_words(n, patches)))
     moved = dropped.get('toPatch') or []
     if moved:
         kinds = {m.get('kind') for m in moved}
-        thing = 'fan-out' if kinds == {'fanout'} else 'duplex patch' \
-            if kinds == {'patch'} else 'fan-out or duplex patch'
-        if len(moved) == 1:
-            out.append(f'The {thing} at the box is its patch cable now, the '
-                       f'length kept.')
+        n = len(moved)
+        if kinds == {'fanout'}:
+            out.append(i18n.sayn('The fan-out at the box is its patch cable now, the length kept.',
+                                 'The fan-outs at its {n} boxes are their patch cables now, the lengths kept.', n))
+        elif kinds == {'patch'}:
+            out.append(i18n.sayn('The duplex patch at the box is its patch cable now, the length kept.',
+                                 'The duplex patches at its {n} boxes are their patch cables now, the lengths kept.', n))
         else:
-            plural = {'duplex patch': 'duplex patches', 'fan-out': 'fan-outs'}\
-                .get(thing, 'fan-outs and duplex patches')
-            out.append(f'The {plural} at its {len(moved)} boxes are their '
-                       f'patch cables now, the lengths kept.')
+            out.append(i18n.sayn(
+                'The fan-out or duplex patch at the box is its patch cable now, the length kept.',
+                'The fan-outs and duplex patches at its {n} boxes are their patch cables now, the lengths kept.', n))
     if dropped.get('polarity'):
-        out.append(f'Its Type {dropped["polarity"]} polarity is gone, since '
-                   f'{kind_word} has none.')
+        out.append(i18n.say('Its Type {letter} polarity is gone, since {type} has none.',
+                            letter=dropped['polarity'], type=kind_word))
     if dropped.get('names'):
-        ns = dropped['names']
-        out.append(f'The name{"s" if len(ns) > 1 else ""} on '
-                   f'{_strand_list_words(ns)} {"are" if len(ns) > 1 else "is"} '
-                   f'gone, since it has no {_strand_list_words(ns)} now.')
+        ns = [str(s) for s in dropped['names']]
+        out.append(i18n.sayn('The name on strand {strands} is gone, since it has no strand {strands} now.',
+                             'The names on strands {strands} are gone, since it has no strands {strands} now.',
+                             len(ns), strands=ns))
     if dropped.get('bad'):
-        ns = dropped['bad']
-        out.append(f'{_strand_list_words(ns).capitalize()} '
-                   f'{"were" if len(ns) > 1 else "was"} marked bad, and it has '
-                   f'no {_strand_list_words(ns)} now.')
-    return ' '.join(out)
+        ns = [str(s) for s in dropped['bad']]
+        out.append(i18n.sayn('Strand {strands} was marked bad, and it has no strand {strands} now.',
+                             'Strands {strands} were marked bad, and it has no strands {strands} now.',
+                             len(ns), strands=ns))
+    return i18n.say_all(out)
 
 
 def store_fiber_cable(project, rec, next_seq, cable=None):
@@ -6102,32 +6196,32 @@ def fiber_next_free_run(cable, taken, need):
 def _leg_strands_why(cable, strands, need, taken, words=None, keep=()):
     """Why a leg cannot take these strands of `cable`, or None. A strand
     marked bad that the leg already held (`keep`) may stay."""
-    name = cable.get('name') or 'That cable'
+    name = cable.get('name') or i18n.say('That cable')
     if not isinstance(strands, list) or any(
             isinstance(s, bool) or not isinstance(s, int) for s in strands):
         return 'strands must be a list of strand numbers.'
     if len(strands) != need:
-        return (f'This run is on {need} strand{"" if need == 1 else "s"}, so '
-                f'each of its legs takes {need}.')
+        return i18n.sayn('This run is on {n} strand, so each of its legs takes {n}.',
+                         'This run is on {n} strands, so each of its legs takes {n}.', need)
     if len(set(strands)) != len(strands):
-        return 'A strand is named twice.'
+        return i18n.say('A strand is named twice.')
     positions = fiber_cable_positions(cable)
     for s in strands:
         if s not in positions:
-            return (f'{name} has strands {fiber_positions_text(positions)}, '
-                    f'so there is no strand {s}.')
+            return i18n.say('{fiber} has strands {strands}, so there is no strand {n}.',
+                            fiber=name, strands=_positions_said(positions), n=s)
     bad = fiber_bad_strands(cable)
     for s in strands:
         if s in bad and s not in keep:
-            return (f'{name} strand {fiber_strand_name(s, cable)} is bad. '
-                    f'Pick another strand.')
+            return i18n.say('{fiber} strand {strand} is bad. Pick another strand.',
+                            fiber=name, strand=_strand_said(s, cable))
     for s in strands:
         if (cable.get('id'), s) in taken:
             held = taken[(cable.get('id'), s)] if isinstance(taken, dict) \
                 else None
-            who = words(held) if words and held else 'another run'
-            return (f'{name} strand {fiber_strand_name(s, cable)} is already '
-                    f'used by {who}, and a strand carries one link.')
+            who = words(held) if words and held else i18n.say('another run')
+            return i18n.say('{fiber} strand {strand} is already used by {run}, and a strand carries one link.',
+                            fiber=name, strand=_strand_said(s, cable), run=who)
     return None
 
 
@@ -6155,35 +6249,33 @@ def fit_fiber_legs(cables, legs, need, taken, beaches, exclude=(),
             return None, 'Each leg is {cable, strands?, at}.'
         cable = cables.get(raw['cable'])
         if cable is None:
-            return None, 'That fiber cable is not in this project.'
-        name = cable.get('name') or 'That cable'
+            return None, i18n.say('That fiber cable is not in this project.')
+        name = cable.get('name') or i18n.say('That cable')
         if cable.get('kind') == CAT_SNAKE:
-            return None, f'{name} is a Cat snake. A barrel joins fiber.'
+            return None, i18n.say('{name} is a Cat snake. A barrel joins fiber.', name=name)
         if raw['cable'] in seen:
-            return None, (f'{name} is in this run twice. A run takes each '
-                          f'cable once.')
+            return None, i18n.say('{fiber} is in this run twice. A run takes each cable once.', fiber=name)
         seen.add(raw['cable'])
         leg = {'cable': raw['cable']}
         if not last:
             at = raw.get('at')
             if not isinstance(at, str) or not at:
-                return None, f'Pick the location of the barrel after {name}.'
+                return None, i18n.say('Pick the location of the barrel after {fiber}.', fiber=name)
             if at not in beaches:
-                return None, 'That location is not in this show.'
+                return None, i18n.say('That location is not in this show.')
             if at == before:
-                return None, (f'{name} would start and end at the same '
-                              f'location.')
+                return None, i18n.say('{fiber} would start and end at the same location.', fiber=name)
             leg['at'] = before = at
         strands = raw.get('strands')
         if strands is None and pick:
             strands = fiber_next_free_run(cable, taken, need)
             if strands is None:
                 free = len(fiber_good_free(cable, taken))
-                return None, (f'{name} is full: every good strand is in use.'
+                return None, (i18n.say('{fiber} is full: every good strand is in use.', fiber=name)
                               if not free else
-                              f'{name} has {free} free strand'
-                              f'{"" if free == 1 else "s"} and this run needs '
-                              f'{need}.')
+                              i18n.sayn('{fiber} has {n} free strand and this run needs {need}.',
+                                        '{fiber} has {n} free strands and this run needs {need}.',
+                                        free, fiber=name, need=need))
         why = _leg_strands_why(cable, strands, need, taken, words,
                                (keep or {}).get(raw['cable']) or ())
         if why:
@@ -6319,7 +6411,7 @@ def fiber_barrel_join(near_cable, far_cable):
     per = 'strand' if 'strand' in pers else 'pair' if 'pair' in pers \
         else 'cable'
     hybrid = bool(a['name'] and b['name'] and a['name'] != b['name'])
-    kind = f'{a["name"]} / {b["name"]} hybrid' if hybrid \
+    kind = i18n.say('{a} / {b} hybrid', a=a['name'], b=b['name']) if hybrid \
         else a['name'] or b['name']
     return {'type': kind, 'hybrid': hybrid, 'per': per,
             'ends': [a['name'], b['name']]}
@@ -6541,10 +6633,6 @@ _PLAN_MODES = {'SM': 'single', 'MM': 'multi'}
 _PLAN_ENDS = ('a', 'b')
 
 
-def _plural(n, word):
-    return f'{n} {word}{"" if n == 1 else "s"}'
-
-
 def _plan_text(value):
     return value.strip() if isinstance(value, str) else ''
 
@@ -6595,8 +6683,8 @@ def migrate_fiber_plan(project, create_beach=None):
     try:
         note = _FiberPlanImport(work, create_beach).run()
     except Exception as exc:  # the open never fails on the plan
-        return {'text': ('The fiber plan saved with this show could not be '
-                         'brought in, so it is left as it was.'),
+        return {'text': i18n.say('The fiber plan saved with this show could not be brought in, so it is '
+                                 'left as it was.'),
                 'problems': [f'{type(exc).__name__}: {exc}'],
                 'counts': {}, 'failed': True}
     project.clear()
@@ -6650,9 +6738,8 @@ class _FiberPlanImport:
         after = self._runs_now()
         for ref in self.written:
             if before.get(ref) != after.get(ref):
-                self.problems.append(
-                    f'{self._run_words(ref)} did not hold in the show '
-                    f'and was let go.')
+                self.problems.append(i18n.say('{run} did not hold in the show and was let go.',
+                                              run=self._run_words(ref)))
         self._unused_ends()
         return self.note()
 
@@ -6660,22 +6747,21 @@ class _FiberPlanImport:
         c = self.counts
         parts = []
         if c['cablesMade']:
-            parts.append(_plural(c['cablesMade'], 'new cable'))
+            parts.append(i18n.sayn('{n} new cable', '{n} new cables', c['cablesMade']))
         if c['linksMade']:
-            parts.append(_plural(c['linksMade'], 'new box link'))
+            parts.append(i18n.sayn('{n} new box link', '{n} new box links', c['linksMade']))
         if c['runsWithBarrels']:
-            parts.append(_plural(c['runsWithBarrels'], 'run') + ' over barrels')
+            parts.append(i18n.sayn('{n} run over barrels', '{n} runs over barrels', c['runsWithBarrels']))
         if c['signals']:
-            parts.append(_plural(c['signals'], 'signal'))
+            parts.append(i18n.sayn('{n} signal', '{n} signals', c['signals']))
         if c['badStrands']:
-            parts.append(_plural(c['badStrands'], 'bad strand'))
+            parts.append(i18n.sayn('{n} bad strand', '{n} bad strands', c['badStrands']))
         if self.beaches_made:
-            n = len(self.beaches_made)
-            parts.append(f'{n} new beach{"" if n == 1 else "es"}')
-        held = ', '.join(parts) if parts else 'no fiber'
-        text = (f'The fiber plan saved with this show is now part of its '
-                f'fiber ({held}), so there is one copy. Save the show to '
-                f'keep it.')
+            parts.append(i18n.sayn('{n} new beach', '{n} new beaches', len(self.beaches_made)))
+        held = functools.reduce(lambda a, b: i18n.chain(a, ', ', b), parts) if parts \
+            else i18n.say('no fiber')
+        text = i18n.say('The fiber plan saved with this show is now part of its fiber ({gear}), so there is '
+                        'one copy. Save the show to keep it.', gear=held)
         counts = dict(c, beachesMade=list(self.beaches_made))
         return {'text': text, 'problems': list(self.problems),
                 'counts': counts}
@@ -6727,7 +6813,7 @@ class _FiberPlanImport:
 
     def _loc_name(self, loc_id):
         return _plan_text((self.locations.get(loc_id) or {}).get('name')) \
-            or 'a place the plan does not name'
+            or i18n.say('a place the plan does not name')
 
     # ── chains of channels ──
     def _join(self, ch, end):
@@ -6804,7 +6890,7 @@ class _FiberPlanImport:
             name = _plan_text(ch.get('name'))
             if name:
                 return name
-        return 'A line of the fiber plan'
+        return i18n.say('A line of the fiber plan')
 
     # ── cables ──
     def _cables(self, chains):
@@ -6848,12 +6934,12 @@ class _FiberPlanImport:
 
     def _make_cable(self, plan_cable, unit):
         name = _plan_text(plan_cable.get('name'))
-        title = name or 'A cable of the fiber plan'
+        title = name or i18n.say('A cable of the fiber plan')
         plan_kind = _plan_text(plan_cable.get('kind')) or 'tac'
         kind = _PLAN_CABLE_KINDS.get(plan_kind, 'tac')
         if plan_kind not in _PLAN_CABLE_KINDS:
-            self.problems.append(f'{title} was a {plan_kind} cable in the '
-                                 f'plan and comes in as a TAC.')
+            self.problems.append(i18n.say('{cable} was a {kind} cable in the plan and comes in as a TAC.',
+                                          cable=title, kind=plan_kind))
         strands = _plan_int(plan_cable.get('strands'))
         # no `duplex`: every new TAC starts on single plugs, the way one made
         # in the tray does (owner, 2026-12-17), whatever its ends say
@@ -6863,14 +6949,14 @@ class _FiberPlanImport:
             rec['ft'] = length
         if kind in FIBER_KIND_FIBERS:
             if strands not in (None, FIBER_KIND_FIBERS[kind]):
-                self.problems.append(
-                    f'{title} had {strands} strands in the plan. An '
-                    f'{fiber_cable_type_text({"kind": kind})} has '
-                    f'{FIBER_KIND_FIBERS[kind]}.')
+                self.problems.append(i18n.sayn(
+                    '{cable} had {n} strands in the plan. An {kind} has {count}.',
+                    '{cable} had {n} strands in the plan. An {kind} has {count}.', strands, cable=title,
+                    kind=fiber_cable_type_text({'kind': kind}), count=FIBER_KIND_FIBERS[kind]))
         else:
             if strands is None or strands < 1:
-                self.problems.append(f'{title} had no strand count in the '
-                                     f'plan and comes in with 12.')
+                self.problems.append(i18n.say('{cable} had no strand count in the plan and comes in with 12.',
+                                              cable=title))
                 strands = 12
             rec['strands'] = strands
         conn_a = self._plan_connector(plan_cable, kind, title)
@@ -6882,7 +6968,7 @@ class _FiberPlanImport:
             rec['subunits'] = plan_cable['subunits']
         why = check_fiber_cable(rec, unit=unit)
         if why:
-            self.problems.append(f'{title} could not be made: {why}')
+            self.problems.append(i18n.say('{cable} could not be made: {why}', cable=title, why=why))
             return None
         cable = store_fiber_cable(self.project, rec, self._next_seq)
         mode = _PLAN_MODES.get(plan_cable.get('mode'))
@@ -6894,8 +6980,8 @@ class _FiberPlanImport:
                 cable[end] = beach
         notes = _plan_text(plan_cable.get('notes'))
         if notes:
-            self.problems.append(f'The notes on {cable["name"]} were not '
-                                 f'brought in: "{notes}".')
+            self.problems.append(i18n.say('The notes on {cable} were not brought in: "{notes}".',
+                                          cable=cable['name'], notes=notes))
         self._bad_strands(cable, plan_cable)
         return cable
 
@@ -6924,10 +7010,9 @@ class _FiberPlanImport:
         conn_a = _plan_text(plan_cable.get('connA'))
         conn_b = _plan_text(plan_cable.get('connB'))
         if conn_b and conn_b != conn_a:
-            self.problems.append(f'{title} ends in {conn_b} at its other '
-                                 f'end. A TAC names one connector, '
-                                 f'{conn_a or "none"}, so {conn_b} is not '
-                                 f'kept.')
+            self.problems.append(i18n.say(
+                '{cable} ends in {other} at its other end. A TAC names one connector, {connector}, so '
+                '{other} is not kept.', cable=title, other=conn_b, connector=conn_a or i18n.say('none')))
         return conn_a
 
     def _fill_blanks(self, cable, plan_cable, unit):
@@ -6941,7 +7026,7 @@ class _FiberPlanImport:
             name = _plan_text(plan_cable.get('name'))
             if name:
                 cable['name'] = name
-        title = cable.get('name') or 'A cable of the fiber plan'
+        title = cable.get('name') or i18n.say('A cable of the fiber plan')
         if cable.get('kind') == 'tac' \
                 and not _plan_text(cable.get('connector')):
             conn = self._plan_connector(plan_cable, 'tac', title)
@@ -6997,14 +7082,12 @@ class _FiberPlanImport:
         for (ch, near), leg in zip(chain, legs):
             if not leg['cable']:
                 plan_cable = self.plan_cables.get(ch.get('cableId')) or {}
-                return (f'Its fiber, '
-                        f'{_plan_text(plan_cable.get("name")) or "a cable of the plan"},'
-                        f' did not come in.')
+                return i18n.say('Its fiber, {cable}, did not come in.',
+                                cable=_plan_text(plan_cable.get('name')) or i18n.say('a cable of the plan'))
             if 'at' in leg and not leg['at']:
                 far = 'b' if near == 'a' else 'a'
-                return (f'Its barrel is at '
-                        f'{self._loc_name(self._end_loc(ch, far))}, and a '
-                        f'barrel sits at a beach.')
+                return i18n.say('Its barrel is at {place}, and a barrel sits at a beach.',
+                                place=self._loc_name(self._end_loc(ch, far)))
         return None
 
     @staticmethod
@@ -7034,35 +7117,30 @@ class _FiberPlanImport:
         entry = self.boxes.get(box_id)
         if entry is None or key not in (entry['res'].get('fiberLinkKeys')
                                         or []):
-            self.problems.append(f'{name}: the plan runs it to a box link '
-                                 f'this show does not have, so it comes in '
-                                 f'as a signal.')
+            self.problems.append(i18n.say('{name}: the plan runs it to a box link this show does not have, '
+                                          'so it comes in as a signal.', name=name))
             return False
         raw = entry['raw']
         words = fiber_link_words(self.boxes, box_id, key)
         legs = self._legs(chain)
         why = self._leg_why(chain[-1:], legs[-1:])
         if why:
-            self.problems.append(f'{words}: {why} It comes in as a '
-                                 f'signal.')
+            self.problems.append(i18n.say('{run}: {why} It comes in as a signal.', run=words, why=why))
             return False
         box_leg, via = legs[-1], legs[:-1]
         own = resolved_fiber_links(raw).get(key)
         if own and 'copper' in own:
-            self.problems.append(f'{words} runs on Cat cable in the show, '
-                                 f'so the plan\'s fiber for it comes in as '
-                                 f'a signal.')
+            self.problems.append(i18n.say("{run} runs on Cat cable in the show, so the plan's fiber for it "
+                                          "comes in as a signal.", run=words))
             return False
         made = False
         if own:
             if own['cable'] != box_leg['cable']:
-                self.problems.append(
-                    f'{words} runs on '
-                    f'{(self.cables.get(own["cable"]) or {}).get("name") or "a cable"} in '
-                    f'the show and on '
-                    f'{self.cables[box_leg["cable"]].get("name") or "another cable"}'
-                    f' in the plan. The show\'s is kept, and the plan\'s '
-                    f'comes in as a signal.')
+                self.problems.append(i18n.say(
+                    "{run} runs on {cable} in the show and on {other} in the plan. The show's is kept, and "
+                    "the plan's comes in as a signal.", run=words,
+                    cable=(self.cables.get(own['cable']) or {}).get('name') or i18n.say('a cable'),
+                    other=self.cables[box_leg['cable']].get('name') or i18n.say('another cable')))
                 return False
             strands = list(own['strands'])
             # a link the show has stays where it is, even on a strand the
@@ -7070,13 +7148,12 @@ class _FiberPlanImport:
             cable = self.cables.get(own['cable']) or {}
             bad = [s for s in strands if s in fiber_bad_strands(cable)]
             if bad:
-                which = ' and '.join(fiber_strand_name(s, cable) for s in bad)
-                one = len(bad) == 1
-                self.problems.append(
-                    f'{words}: {cable.get("name") or "Its cable"} strand'
-                    f'{"" if one else "s"} {which} '
-                    f'{"is" if one else "are"} bad, and the link is still '
-                    f'on {"it" if one else "them"}. Pick another strand.')
+                which = functools.reduce(lambda a, b: i18n.say('{a} and {b}', a=a, b=b),
+                                         [_strand_said(s, cable) for s in bad])
+                self.problems.append(i18n.sayn(
+                    '{run}: {cable} strand {strands} is bad, and the link is still on it. Pick another strand.',
+                    '{run}: {cable} strands {strands} are bad, and the link is still on them. Pick another strand.',
+                    len(bad), run=words, cable=cable.get('name') or i18n.say('Its cable'), strands=which))
         else:
             cable = self.cables[box_leg['cable']]
             strands = box_leg['strands'] or fiber_next_free(
@@ -7084,10 +7161,9 @@ class _FiberPlanImport:
             why = check_fiber_link(self.boxes, self.cables, box_id, key,
                                    box_leg['cable'], strands,
                                    taken=self.taken) if strands else \
-                f'{cable.get("name") or "Its cable"} has no free strands left.'
+                i18n.say('{cable} has no free strands left.', cable=cable.get('name') or i18n.say('Its cable'))
             if why:
-                self.problems.append(f'{words}: {why} It comes in as a '
-                                     f'signal.')
+                self.problems.append(i18n.say('{run}: {why} It comes in as a signal.', run=words, why=why))
                 return False
             link = {'cable': box_leg['cable'], 'strands': list(strands)}
             ch, near = chain[-1]
@@ -7119,9 +7195,8 @@ class _FiberPlanImport:
                     self.project, fitted + [{'cable': box_leg['cable'],
                                              'strands': list(strands)}])
             if why:
-                self.problems.append(
-                    f'{words}: the legs before its barrel did not come '
-                    f'in. {why}')
+                self.problems.append(i18n.say_all([
+                    i18n.say('{run}: the legs before its barrel did not come in.', run=words), why]))
             else:
                 for i, leg in enumerate(fitted):
                     for s in leg['strands']:
@@ -7180,8 +7255,7 @@ class _FiberPlanImport:
         if why:
             raw['legs'] = []
             self.counts['signalsWithoutFiber'] += 1
-            self.problems.append(
-                f'{name} is a signal with no fiber yet: {why}')
+            self.problems.append(i18n.say('{name} is a signal with no fiber yet: {why}', name=name, why=why))
         else:
             raw['legs'] = fitted
             patched = {'from': self._patched(ch0, near0),
@@ -7201,9 +7275,8 @@ class _FiberPlanImport:
             notes = [t for t in (_plan_text(ch.get('patchIn')),
                                  _plan_text(ch.get('patchOut'))) if t]
             if notes:
-                self.problems.append(
-                    f'The patch notes on {words} were not brought in: '
-                    + ', '.join(f'"{t}"' for t in notes) + '.')
+                self.problems.append(i18n.say('The patch notes on {run} were not brought in: {notes}.', run=words,
+                                              notes=', '.join(f'"{t}"' for t in notes)))
                 return
 
     # ── after ──
@@ -7240,11 +7313,10 @@ class _FiberPlanImport:
             for loc_key in ('fromLoc', 'toLoc'):
                 place = self.place.get(plan_cable.get(loc_key))
                 if place and place.startswith(FIBER_SCREEN_PLACE):
-                    self.problems.append(
-                        f'{cable.get("name") or "A cable"} is laid to the '
-                        f'screen {self._loc_name(plan_cable.get(loc_key))}. '
-                        f'A cable no run takes yet keeps only the beaches '
-                        f'at its ends.')
+                    self.problems.append(i18n.say(
+                        '{cable} is laid to the screen {screen}. A cable no run takes yet keeps only the '
+                        'beaches at its ends.', cable=cable.get('name') or i18n.say('A cable'),
+                        screen=self._loc_name(plan_cable.get(loc_key))))
 
 
 # ── A barrel cut into a cable ─────────────────────────────────────────────
@@ -7841,7 +7913,7 @@ def _trunk_title(device, unit, index, takes=1):
         last = index + takes
         return (f'{word} {index + 1}-{last}' if takes > 1
                 else f'{word} {index + 1}')
-    return f'trunk {letter}'
+    return i18n.say('trunk {letter}', letter=letter)
 
 
 def switch_letters(cvts):
@@ -8817,15 +8889,13 @@ def resolve_card(card, proc):
             if not missing:
                 continue
             title = _trunk_title(device, unit, index)
-            many = len(missing) > 1
             gaps.append({
                 'trunkIndex': index,
                 'trunkTitle': title,
                 'ports': missing,
-                'message': (f'{title} has no box, so '
-                            f'{"ports" if many else "port"} '
-                            f'{_number_spans(missing)} '
-                            f'{"are" if many else "is"} missing.'),
+                'message': i18n.sayn('{output} has no box, so port {ports} is missing.',
+                                     '{output} has no box, so ports {ports} are missing.', len(missing),
+                                     output=title, ports=_number_spans(missing)),
             })
 
     # THE BOX DECIDES WHETHER A CARD REACHES ITS OWN CEILING.

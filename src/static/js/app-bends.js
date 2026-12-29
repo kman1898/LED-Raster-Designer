@@ -30,7 +30,7 @@
 import { LEDRasterApp } from './app-core.js';
 import { escapeCovered, sendClientLog } from './helpers.js';
 import { s3dCleanBends, s3dCurveOn, s3dResolve } from './app-stage3d.js';
-import { formatAngle, hasLockPositions, NO_LOCKS_MESSAGE } from './curve-math.js';
+import { formatAngle, hasLockPositions } from './curve-math.js';
 
 const NS = 'http://www.w3.org/2000/svg';
 // An angle under this is flat (the seams of a curved group are read off
@@ -38,10 +38,7 @@ const NS = 'http://www.w3.org/2000/svg';
 const FLAT = 0.01;
 // The crew line names the seams while there are this many or fewer.
 const CREW_SEAMS = 8;
-const CORNER_WORDS = 'That seam is a corner\'s, and a corner takes no bend.';
-
-const listWords = (names) => (names.length <= 1 ? (names[0] || '')
-    : names.slice(0, -1).join(', ') + ' and ' + names[names.length - 1]);
+const CORNER_WORDS = _tk("That seam is a corner's, and a corner takes no bend.");
 
 // A bend's angle as the crew reads it (owner, 2026-12-25): "-5°" turns the
 // pixels closer together (the two sides come toward the audience, a stored
@@ -49,7 +46,7 @@ const listWords = (names) => (names.length <= 1 ? (names[0] || '')
 // the audience, a stored negative one). Always signed; only the shown sign
 // is flipped, the stored angles and the 3D are as they were.
 const bendSigned = (a) => (a > 0 ? '-' : '+') + formatAngle(Math.abs(a));
-const BEND_KEY = '- turns the pixels closer together; + turns them farther apart.';
+const BEND_KEY = _tk('- turns the pixels closer together; + turns them farther apart.');
 
 // "-5°" or "+5°": the sign always shows.
 const bendTag = (a) => bendSigned(a);
@@ -78,12 +75,14 @@ function bendCrewLine(bends, { where = false, both = bendsBothWays(bends.map(b =
         .map((g, i) => {
             // (the seam with the screen on its left: before its panel 1)
             const at = g.map(b => b.p).sort((x, y) => x - y).filter(p => p > 0);
-            const say = [...(at.length < g.length ? ['before panel 1'] : []),
-                         ...(at.length ? [`after panel${at.length === 1 ? '' : 's'} ${listWords(at.map(String))}`] : [])];
-            return `${g.length}${i ? '' : ` joint${g.length === 1 ? '' : 's'}`} at ${bendSigned(g[0].a)}`
-                + (spots ? ` (${listWords(say)})` : '');
+            const say = [...(at.length < g.length ? [_t('before panel 1')] : []),
+                         ...(at.length ? [_tn('after panel {panels}', 'after panels {panels}', at.length, { panels: _tList(at) })] : [])];
+            const v = { angle: bendSigned(g[0].a), n: g.length, where: _tList(say) };
+            if (i) return spots ? _t('{n} at {angle} ({where})', v) : _t('{n} at {angle}', v);
+            return spots ? _tn('{n} joint at {angle} ({where})', '{n} joints at {angle} ({where})', g.length, v)
+                : _tn('{n} joint at {angle}', '{n} joints at {angle}', g.length, v);
         });
-    return `Lock ${listWords(parts)}. ${BEND_KEY}`;
+    return `${_t('Lock {joints}.', { joints: _tList(parts) })} ${_t(BEND_KEY)}`;
 }
 
 // A wall walked left to right from above, in mm: `widths` of its columns,
@@ -220,23 +219,24 @@ class _Bends {
     riggingBendCovers(row, placed) {
         const hit = (row.bends || []).find(b => RiggingMath.barOverJoint(placed, b.j));
         if (!hit) return false;
-        this._toast(`That bar would run across the ${bendSigned(hit.angle)} bend after panel ${hit.j + 1}. Two bars have to meet there.`, true, 6000);
+        this._toast(_t('That bar would run across the {angle} bend after panel {panel}. Two bars have to meet there.',
+            { angle: bendSigned(hit.angle), panel: hit.j + 1 }), true, 6000);
         return true;
     }
 
     // Why the sizes that are on cannot make way for a bend: `panels` the run
     // they cannot cover.
     riggingBendShort(sizes, panels) {
-        const words = (sizes || []).map(s => RiggingMath.sizeWord(s).toLowerCase());
-        const run = `${panels} panel${panels === 1 ? '' : 's'}`;
-        return (words.length ? `A bar is in the way, and the sizes that are on (${listWords(words)}) cannot cover the ${run} beside that seam.`
-            : 'A bar is in the way, and no bar size is on to put in its place.')
-            + ' Turn on more sizes, then set the bend again. Nothing was changed.';
+        const words = (sizes || []).map(s => RiggingMath.sizeWord(s)).map(w => (lrdI18n.lang() === 'en' ? w.toLowerCase() : w));
+        const why = words.length
+            ? _tn('A bar is in the way, and the sizes that are on ({sizes}) cannot cover the {n} panel beside that seam.', 'A bar is in the way, and the sizes that are on ({sizes}) cannot cover the {n} panels beside that seam.', panels, { sizes: _tList(words) })
+            : _t('A bar is in the way, and no bar size is on to put in its place.');
+        return `${why} ${_t('Turn on more sizes, then set the bend again. Nothing was changed.')}`;
     }
 
     // The bars moved for a bend, said once.
     riggingBendMoved(j) {
-        this._toast(`The bars moved so two meet after panel ${j + 1}.`, false, 4000);
+        this._toast(_t('The bars moved so two meet after panel {panel}.', { panel: j + 1 }), false, 4000);
     }
 
     // The row's bars laid again for a bend put at joint `j` (`opening`) or
@@ -267,8 +267,7 @@ class _Bends {
     // Why a wall cannot take a bend, or '': what keeps one Curve off it
     // (app-curve.js _curveCannot), said of a bend.
     _bendCannot(layer) {
-        return this._curveCannot(layer).replace(/one curve/g, 'one bend').replace('the Curve lays only', 'a bend takes only')
-            .replace('no curve lock positions', 'no lock positions');
+        return this._curveCannot(layer, true);
     }
 
     // The angles a seam of `row` can bend at: { toward: [...], away: [...] },
@@ -297,17 +296,17 @@ class _Bends {
             this._toast(why, true, 7000);
             return false;
         };
-        if (all.some(s3dCurveOn)) return refuse('The Curve sets every joint of this wall. Turn it off to bend the wall by hand.');
+        if (all.some(s3dCurveOn)) return refuse(_t('The Curve sets every joint of this wall. Turn it off to bend the wall by hand.'));
         const list = this.riggingBendList(row);
         const was = list[j];
         if (Math.abs(was - a) < 1e-9) return false;
         if (a) {
-            if (onCorner(row.spots, j)) return refuse(CORNER_WORDS);
+            if (onCorner(row.spots, j)) return refuse(_t(CORNER_WORDS));
             const cannot = this._bendCannot(layer);
-            if (cannot) return refuse(`${this._curveWho(layer)} cannot bend: ${cannot}.`);
+            if (cannot) return refuse(_t('{name} cannot bend: {why}.', { name: this._curveWho(layer), why: cannot }));
             const { toward, away } = this._bendChoices(row);
             if (![...toward, ...away].some(x => Math.abs(x - a) < 1e-6)) {
-                return refuse(`This panel does not lock at ${bendSigned(a)}. Pick one of its lock positions.`);
+                return refuse(_t('This panel does not lock at {angle}. Pick one of its lock positions.', { angle: bendSigned(a) }));
             }
         }
         list[j] = a;
@@ -474,18 +473,19 @@ class _Bends {
     _bendReady(layer) {
         const row = this._curveRow(layer);
         if (!row) {
-            this._toast(`${layer.name || `Screen ${layer.id}`} has a header and a footer. Pick the side to keep first.`, true, 6000);
+            this._toast(_t('{name} has a header and a footer. Pick the side to keep first.',
+                { name: layer.name || _t('Screen {n}', { n: layer.id }) }), true, 6000);
             return false;
         }
         const locked = this._curveAll(row).filter(m => this._layerLocked(m));
         if (locked.length) { this._showLockedError(locked); return false; }
         const cannot = this._bendCannot(layer);
         if (cannot) {
-            this._toast(`${this._curveWho(layer)} cannot bend: ${cannot}.`, true, 7000);
+            this._toast(_t('{name} cannot bend: {why}.', { name: this._curveWho(layer), why: cannot }), true, 7000);
             return false;
         }
         if (!hasLockPositions(this._curveRowLocks(row))) {
-            this._toast(NO_LOCKS_MESSAGE.replace('no curve lock', 'no lock').replace('curve this screen', 'bend this screen'), true, 5000);
+            this._toast(_t('This panel has no lock positions yet. Set them to bend this screen.'), true, 5000);
             this.openCurveLockEditor();
             return false;
         }
@@ -562,7 +562,7 @@ class _Bends {
             return false;
         }
         if (onCorner(row.spots, j)) {
-            this._toast(CORNER_WORDS, true, 5000);
+            this._toast(_t(CORNER_WORDS), true, 5000);
             return false;
         }
         this._bendPop = { layerId: layer.id, key: row.key, j, curve };
@@ -604,7 +604,7 @@ class _Bends {
         pop.innerHTML = '';
         const title = document.createElement('div');
         title.className = 's3d-pop-title';
-        title.textContent = `Between panels ${j + 1} and ${j + 2}`;
+        title.textContent = _t('Between panels {a} and {b}', { a: j + 1, b: j + 2 });
         pop.appendChild(title);
         const now = this.riggingAnglesOf(row)[j] || 0;
         const auto = curve && !(String(j) in (this._curveRowSettings(row).handJoints || {}));
@@ -617,7 +617,7 @@ class _Bends {
             b.setAttribute('data-tooltip', tip);
             return b;
         };
-        const angle = (a, tip, signed) => button(String(a), a ? (signed ? bendSigned(a) : formatAngle(Math.abs(a))) : 'Flat', !auto && Math.abs(now - a) < 1e-6, tip);
+        const angle = (a, tip, signed) => button(String(a), a ? (signed ? bendSigned(a) : formatAngle(Math.abs(a))) : _t('Flat'), !auto && Math.abs(now - a) < 1e-6, tip);
         const group = (label, buttons) => {
             if (label) {
                 const q = document.createElement('div');
@@ -631,17 +631,19 @@ class _Bends {
             pop.appendChild(line);
         };
         if (curve) {
-            group('', [button('auto', 'App sets it', auto, 'App sets it, the Curve picks the angle at this joint.'),
-                       angle(0, 'Flat, no bend at this joint.')]);
-            group('Lock it at', this._curveJointChoices(row).filter(a => a)
-                .map(a => angle(a, `Lock this joint at ${formatAngle(Math.abs(a))}. A bar in the way is replaced so two bars meet here.`)));
+            group('', [button('auto', _t('App sets it'), auto, _t('App sets it, the Curve picks the angle at this joint.')),
+                       angle(0, _t('Flat, no bend at this joint.'))]);
+            group(_t('Lock it at'), this._curveJointChoices(row).filter(a => a)
+                .map(a => angle(a, _t('Lock this joint at {angle}. A bar in the way is replaced so two bars meet here.', { angle: formatAngle(Math.abs(a)) }))));
             return;
         }
         const { toward, away } = this._bendChoices(row);
-        const tip = (a) => `${bendSigned(a)}, ${a > 0 ? 'the pixels turn closer together' : 'the pixels turn farther apart'}. A bar in the way is replaced so two bars meet here.`;
-        if (toward.length) group('- Pixels closer together', toward.map(a => angle(a, tip(a), true)));
-        if (away.length) group('+ Pixels farther apart', away.map(a => angle(a, tip(a), true)));
-        group('', [angle(0, 'Flat, no bend at this seam.')]);
+        const tip = (a) => (a > 0
+            ? _t('{angle}, the pixels turn closer together. A bar in the way is replaced so two bars meet here.', { angle: bendSigned(a) })
+            : _t('{angle}, the pixels turn farther apart. A bar in the way is replaced so two bars meet here.', { angle: bendSigned(a) }));
+        if (toward.length) group(_t('- Pixels closer together'), toward.map(a => angle(a, tip(a), true)));
+        if (away.length) group(_t('+ Pixels farther apart'), away.map(a => angle(a, tip(a), true)));
+        group('', [angle(0, _t('Flat, no bend at this seam.'))]);
     }
 
     refreshRiggingBends() {
@@ -666,15 +668,14 @@ class _Bends {
         const add = document.getElementById('rigging-bend-add');
         if (add) {
             add.style.display = curved ? 'none' : '';
-            const words = this._bendArm ? 'Cancel' : 'Add angle';
+            const words = this._bendArm ? _t('Cancel') : _t('Add angle');
             if (add.textContent !== words) add.textContent = words;
         }
         show('rigging-bend-note', curved
-            ? (count === 1 ? 'The bend you set waits while the Curve is on, and comes back when it goes off.'
-                : `The ${count} bends you set wait while the Curve is on, and come back when it goes off.`)
+            ? _tn('The bend you set waits while the Curve is on, and comes back when it goes off.', 'The {n} bends you set wait while the Curve is on, and come back when it goes off.', count)
             : !this._bendArm ? ''
-                : this._bendHover ? `Between panels ${this._bendHover.j + 1} and ${this._bendHover.j + 2}. Click to pick its angle.`
-                    : 'Click the seam on the wall where it bends. Esc stops.');
+                : this._bendHover ? _t('Between panels {a} and {b}. Click to pick its angle.', { a: this._bendHover.j + 1, b: this._bendHover.j + 2 })
+                    : _t('Click the seam on the wall where it bends. Esc stops.'));
         const { toward, away } = this._bendChoices(row);
         const offered = (a) => [...toward, ...away].some(x => Math.abs(x - a) < 1e-6);
         const rows = curved ? [] : angles.map((a, j) => ({ a, j, ok: offered(a) })).filter(b => b.a);
@@ -689,20 +690,20 @@ class _Bends {
                 pick.type = 'button';
                 pick.className = 'btn btn-secondary rigging-bend-pick';
                 pick.dataset.bend = String(j);
-                pick.setAttribute('data-tooltip', 'Change this bend, pick another angle, the other way, or flat.');
+                pick.setAttribute('data-tooltip', _t('Change this bend, pick another angle, the other way, or flat.'));
                 const where = document.createElement('span');
-                where.textContent = `Panels ${j + 1} and ${j + 2}`;
+                where.textContent = _t('Panels {a} and {b}', { a: j + 1, b: j + 2 });
                 const what = document.createElement('span');
                 what.className = 'rigging-bend-what';
-                what.textContent = `${bendSigned(a)}${ok ? '' : ', not a lock position'}`;
+                what.textContent = ok ? bendSigned(a) : _t('{angle}, not a lock position', { angle: bendSigned(a) });
                 pick.append(where, what);
                 const off = document.createElement('button');
                 off.type = 'button';
                 off.className = 'btn btn-secondary rigging-bend-off';
                 off.dataset.bendRemove = String(j);
                 off.textContent = '×';
-                off.setAttribute('aria-label', 'Remove bend');
-                off.setAttribute('data-tooltip', 'Remove bend, the wall goes straight here again.');
+                off.setAttribute('aria-label', _t('Remove bend'));
+                off.setAttribute('data-tooltip', _t('Remove bend, the wall goes straight here again.'));
                 el.append(pick, off);
                 list.appendChild(el);
             });
@@ -744,7 +745,7 @@ class _Bends {
         el('polyline', { points: plan.pts.map(p => at(p).join(',')).join(' '), fill: 'none', stroke: '#ddd', 'stroke-width': 2, 'stroke-linejoin': 'round' });
         plan.seams.forEach(q => el('circle', { cx: at(q)[0], cy: at(q)[1], r: 3, fill: '#4fc3f7', 'data-bend-dot': q.j }));
         plan.corners.forEach(q => el('circle', { cx: at(q)[0], cy: at(q)[1], r: 3.5, fill: '#e22330', 'data-corner-dot': '' }));
-        el('text', { x: W / 2, y: H - 3, 'text-anchor': 'middle', 'font-size': 10, fill: '#999' }, 'Audience');
+        el('text', { x: W / 2, y: H - 3, 'text-anchor': 'middle', 'font-size': 10, fill: '#999' }, _t('Audience'));
         host.appendChild(svg);
     }
 }

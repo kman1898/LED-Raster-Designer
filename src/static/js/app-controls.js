@@ -24,6 +24,10 @@ import { sendClientLog } from './helpers.js';
 
 const C = () => window.Controls;
 
+// "A and B and C", "A or B or C".
+const bothOf = (names) => names.reduce((a, b) => _t('{a} and {b}', { a, b }));
+const eitherOf = (names) => names.reduce((a, b) => _t('{a} or {b}', { a, b }));
+
 const esc = (s) => String(s == null ? '' : s).replace(/[&<>"]/g,
     ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[ch]));
 
@@ -85,8 +89,8 @@ class _Controls {
     // Backspace'; none 'no key').
     controlKeyText(id, set) {
         const keys = C().keysFor(set === undefined ? this.controlsSet() : set, id);
-        if (!keys.length) return 'no key';
-        return keys.map(k => C().format(k, this._controlsMac())).join(' or ');
+        if (!keys.length) return _t('no key');
+        return eitherOf(keys.map(k => _tKeys(C().format(k, this._controlsMac()))));
     }
 
     controlMouseMap() {
@@ -153,27 +157,44 @@ class _Controls {
             return;
         }
         const g = this._controlsMouseWords(map);
-        hint.textContent = `${g.orbit} orbits, ${g.pan} pans, ${g.zoom} zooms. Trackpad: two fingers orbit, pinch zooms.`;
-        const mac = this._controlsMac();
-        hint.setAttribute('data-tooltip', `Getting around, ${g.orbit} orbits; ${g.pan} pans; `
-            + `${g.zoom} zooms, and the wheel and a trackpad pinch always zoom toward the cursor. `
-            + 'On a trackpad, drag with two fingers to orbit and add Shift to pan. '
-            + `${g.select} selects a screen, with Shift or ${mac ? 'Cmd' : 'Ctrl'} to add one; `
-            + `${g.box} across empty space box-selects; ${g.move} on a selected screen moves it. `
-            + 'Right-click, or Control+click on a Mac, opens the screen menu. The arrow keys nudge the '
-            + 'selection, Page Up and Page Down raise and lower it, and Shift makes the step bigger. '
-            + 'Preferences > Controls sets the mouse; Help > Keyboard Shortcuts lists every gesture.');
+        // (an action set to no button says nothing, never "Not set pans")
+        const plain = g.orbit && g.pan;
+        const acts = (last) => {
+            const all = [g.orbit && _t('{orbit} orbits', g), g.pan && _t('{pan} pans', g), last].filter(Boolean);
+            return all.length > 1 ? all.join(', ') : _t('The wheel zooms');
+        };
+        const zooms = g.zoom ? _t('{zoom} or the wheel zooms', g) : _t('the wheel zooms');
+        hint.textContent = !plain ? `${g.orbit || g.pan || !g.zoom ? acts(zooms) : zooms}. ${_t('Trackpad: two fingers orbit, pinch zooms.')}` : g.zoom
+            ? _t('{orbit} orbits, {pan} pans, {zoom} or the wheel zooms. Trackpad: two fingers orbit, pinch zooms.', g)
+            : _t('{orbit} orbits, {pan} pans, the wheel zooms. Trackpad: two fingers orbit, pinch zooms.', g);
+        const key = _tKeys(this._controlsMac() ? 'Cmd' : 'Ctrl');
+        const picks = [g.select && _t('{select} selects a screen, with Shift or {key} to add one', { ...g, key }),
+                       g.box && _t('{box} across empty space box-selects', g),
+                       g.move && _t('{move} on a selected screen moves it', g)].filter(Boolean);
+        hint.setAttribute('data-tooltip', [
+            !plain ? `${_t('Getting around')}, ${[g.orbit && _t('{orbit} orbits', g), g.pan && _t('{pan} pans', g), zooms].filter(Boolean).join('; ')}.` : g.zoom
+                ? _t('Getting around, {orbit} orbits; {pan} pans; {zoom} or the wheel zooms, and the wheel and a trackpad pinch always zoom toward the cursor.', g)
+                : _t('Getting around, {orbit} orbits; {pan} pans; the wheel zooms, and the wheel and a trackpad pinch always zoom toward the cursor.', g),
+            _t('On a trackpad, drag with two fingers to orbit and add Shift to pan.'),
+            picks.length === 3
+                ? _t('{select} selects a screen, with Shift or {key} to add one; {box} across empty space box-selects; {move} on a selected screen moves it.', { ...g, key })
+                : picks.length ? `${picks.join('; ')}.` : '',
+            _t('Right-click, or Control+click on a Mac, opens the screen menu.'),
+            _t('The arrow keys nudge the selection, Page Up and Page Down raise and lower it, and Shift makes the step bigger.'),
+            _t('Preferences > Controls sets the mouse; Help > Keyboard Shortcuts lists every gesture.'),
+        ].filter(Boolean).join(' '));
     }
 
-    // Each 3D mouse action in words ('Middle-drag', 'Shift+drag', 'Wheel').
+    // Each 3D mouse action in words ('Middle-drag', 'Shift+drag'). `zoom`
+    // is what zooms besides the wheel, which always does; '' for nothing.
     _controlsMouseWords(map) {
         const mac = this._controlsMac();
         const out = {};
         C().MOUSE_ACTIONS.forEach(a => {
-            out[a.id] = C().mouseName(map.actions[a.id], mac, a.id === 'select' ? 'click' : 'drag');
+            out[a.id] = map.actions[a.id].button === 'none' ? ''
+                : C().mouseName(map.actions[a.id], mac, a.id === 'select' ? 'click' : 'drag');
         });
-        if (out.zoom !== 'Wheel' && out.zoom !== 'Not set') out.zoom = `${out.zoom} or the wheel`;
-        else out.zoom = 'the wheel';
+        if (map.actions.zoom.button === 'wheel') out.zoom = '';
         return out;
     }
 
@@ -183,10 +204,26 @@ class _Controls {
     // span (the modal's rule), the rest as text.
     _controlChordHtml(chord, mac) {
         const lib = C();
-        const parts = lib.format(chord, mac).split('+');
+        const parts = lib.format(chord, mac).split('+').map(_tKeys);
         const hasMod = chord.split('+')[0] === 'mod';
         return parts.map((p, i) => (hasMod && i === 0
             ? `<span data-sc-mod>${esc(p)}</span>` : esc(p))).join('+');
+    }
+
+    // The cells that hold keys alone ("+Shift+Z", "Tab") come from the
+    // template in English: named as this keyboard prints them, once.
+    _shortcutKeysSaid(modal) {
+        if (lrdI18n.lang() === 'en' || modal.dataset.keysSaid) return;
+        modal.dataset.keysSaid = '1';
+        modal.querySelectorAll('.sc-key').forEach(cell => {
+            const walk = document.createTreeWalker(cell, NodeFilter.SHOW_TEXT);
+            while (walk.nextNode()) {
+                const words = walk.currentNode.data.match(/\p{L}+/gu) || [];
+                if (words.every(w => w.length === 1 || /^(Shift|Alt|Ctrl|Cmd|Tab|Esc|Enter|Backspace|Del)$/.test(w))) {
+                    walk.currentNode.data = walk.currentNode.data.replace(/[A-Z][a-z]+/g, w => _tKeys(w));
+                }
+            }
+        });
     }
 
     // Every key cell that names actions ([data-sc-control="a b"]) says the
@@ -195,6 +232,7 @@ class _Controls {
     // mouse map the same way.
     fillShortcutsHelp(modal) {
         if (!modal || !C()) return;
+        this._shortcutKeysSaid(modal);
         const set = this.controlsSet();
         const mac = this._controlsMac();
         modal.querySelectorAll('[data-sc-control]').forEach(cell => {
@@ -207,7 +245,7 @@ class _Controls {
             const one = ids.length === 1;
             cell.innerHTML = ids.map(id => {
                 const keys = C().keysFor(set, id);
-                if (!keys.length) return 'no key';
+                if (!keys.length) return _h('no key');
                 return keys.map(k => this._controlChordHtml(k, mac)).join(one ? ' / ' : ', ');
             }).join(' / ');
         });
@@ -221,18 +259,18 @@ class _Controls {
                 const g = this._controlsMouseWords(map);
                 const row = (k, v) => `<tr><td class="sc-key">${esc(k)}</td><td>${esc(v)}</td></tr>`;
                 rows.innerHTML = [
-                    row(g.orbit, map.actions.orbit.button === 'left' && map.actions.orbit.mod === 'none'
-                        ? 'Orbit around the middle of the view (from empty space)' : 'Orbit the view'),
-                    row(g.pan, 'Pan the view'),
-                    row('Scroll wheel / pinch', 'Zoom toward the cursor'
-                        + (map.actions.zoom.button !== 'wheel' && map.actions.zoom.button !== 'none'
-                            ? `; ${g.zoom.replace(/ or the wheel$/, '')} zooms too` : '')),
-                    row('Two-finger drag / Shift+two-finger drag', 'Orbit / pan on a trackpad'),
-                    row(g.select + ' a screen', 'Select it; with Shift or ' + (mac ? 'Cmd' : 'Ctrl') + ' it adds or takes out'),
-                    row(g.box + ' across empty space', 'Box-select the screens it touches'),
-                    row(g.move + ' a selected screen', 'Move it across the floor; with Shift, up or down'),
-                    row('Right-click (Control+click on a Mac)', 'Open the screen menu'),
-                ].join('');
+                    g.orbit && row(g.orbit, map.actions.orbit.button === 'left' && map.actions.orbit.mod === 'none'
+                        ? _t('Orbit around the middle of the view (from empty space)') : _t('Orbit the view')),
+                    g.pan && row(g.pan, _t('Pan the view')),
+                    row(_t('Scroll wheel / pinch'), g.zoom
+                        ? _t('Zoom toward the cursor; {gesture} zooms too', { gesture: g.zoom }) : _t('Zoom toward the cursor')),
+                    row(_t('Two-finger drag / Shift+two-finger drag'), _t('Orbit / pan on a trackpad')),
+                    g.select && row(_t('{gesture} a screen', { gesture: g.select }),
+                        _t('Select it; with Shift or {key} it adds or takes out', { key: _tKeys(mac ? 'Cmd' : 'Ctrl') })),
+                    g.box && row(_t('{gesture} across empty space', { gesture: g.box }), _t('Box-select the screens it touches')),
+                    g.move && row(_t('{gesture} a selected screen', { gesture: g.move }), _t('Move it across the floor; with Shift, up or down')),
+                    row(_t('Right-click (Control+click on a Mac)'), _t('Open the screen menu')),
+                ].filter(Boolean).join('');
             }
         }
     }
@@ -312,25 +350,26 @@ class _Controls {
         lib.AREAS.forEach(area => {
             const acts = lib.ACTIONS.filter(a => a.area === area);
             if (!acts.length) return;
-            html.push(`<div class="pm-controls-area" data-area="${esc(area)}"><h4>${esc(area)}</h4>`);
+            html.push(`<div class="pm-controls-area" data-area="${esc(area)}"><h4>${esc(_t(area))}</h4>`);
             acts.forEach(a => {
+                const label = _t(a.label);
                 const keys = lib.keysFor(draft, a.id);
-                const chips = keys.map((k, i) => {
-                    const name = lib.format(k, mac);
+                const named = keys.map(k => _tKeys(lib.format(k, mac)));
+                const chips = named.map((name, i) => {
                     return `<span class="pm-key"><button type="button" class="pm-key-chip" data-control="${a.id}" data-index="${i}" `
-                        + `title="Click, then press the new key for ${esc(a.label)}">${esc(name)}</button>`
+                        + `title="${_h('Click, then press the new key for {action}', { action: label })}">${esc(name)}</button>`
                         + `<button type="button" class="pm-key-remove" data-control="${a.id}" data-index="${i}" `
-                        + `aria-label="Remove ${esc(name)} from ${esc(a.label)}" title="Remove ${esc(name)}">&times;</button></span>`;
+                        + `aria-label="${_h('Remove {key} from {action}', { key: name, action: label })}" title="${_h('Remove {key}', { key: name })}">&times;</button></span>`;
                 }).join('');
-                const none = keys.length ? '' : '<span class="pm-key-none">No key</span>';
+                const none = keys.length ? '' : `<span class="pm-key-none">${_h('No key')}</span>`;
                 const shipped = lib.formatList(a.keys, mac);
                 const dflt = lib.isDefault(draft, a.id);
-                html.push(`<div class="pm-control-row" data-control="${a.id}" data-search="${esc((a.label + ' ' + area + ' ' + keys.map(k => lib.format(k, mac)).join(' ')).toLowerCase())}">`
-                    + `<span class="pm-control-label">${esc(a.label)}</span>`
+                html.push(`<div class="pm-control-row" data-control="${a.id}" data-search="${esc([label, _t(area), named.join(' ')].join(' ').toLowerCase())}">`
+                    + `<span class="pm-control-label">${esc(label)}</span>`
                     + `<span class="pm-control-keys">${chips}${none}`
-                    + `<button type="button" class="pm-key-add" data-control="${a.id}" aria-label="Add a key for ${esc(a.label)}" title="Add another key">+</button></span>`
+                    + `<button type="button" class="pm-key-add" data-control="${a.id}" aria-label="${_h('Add a key for {action}', { action: label })}" title="${_h('Add another key')}">+</button></span>`
                     + `<button type="button" class="btn pm-control-reset" data-control="${a.id}"${dflt ? ' disabled' : ''} `
-                    + `title="Back to ${esc(shipped || 'no key')}">Reset</button></div>`);
+                    + `title="${shipped ? _h('Back to {keys}', { keys: shipped }) : _h('Back to no key')}">${_h('Reset')}</button></div>`);
             });
             html.push('</div>');
         });
@@ -338,42 +377,46 @@ class _Controls {
         const map = lib.mouseMap(draft);
         const names = lib.modNames(mac);
         const presetOpts = Object.keys(lib.PRESETS).map(k =>
-            `<option value="${k}"${map.preset === k ? ' selected' : ''}>${esc(lib.PRESETS[k].label)}</option>`).join('');
-        html.push('<div class="pm-controls-area" data-area="3D mouse"><h4>3D mouse and trackpad</h4>');
-        html.push('<div class="pm-control-row" data-search="3d mouse trackpad preset standard orbit first">'
-            + '<span class="pm-control-label">Preset</span><span class="pm-control-keys">'
-            + `<select id="pref-controls-preset" aria-label="3D mouse preset">${presetOpts}</select>`
+            `<option value="${k}"${map.preset === k ? ' selected' : ''}>${esc(_t(lib.PRESETS[k].label))}</option>`).join('');
+        // (what the search box finds these rows by, besides their labels)
+        const mouseWords = _t('3d mouse'), fixedWord = _t('fixed');
+        html.push(`<div class="pm-controls-area" data-area="3D mouse"><h4>${_h('3D mouse and trackpad')}</h4>`);
+        html.push(`<div class="pm-control-row" data-search="${_h('3d mouse trackpad preset standard orbit first').toLowerCase()}">`
+            + `<span class="pm-control-label">${_h('Preset')}</span><span class="pm-control-keys">`
+            + `<select id="pref-controls-preset" aria-label="${_h('3D mouse preset')}">${presetOpts}</select>`
             + `<span class="pm-controls-hint">${map.preset === 'orbitFirst'
-                ? 'A drag on empty space orbits; Shift+drag draws the box.'
-                : 'Middle-drag orbits, right-drag pans, a left drag draws the box.'}</span>`
+                ? _h('A drag on empty space orbits; Shift+drag draws the box.')
+                : _h('Middle-drag orbits, right-drag pans, a left drag draws the box.')}</span>`
             + '</span><span></span></div>');
         lib.MOUSE_ACTIONS.forEach(a => {
+            const label = _t(a.label);
             const v = map.actions[a.id];
             const buttons = (a.id === 'zoom' ? ['wheel'] : []).concat(['left', 'middle', 'right', 'none']);
-            const bLabel = { wheel: 'Wheel', left: 'Left button', middle: 'Middle button', right: 'Right button', none: 'Not set' };
+            const bLabel = { wheel: _h('Wheel'), left: _h('Left button'), middle: _h('Middle button'), right: _h('Right button'), none: _h('Not set') };
             const bOpts = buttons.map(x => `<option value="${x}"${v.button === x ? ' selected' : ''}>${bLabel[x]}</option>`).join('');
-            const mLabel = { none: 'No key', shift: names.shift, alt: names.alt, mod: names.mod };
+            const mLabel = { none: _t('No key'), shift: _tKeys(names.shift), alt: _tKeys(names.alt), mod: _tKeys(names.mod) };
             const mOpts = lib.MODS.map(x => `<option value="${x}"${v.mod === x ? ' selected' : ''}>${esc(mLabel[x])}</option>`).join('');
             const pv = lib.PRESETS[map.preset].actions[a.id];
             const dflt = pv.button === v.button && pv.mod === v.mod;
             const words = lib.mouseName(v, mac, a.id === 'select' ? 'click' : 'drag');
-            html.push(`<div class="pm-control-row" data-mouse-row="${a.id}" data-search="${esc(('3d mouse ' + a.label + ' ' + words).toLowerCase())}">`
-                + `<span class="pm-control-label">${esc(a.label)}</span><span class="pm-control-keys">`
-                + `<select data-mouse="${a.id}" data-part="button" aria-label="${esc(a.label)} button">${bOpts}</select>`
-                + `<select data-mouse="${a.id}" data-part="mod" aria-label="${esc(a.label)} key"${v.button === 'wheel' || v.button === 'none' ? ' disabled' : ''}>${mOpts}</select>`
+            html.push(`<div class="pm-control-row" data-mouse-row="${a.id}" data-search="${esc([mouseWords, label, words].join(' ').toLowerCase())}">`
+                + `<span class="pm-control-label">${esc(label)}</span><span class="pm-control-keys">`
+                + `<select data-mouse="${a.id}" data-part="button" aria-label="${_h('{action} button', { action: label })}">${bOpts}</select>`
+                + `<select data-mouse="${a.id}" data-part="mod" aria-label="${_h('{action} key', { action: label })}"${v.button === 'wheel' || v.button === 'none' ? ' disabled' : ''}>${mOpts}</select>`
                 + '</span>'
                 + `<button type="button" class="btn pm-control-reset" data-mouse="${a.id}"${dflt ? ' disabled' : ''} `
-                + `title="Back to the preset: ${esc(lib.mouseName(pv, mac, a.id === 'select' ? 'click' : 'drag'))}">Reset</button></div>`);
+                + `title="${_h('Back to the preset: {gesture}', { gesture: lib.mouseName(pv, mac, a.id === 'select' ? 'click' : 'drag') })}">${_h('Reset')}</button></div>`);
         });
-        html.push('<div class="pm-controls-fine">The wheel and a trackpad pinch always zoom, and two fingers on a trackpad orbit. A tablet or phone keeps its touch gestures.</div>');
+        html.push(`<div class="pm-controls-fine">${_h('The wheel and a trackpad pinch always zoom, and two fingers on a trackpad orbit. A tablet or phone keeps its touch gestures.')}</div>`);
         html.push('</div>');
         // The fixed keys, so nobody looks for them here in vain.
-        html.push('<div class="pm-controls-area" data-area="Fixed"><h4>Fixed keys</h4>'
-            + '<div class="pm-controls-fine">These work the same everywhere and are not changed here.</div>');
+        html.push(`<div class="pm-controls-area" data-area="Fixed"><h4>${_h('Fixed keys')}</h4>`
+            + `<div class="pm-controls-fine">${_h('These work the same everywhere and are not changed here.')}</div>`);
         lib.FIXED.forEach(f => {
-            html.push(`<div class="pm-control-row pm-control-fixed" data-search="${esc(('fixed ' + f.keys + ' ' + f.what).toLowerCase())}">`
-                + `<span class="pm-control-label">${esc(f.what)}</span>`
-                + `<span class="pm-control-keys"><span class="pm-key-fixed">${esc(f.keys)}</span></span><span></span></div>`);
+            const keys = _t(f.keys), what = _t(f.what);
+            html.push(`<div class="pm-control-row pm-control-fixed" data-search="${esc([fixedWord, keys, what].join(' ').toLowerCase())}">`
+                + `<span class="pm-control-label">${esc(what)}</span>`
+                + `<span class="pm-control-keys"><span class="pm-key-fixed">${esc(keys)}</span></span><span></span></div>`);
         });
         html.push('</div>');
         list.innerHTML = html.join('');
@@ -406,7 +449,7 @@ class _Controls {
                 empty.className = 'pm-controls-empty';
                 list.appendChild(empty);
             }
-            empty.textContent = 'Nothing matches. Try another word or a key, like Ctrl.';
+            empty.textContent = _t('Nothing matches. Try another word or a key, like Ctrl.');
         } else if (empty) {
             empty.remove();
         }
@@ -420,9 +463,9 @@ class _Controls {
         this._controlsRecording = { id, index, chip };
         chip.classList.add('recording');
         chip.dataset.was = chip.textContent;
-        chip.textContent = 'Press a key';
+        chip.textContent = _t('Press a key');
         chip.focus();
-        this._controlsNote(`Press the new key for ${C().action(id).label}. Esc cancels.`);
+        this._controlsNote(_t('Press the new key for {action}. Esc cancels.', { action: _t(C().action(id).label) }));
     }
 
     _controlsStopRecording(note) {
@@ -472,16 +515,16 @@ class _Controls {
         const draft = this._controlsDraft;
         const mine = lib.keysFor(draft, id);
         if (mine.includes(chord)) {
-            this._controlsNote(`${lib.format(chord, mac)} is already ${lib.action(id).label}.`);
+            this._controlsNote(_t('{key} is already {action}.', { key: _tKeys(lib.format(chord, mac)), action: _t(lib.action(id).label) }));
             return;
         }
         let next = draft;
         const taken = lib.conflicts(draft, id, chord);
         if (taken.length) {
-            const others = taken.map(t => lib.action(t).label).join(' and ');
+            const others = bothOf(taken.map(t => _t(lib.action(t).label)));
             const yes = await this.appConfirm(
-                `${lib.format(chord, mac)} is already ${others}. Use it here and clear ${others}?`,
-                { id: 'controls-swap-modal', title: 'Key in use', okLabel: 'Yes', cancelLabel: 'No' });
+                _t('{key} is already {actions}. Use it here and clear {actions}?', { key: _tKeys(lib.format(chord, mac)), actions: others }),
+                { id: 'controls-swap-modal', title: _t('Key in use'), okLabel: _t('Yes'), cancelLabel: _t('No') });
             sendClientLog('controls_swap', { id, chord, taken, yes });
             if (!yes) {
                 this._controlsNote('');
@@ -497,7 +540,7 @@ class _Controls {
         next = lib.withKeys(next, id, keys);
         sendClientLog('controls_set', { id, chord });
         this._controlsSet(next);
-        this._controlsNote(`${lib.action(id).label}: ${lib.formatList(lib.keysFor(next, id), mac)}. Save keeps it.`);
+        this._controlsNote(_t('{action}: {keys}. Save keeps it.', { action: _t(lib.action(id).label), keys: lib.formatList(lib.keysFor(next, id), mac) }));
     }
 
     async _controlsReset(id, mouseId) {
@@ -521,11 +564,12 @@ class _Controls {
             lib.conflicts(next, id, k).forEach(t => { if (!taken.some(x => x.t === t && x.k === k)) taken.push({ t, k }); });
         });
         if (taken.length) {
-            const keys = [...new Set(taken.map(x => lib.format(x.k, mac)))];
-            const others = [...new Set(taken.map(x => lib.action(x.t).label))].join(' and ');
-            const yes = await this.appConfirm(
-                `${keys.join(' and ')} ${keys.length > 1 ? 'are' : 'is'} already ${others}. Use it here and clear ${others}?`,
-                { id: 'controls-swap-modal', title: 'Key in use', okLabel: 'Yes', cancelLabel: 'No' });
+            const keys = [...new Set(taken.map(x => _tKeys(lib.format(x.k, mac))))];
+            const others = bothOf([...new Set(taken.map(x => _t(lib.action(x.t).label)))]);
+            const yes = await this.appConfirm(keys.length > 1
+                ? _t('{keys} are already {actions}. Use it here and clear {actions}?', { keys: bothOf(keys), actions: others })
+                : _t('{key} is already {actions}. Use it here and clear {actions}?', { key: keys[0], actions: others }),
+                { id: 'controls-swap-modal', title: _t('Key in use'), okLabel: _t('Yes'), cancelLabel: _t('No') });
             sendClientLog('controls_swap', { id, reset: true, taken: taken.map(x => x.t), yes });
             if (!yes) {
                 this._controlsNote('');
@@ -540,15 +584,15 @@ class _Controls {
         next = lib.withKeys(next, id, null);
         sendClientLog('controls_reset', { id });
         this._controlsSet(next);
-        this._controlsNote(`${a.label} is back to ${lib.formatList(a.keys, mac)}.`);
+        this._controlsNote(_t('{action} is back to {keys}.', { action: _t(a.label), keys: lib.formatList(a.keys, mac) }));
     }
 
     async _controlsResetAll() {
-        const yes = await this.appConfirm('Put every key and the 3D mouse back to their defaults?',
-            { id: 'controls-reset-all-modal', title: 'Reset all controls', okLabel: 'Reset all' });
+        const yes = await this.appConfirm(_t('Put every key and the 3D mouse back to their defaults?'),
+            { id: 'controls-reset-all-modal', title: _t('Reset all controls'), okLabel: _t('Reset all') });
         if (!yes) return;
         this._controlsSet(C().empty());
-        this._controlsNote('Every control is back to its default. Save keeps it.');
+        this._controlsNote(_t('Every control is back to its default. Save keeps it.'));
         sendClientLog('controls_reset_all', {});
     }
 
@@ -563,11 +607,11 @@ class _Controls {
         let next = this._controlsDraft;
         const taken = lib.mouseConflicts(next, id, binding);
         if (taken.length) {
-            const label = (x) => lib.MOUSE_ACTIONS.find(a => a.id === x).label;
-            const others = taken.map(label).join(' and ');
+            const label = (x) => _t(lib.MOUSE_ACTIONS.find(a => a.id === x).label);
+            const others = bothOf(taken.map(label));
             const yes = await this.appConfirm(
-                `${lib.mouseName(binding, mac, 'drag')} is already ${others}. Use it here and clear ${others}?`,
-                { id: 'controls-swap-modal', title: 'Already in use', okLabel: 'Yes', cancelLabel: 'No' });
+                _t('{key} is already {actions}. Use it here and clear {actions}?', { key: lib.mouseName(binding, mac, 'drag'), actions: others }),
+                { id: 'controls-swap-modal', title: _t('Already in use'), okLabel: _t('Yes'), cancelLabel: _t('No') });
             if (!yes) {
                 this._controlsRender();
                 return;

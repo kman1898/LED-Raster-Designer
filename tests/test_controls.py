@@ -34,6 +34,8 @@ import sys
 
 import pytest
 
+from conftest import NODE
+
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), '..', 'src'))
 sys.path.insert(0, os.path.dirname(__file__))
 
@@ -47,7 +49,7 @@ def _js(expr, *args):
     """Evaluate `expr` with C bound to Controls and A to the arguments."""
     script = (f"const C = require({json.dumps(CONTROLS_JS)}); const A = {json.dumps(list(args))};"
               f"console.log(JSON.stringify({expr}));")
-    out = subprocess.run(['node', '-e', script], capture_output=True, text=True, check=True)
+    out = subprocess.run([*NODE, '-e', script], capture_output=True, text=True, check=True)
     return json.loads(out.stdout)
 
 

@@ -70,10 +70,9 @@ class _CustomRuns {
             const limit = c.watts;
             if (!(limit > 0 && unit > 0)) return none;
             const count = Math.floor(limit / unit);
-            const at = `${c.voltage}V/${c.breakerA}A`
-                + (c.pct < 1 ? ` at ${Math.round(c.pct * 100)}%` : '');
-            return { known: true, limit, unit, count, at,
-                describe: `${count} panels at ${at}` };
+            const rated = { volts: c.voltage, amps: c.breakerA, pct: Math.round(c.pct * 100) };
+            const at = c.pct < 1 ? _t('{volts}V/{amps}A at {pct}%', rated) : `${c.voltage}V/${c.breakerA}A`;
+            return { known: true, limit, unit, count, at, describe: this._panelsAtText(count, at) };
         }
         const base = this.calculatePortCapacity(
             layer.bitDepth || 8, layer.frameRate || 60,
@@ -83,9 +82,12 @@ class _CustomRuns {
         const unit = this.getFullPanelPixels(layer);
         if (!(limit > 0 && unit > 0)) return none;
         const count = Math.floor(limit / unit);
-        const at = `${limit.toLocaleString('en-US')} px/port`;
-        return { known: true, limit, unit, count, at,
-            describe: `${count} panels at ${at}` };
+        const at = _t('{px} px/port', { px: limit.toLocaleString('en-US') });
+        return { known: true, limit, unit, count, at, describe: this._panelsAtText(count, at) };
+    }
+
+    _panelsAtText(n, at) {
+        return _tn('{n} panel at {at}', '{n} panels at {at}', n, { at });
     }
 
     // The limit of one port carrying `panels`, owned by `layer`: the
@@ -244,12 +246,13 @@ class _CustomRuns {
             out.mixed = true;
             out.unit = Math.min(...found);
             out.count = Math.floor(cap.limit / out.unit);
-            out.describe = `${Math.round(cap.limit).toLocaleString('en-US')} ${isPower ? 'W a circuit' : 'px a port'}`;
+            const figure = { n: Math.round(cap.limit).toLocaleString('en-US') };
+            out.describe = isPower ? _t('{n} W a circuit', figure) : _t('{n} px a port', figure);
             return out;
         }
         out.unit = found[0];
         out.count = Math.floor(cap.limit / out.unit);
-        out.describe = `${out.count} panels at ${cap.at}`;
+        out.describe = this._panelsAtText(out.count, cap.at);
         return out;
     }
 
@@ -372,31 +375,32 @@ class _CustomRuns {
     // next circuit would put the cabinet somewhere the user did not look.
     _customRunFullMessage(owner, kind, num) {
         const cap = this.customRunFill(owner, kind, num);
-        const noun = kind === 'power' ? 'Circuit' : 'Port';
+        const about = { name: this._customRunLabel(owner, kind, num), limit: cap.describe };
         // On NovaStar (Legacy) a port pays for the rectangle round its
         // cabinets, so it can be full with pixels to spare: the refusal says
         // that is the rule, not a count that looks short (QA, 1.6.0).
         const rect = kind !== 'power' && !cap.over && typeof this.usesRectangleConstraint === 'function'
             && this.usesRectangleConstraint((owner && owner.processorType) || 'novastar-armor');
         if (rect) {
-            const why = 'On NovaStar (Legacy) a port carries the whole rectangle around its '
-                + 'cabinets, and no cabinet left fits inside it.';
             if (typeof this._mergeRedrawOn === 'function' && this._mergeRedrawOn(owner, num)) {
-                return `${noun} ${this._customRunLabel(owner, kind, num)} is full, `
-                    + `${cap.describe}. ${why} Enter keeps what is drawn, Esc puts the ports back.`;
+                return _t('Port {name} is full, {limit}. On NovaStar (Legacy) a port carries the whole rectangle around its '
+                    + 'cabinets, and no cabinet left fits inside it. Enter keeps what is drawn, Esc puts the ports back.', about);
             }
-            return `${noun} ${this._customRunLabel(owner, kind, num)} is full, `
-                + `${cap.describe}. ${why} Step to the next port (Tab / ]).`;
+            return _t('Port {name} is full, {limit}. On NovaStar (Legacy) a port carries the whole rectangle around its '
+                + 'cabinets, and no cabinet left fits inside it. Step to the next port (Tab / ]).', about);
         }
         // Several ports (or circuits) redrawn as one have ONE to draw: there
         // is no next one to step to, only keeping or putting back.
         if (typeof this._mergeRedrawOn === 'function' && this._mergeRedrawOn(owner, num, kind)) {
-            const one = noun.toLowerCase();
-            return `${noun} ${this._customRunLabel(owner, kind, num)} is full, `
-                + `${cap.describe}. One ${one} takes no more: Enter keeps what is drawn, Esc puts the ${one}s back.`;
+            return kind === 'power'
+                ? _t('Circuit {name} is full, {limit}. One circuit takes no more: '
+                    + 'Enter keeps what is drawn, Esc puts the circuits back.', about)
+                : _t('Port {name} is full, {limit}. One port takes no more: '
+                    + 'Enter keeps what is drawn, Esc puts the ports back.', about);
         }
-        return `${noun} ${this._customRunLabel(owner, kind, num)} is full, `
-            + `${cap.describe}. Step to the next ${noun.toLowerCase()} (Tab / ]).`;
+        return kind === 'power'
+            ? _t('Circuit {name} is full, {limit}. Step to the next circuit (Tab / ]).', about)
+            : _t('Port {name} is full, {limit}. Step to the next port (Tab / ]).', about);
     }
 
     // The small line under the custom controls: the active run's fill against
@@ -418,15 +422,17 @@ class _CustomRuns {
         const num = kind === 'power'
             ? (layer.powerCustomIndex || 1) : (layer.customPortIndex || 1);
         const fill = this.customRunFill(layer, kind, num);
-        const head = `${kind === 'power' ? 'Circuit' : 'Port'} ${this._customRunLabel(layer, kind, num)}`;
+        const name = this._customRunLabel(layer, kind, num);
+        const head = kind === 'power' ? _t('Circuit {name}', { name }) : _t('Port {name}', { name });
         if (!fill.known) {
             // The whole circuit, blank cabinets left out (they draw nothing).
             const n = this._customRunHits(layer, kind, num)
                 .filter(h => kind !== 'power' || !(h.panel && h.panel.blank)).length;
-            el.textContent = `${head}: ${n} panels, no cap (`
-                + (kind === 'power'
-                    ? 'set voltage, amperage and watts per panel)'
-                    : 'no published port capacity for this processor)');
+            el.textContent = `${head}: ${kind === 'power'
+                ? _tn('{n} panel, no cap (set voltage, amperage and watts per panel)',
+                    '{n} panels, no cap (set voltage, amperage and watts per panel)', n)
+                : _tn('{n} panel, no cap (no published port capacity for this processor)',
+                    '{n} panels, no cap (no published port capacity for this processor)', n)}`;
             el.style.color = '';
             return;
         }
@@ -435,17 +441,17 @@ class _CustomRuns {
         // how much, in red, with the load against the limit: "over by
         // 26,232 px (576,000 / 549,768 px)" where "· full" would stand.
         // At or under the limit it reads as it always has.
+        const panels = fill.mixed ? fill.text : _t('{count} panels', { count: fill.text });
         if (fill.over) {
             const unit = kind === 'power' ? 'W' : 'px';
-            const by = `over by ${(Math.round(fill.load) - Math.round(fill.limit)).toLocaleString('en-US')} ${unit} `
-                + `(${this._formatRunLoadPair(kind, fill.load, fill.limit)})`;
-            el.textContent = fill.mixed ? `${head}: ${by}` : `${head}: ${fill.text} panels · ${by}`;
+            const by = _t('over by {over} ({load})', {
+                over: `${(Math.round(fill.load) - Math.round(fill.limit)).toLocaleString('en-US')} ${unit}`,
+                load: this._formatRunLoadPair(kind, fill.load, fill.limit) });
+            el.textContent = fill.mixed ? `${head}: ${by}` : `${head}: ${panels} · ${by}`;
             el.style.color = '#ff6b6b';
             return;
         }
-        el.textContent = fill.mixed
-            ? `${head}: ${fill.text}${fill.full ? ' · full' : ''}`
-            : `${head}: ${fill.text} panels${fill.full ? ' · full' : ''} (${fill.at})`;
+        el.textContent = `${head}: ${panels}${fill.full ? ` · ${_t('full')}` : ''}${fill.mixed ? '' : ` (${fill.at})`}`;
         el.style.color = fill.full ? '#ffcc00' : '';
     }
 
@@ -512,7 +518,7 @@ class _CustomRuns {
         if (conflict) {
             if (typeof this._toast === 'function') {
                 const where = this._describePathConflict(conflict, 'port');
-                this._toast(`Cabinet ${this._describePathPanel(owner, source, panel)} is already wired to ${where}. Clear it from ${where} first.`, true);
+                this._toast(_t('Cabinet {cabinet} is already wired to {run}. Clear it from {run} first.', { cabinet: this._describePathPanel(owner, source, panel), run: where }), true);
             }
             return;
         }
@@ -563,10 +569,9 @@ class _CustomRuns {
         this._syncCustomFillReadout('data');
         if (window.canvasRenderer) window.canvasRenderer.render();
         if (typeof this._toast === 'function') {
-            this._toast(`Port ${this._customRunLabel(owner, 'data', portNum)} now ends at `
-                + `${this._describePathPanel(owner, source, panel)}. `
-                + (cut === 1 ? 'The cabinet after it' : `The ${cut} cabinets after it`)
-                + ' can be drawn again, in any order.',
+            this._toast(_tn('Port {name} now ends at {cabinet}. The cabinet after it can be drawn again, in any order.',
+                'Port {name} now ends at {cabinet}. The {n} cabinets after it can be drawn again, in any order.', cut,
+                { name: this._customRunLabel(owner, 'data', portNum), cabinet: this._describePathPanel(owner, source, panel) }),
                 false, 5000);
         }
     }
@@ -601,10 +606,9 @@ class _CustomRuns {
         this._syncCustomFillReadout('power');
         if (window.canvasRenderer) window.canvasRenderer.render();
         if (typeof this._toast === 'function') {
-            this._toast(`Circuit ${this.getPowerCircuitLabel(owner, circuitNum)} now ends at `
-                + `${this._describePathPanel(owner, source, panel)}. `
-                + (cut === 1 ? 'The cabinet after it' : `The ${cut} cabinets after it`)
-                + ' can be drawn again, in any order.',
+            this._toast(_tn('Circuit {name} now ends at {cabinet}. The cabinet after it can be drawn again, in any order.',
+                'Circuit {name} now ends at {cabinet}. The {n} cabinets after it can be drawn again, in any order.', cut,
+                { name: this.getPowerCircuitLabel(owner, circuitNum), cabinet: this._describePathPanel(owner, source, panel) }),
                 false, 5000);
         }
     }
@@ -646,7 +650,7 @@ class _CustomRuns {
         if (conflict) {
             if (typeof this._toast === 'function') {
                 const where = this._describePathConflict(conflict, 'circuit');
-                this._toast(`Cabinet ${this._describePathPanel(owner, source, panel)} is already wired to ${where}. Clear it from ${where} first.`, true);
+                this._toast(_t('Cabinet {cabinet} is already wired to {run}. Clear it from {run} first.', { cabinet: this._describePathPanel(owner, source, panel), run: where }), true);
             }
             return;
         }
@@ -1412,7 +1416,7 @@ class _CustomRuns {
                 { vertical, zigzag: isZFlowPattern(pattern), posOf });
         if (cut.skipped && cut.skipped.length) steppedOver(cut.skipped);
         if (cut.error) {
-            toast(`Cannot apply: ${cut.error}`, true);
+            toast(_t('Cannot apply: {why}', { why: cut.error }), true);
             sayLocked();
             return false;
         }
@@ -1451,8 +1455,12 @@ class _CustomRuns {
         if (conflicts.length > 0) {
             const sample = conflicts.slice(0, 3)
                 .map(c => `${this._describePathPanel(owner, c.pick.layer, c.pick.panel)}→${this._describePathConflict(c.owner, noun)}`).join(', ');
-            const more = conflicts.length > 3 ? ` (+${conflicts.length - 3} more)` : '';
-            toast(`Cannot apply: ${conflicts.length} panel${conflicts.length === 1 ? '' : 's'} already wired to other ${noun}s, ${sample}${more}.`, true);
+            const list = conflicts.length > 3 ? `${sample} ${_t('(+{n} more)', { n: conflicts.length - 3 })}` : sample;
+            toast(isPower
+                ? _tn('Cannot apply: {n} panel already wired to other circuits, {list}.',
+                    'Cannot apply: {n} panels already wired to other circuits, {list}.', conflicts.length, { list })
+                : _tn('Cannot apply: {n} panel already wired to other ports, {list}.',
+                    'Cannot apply: {n} panels already wired to other ports, {list}.', conflicts.length, { list }), true);
             sayLocked();
             return false;
         }
@@ -1524,11 +1532,12 @@ class _CustomRuns {
         const have = new Set(persist.map(l => l && l.id));
         this.updateLayers(persist.concat([...touched.values()].filter(l => !have.has(l.id))));
         if (sharing && cut.runs > 1) {
-            const lineNoun = isVerticalFlowPattern(pattern) ? 'column' : 'row';
-            const circuits = cut.sizes.length;
-            toast(`Filled ${cut.runs} ${lineNoun} runs from the selection onto `
-                + `${circuits} circuit${circuits === 1 ? '' : 's'} `
-                + `(${this._nferSizesLabel(cut.sizes)}, splitters on).`, false);
+            const about = { runs: cut.runs, sizes: this._nferSizesLabel(cut.sizes) };
+            toast(isVerticalFlowPattern(pattern)
+                ? _tn('Filled {runs} column runs from the selection onto {n} circuit ({sizes}, splitters on).',
+                    'Filled {runs} column runs from the selection onto {n} circuits ({sizes}, splitters on).', cut.sizes.length, about)
+                : _tn('Filled {runs} row runs from the selection onto {n} circuit ({sizes}, splitters on).',
+                    'Filled {runs} row runs from the selection onto {n} circuits ({sizes}, splitters on).', cut.sizes.length, about), false);
         } else if (chunks.length > 1) {
             const cap = this.customRunCapacity(owner, kind);
             // Counted in the cabinets the selection is made of; a selection
@@ -1541,25 +1550,30 @@ class _CustomRuns {
             const limits = isPower ? [] : chunks.map(c => this.customRunCapacity(
                 owner, kind, c.picks.map(p => p.panel)).limit);
             const varies = limits.some(l => Math.round(l) !== Math.round(cap.limit));
+            const figure = (v) => Math.round(v).toLocaleString('en-US');
             const each = varies
-                ? `each cut at its own port capacity, ${Math.round(Math.min(...limits)).toLocaleString('en-US')}`
-                    + ` to ${Math.round(Math.max(...limits)).toLocaleString('en-US')} px`
-                : (sizing.mixed
-                    ? `up to ${Math.round(cap.limit).toLocaleString('en-US')} ${isPower ? 'W' : 'px'} each`
-                    : `up to ${sizing.count} panels each at ${cap.at}`);
-            const lineNoun = isVerticalFlowPattern(pattern) ? 'column' : 'row';
+                ? _t('each cut at its own port capacity, {least} to {most} px',
+                    { least: figure(Math.min(...limits)), most: figure(Math.max(...limits)) })
+                : sizing.mixed
+                    ? _t('up to {load} each', { load: `${figure(cap.limit)} ${isPower ? 'W' : 'px'}` })
+                    : _tn('up to {n} panel each at {at}', 'up to {n} panels each at {at}', sizing.count, { at: cap.at });
             // The toast names the rule it used - the screen's mode decides
             // it (see _chunkPicksByCapacity).
-            const rule = this._customRunPacksFull(owner, kind)
-                ? 'packed full' : `whole ${lineNoun}s`;
-            let msg = `Filled ${noun}s ${this._customRunLabel(owner, kind, chunks[0].num)} to `
-                + `${this._customRunLabel(owner, kind, lastNum)} from the selection`
-                + ` (${rule}, ${each})`;
-            if (replaced.length > 0) {
-                msg += `; replaced ${noun}${replaced.length === 1 ? '' : 's'} `
-                    + replaced.map(n => this._customRunLabel(owner, kind, n)).join(', ');
-            }
-            toast(`${msg}.`, false);
+            const rule = this._customRunPacksFull(owner, kind) ? _t('packed full')
+                : isVerticalFlowPattern(pattern) ? _t('whole columns') : _t('whole rows');
+            const about = {
+                first: this._customRunLabel(owner, kind, chunks[0].num), last: this._customRunLabel(owner, kind, lastNum),
+                how: `${rule}, ${each}`, list: replaced.map(n => this._customRunLabel(owner, kind, n)).join(', '),
+            };
+            const filled = !replaced.length
+                ? (isPower ? _t('Filled circuits {first} to {last} from the selection ({how}).', about)
+                    : _t('Filled ports {first} to {last} from the selection ({how}).', about))
+                : isPower
+                    ? _tn('Filled circuits {first} to {last} from the selection ({how}); replaced circuit {list}.',
+                        'Filled circuits {first} to {last} from the selection ({how}); replaced circuits {list}.', replaced.length, about)
+                    : _tn('Filled ports {first} to {last} from the selection ({how}); replaced port {list}.',
+                        'Filled ports {first} to {last} from the selection ({how}); replaced ports {list}.', replaced.length, about);
+            toast(filled, false);
         }
         // Only whole-screen custom leaves a peer's cabinets unwired: on an
         // automatic screen the cabinets a redraw lets go of go straight
@@ -1663,8 +1677,8 @@ class _CustomRuns {
             for (const pick of line) {
                 const load = loadFor([pick]);
                 if (load > limit + eps) {
-                    return { skipped, error: `panel ${this._describePathPanel(owner, pick.layer, pick.panel)} `
-                        + `is ${fmt(load)} and a circuit carries ${fmt(limit)}.` };
+                    return { skipped, error: _t('panel {panel} is {load} and a circuit carries {limit}.',
+                        { panel: this._describePathPanel(owner, pick.layer, pick.panel), load: fmt(load), limit: fmt(limit) }) };
                 }
             }
             if (loadFor(line) <= limit + eps) {
@@ -1710,8 +1724,8 @@ class _CustomRuns {
         const outOfNumbers = () => {
             const taken = this.getOverrideNums(owner, kind)
                 .map(n => this._customRunLabel(owner, kind, n)).join(', ');
-            return `the selection does not fit on the taken-over circuits `
-                + `(${taken}). Take over another run or select a narrower block.`;
+            return _t('the selection does not fit on the taken-over circuits '
+                + '({list}). Take over another run or select a narrower block.', { list: taken });
         };
         const chunks = [];
         const merges = [];
@@ -1791,13 +1805,15 @@ class _CustomRuns {
     // "Runs that crossed into LOWER were redone, so LOWER's cabinets on them
     // are now unwired." Power says circuits.
     _customFillUnwiredMessage(kind, layers) {
-        const names = layers.map(l => l.name || `Screen ${l.id}`);
-        const one = names.length === 1;
-        const list = one ? names[0]
-            : names.slice(0, -1).join(', ') + ' and ' + names[names.length - 1];
-        const runs = kind === 'power' ? 'Circuits' : 'Runs';
-        const whose = one ? `${list}'s cabinets` : `those screens' cabinets`;
-        return `${runs} that crossed into ${list} were redone, so ${whose} on them are now unwired.`;
+        const names = layers.map(l => l.name || _t('Screen {n}', { n: l.id }));
+        const about = { screen: _tList(names) };
+        return kind === 'power'
+            ? _tn('Circuits that crossed into {screen} were redone, so {screen}\'s cabinets on them are now unwired.',
+                'Circuits that crossed into {screen} were redone, so those screens\' cabinets on them are now unwired.',
+                names.length, about)
+            : _tn('Runs that crossed into {screen} were redone, so {screen}\'s cabinets on them are now unwired.',
+                'Runs that crossed into {screen} were redone, so those screens\' cabinets on them are now unwired.',
+                names.length, about);
     }
 
     // The next number a fill may step into after `num`: the open number line
@@ -1892,7 +1908,6 @@ class _CustomRuns {
     _chunkPicksByCapacity(owner, kind, startNum, lines, skip = null, opts = null) {
         const cap = this.customRunCapacity(owner, kind);
         const eps = CUSTOM_RUN_EPS;
-        const noun = kind === 'power' ? 'circuit' : 'port';
         const fmt = (v) => (kind === 'power'
             ? `${Math.round(v).toLocaleString('en-US')} W` : `${Math.round(v).toLocaleString('en-US')} px`);
         const perRun = cap.known && kind !== 'power';
@@ -1927,9 +1942,12 @@ class _CustomRuns {
             if (next === null) {
                 const taken = this.getOverrideNums(owner, kind)
                     .map(n => this._customRunLabel(owner, kind, n)).join(', ');
-                return `the selection does not fit on the taken-over `
-                    + `${noun}s (${taken}), ${describe()}. Take over another `
-                    + `run or select a narrower block.`;
+                const about = { list: taken, limit: describe() };
+                return kind === 'power'
+                    ? _t('the selection does not fit on the taken-over circuits ({list}), {limit}. '
+                        + 'Take over another run or select a narrower block.', about)
+                    : _t('the selection does not fit on the taken-over ports ({list}), {limit}. '
+                        + 'Take over another run or select a narrower block.', about);
             }
             cur = { num: next, picks: [], load: 0 };
             lineInRun = 0;
@@ -1943,8 +1961,9 @@ class _CustomRuns {
             const load = loadOf(pick);
             const solo = limitFor([pick]);
             if (cap.known && load > solo + eps) {
-                return `panel ${this._describePathPanel(owner, pick.layer, pick.panel)} `
-                    + `is ${fmt(load)} and a ${noun} carries ${fmt(solo)}.`;
+                const about = { panel: this._describePathPanel(owner, pick.layer, pick.panel), load: fmt(load), limit: fmt(solo) };
+                return kind === 'power' ? _t('panel {panel} is {load} and a circuit carries {limit}.', about)
+                    : _t('panel {panel} is {load} and a port carries {limit}.', about);
             }
             return null;
         };

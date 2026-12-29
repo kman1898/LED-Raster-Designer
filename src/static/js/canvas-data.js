@@ -84,7 +84,7 @@ Object.assign(CanvasRenderer.prototype, {
                 + (window.localStorage ? window.localStorage.getItem('appPreferences') || '' : '');
         } catch (e) { /* no storage: the server's preferences alone */ }
         parts.push(JSON.stringify([project.groups || null, project.processors || null,
-            project.port_assignments || null, project.cableUnit || null]), prefs);
+            project.port_assignments || null, project.cableUnit || null]), prefs, lrdI18n.lang());
         return parts.join('\u0001');
     },
 
@@ -211,24 +211,26 @@ Object.assign(CanvasRenderer.prototype, {
         const lowLatency = onePanel && !!err.lowLatency;
         this.ctx.font = `bold 48px ${projectFontFamily()}`;
         const titleText = lowLatency
-            ? 'LOW LATENCY: NO PORT THIS LOW TAKES A PANEL'
+            ? _t('LOW LATENCY: NO PORT THIS LOW TAKES A PANEL')
             : (onePanel
-                ? 'ONE PANEL IS BIGGER THAN A PORT'
-                : `CANNOT FIT COMPLETE ${String(err.unitType || '').toUpperCase()}`);
+                ? _t('ONE PANEL IS BIGGER THAN A PORT')
+                : _t('CANNOT FIT COMPLETE {unit}', { unit: String(err.unitType || '').toUpperCase() }));
         const titleWidth = this.ctx.measureText(titleText).width;
 
         this.ctx.font = `28px ${projectFontFamily()}`;
         const detailText = lowLatency
-            ? 'Low Latency gives a port fewer pixels the lower it starts. Turn it off or move the screen up'
+            ? _t('Low Latency gives a port fewer pixels the lower it starts. Turn it off or move the screen up')
             : (onePanel
-                ? 'Lower the bit depth or frame rate, or pick a processor with bigger ports'
-                : `Need ${err.unitCount} panels, port only fits ${err.panelsPerPort}`);
+                ? _t('Lower the bit depth or frame rate, or pick a processor with bigger ports')
+                : _t('Need {n} panels, port only fits {fits}', { n: err.unitCount, fits: err.panelsPerPort }));
         const detailWidth = this.ctx.measureText(detailText).width;
         
         this.ctx.font = `24px ${projectFontFamily()}`;
         const portPx = lowLatency && Number.isFinite(err.portCapacityHere)
             ? err.portCapacityHere : err.portCapacity;
-        const infoText = `Port${lowLatency ? ' here' : ''}: ${portPx.toLocaleString('en-US')} px | Panel: ${err.panelPixels.toLocaleString('en-US')} px`;
+        const figures = { port: portPx.toLocaleString('en-US'), panel: err.panelPixels.toLocaleString('en-US') };
+        const infoText = lowLatency ? _t('Port here: {port} px | Panel: {panel} px', figures)
+            : _t('Port: {port} px | Panel: {panel} px', figures);
         const infoWidth = this.ctx.measureText(infoText).width;
         
         // Size box to fit text with padding

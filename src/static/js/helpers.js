@@ -77,10 +77,12 @@ function clientLogLastAction(maxAgeMs = 1500) {
 function sendClientLog(action, details = {}, opts = null) {
     try {
         const extra = {};
+        // what the reader was told, in English (i18n.js toEnglish)
+        const plain = (text) => (window.lrdI18n ? window.lrdI18n.toEnglish(text) : text);
         if (opts && typeof opts === 'object') {
             if (opts.level) extra._lvl = opts.level;
             if (opts.area) extra._area = opts.area;
-            if (opts.msg) extra._msg = String(opts.msg);
+            if (opts.msg) extra._msg = plain(String(opts.msg));
             if (opts.fold) extra._fold = String(opts.fold);
         }
         const path = window.location.pathname || '/';
@@ -93,6 +95,9 @@ function sendClientLog(action, details = {}, opts = null) {
                 ...extra
             }
         };
+        for (const k of ['message', 'why', 'error', 'reason', 'text']) {
+            if (typeof payload.details[k] === 'string') payload.details[k] = plain(payload.details[k]);
+        }
         const body = JSON.stringify(payload);
         if (navigator.sendBeacon) {
             const blob = new Blob([body], { type: 'application/json' });
@@ -230,7 +235,7 @@ function registerGlobalClientLogging() {
         const button = event.target && event.target.closest ? event.target.closest('button') : null;
         if (!button) return;
         const what = (button.textContent || '').trim() || button.getAttribute('aria-label') || button.title || button.id;
-        if (what) noteUiAction(`Clicked ${what}`);
+        if (what) noteUiAction(`Clicked ${window.lrdI18n ? window.lrdI18n.toEnglish(what) : what}`);
     }, true);
     document.addEventListener('click', (event) => {
         const button = event.target ? event.target.closest('button') : null;

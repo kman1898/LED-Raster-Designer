@@ -34,7 +34,7 @@ import { sendClientLog } from './helpers.js';
 import { qrMatrix } from './qr-code.js';
 
 const ADDRESS_KEY = 'lrdIdmPhoneAddress';   // app-idm-phone.js: the network the phones are on
-const LIKE = 'like 192.168.1.20';
+const EXAMPLE = '192.168.1.20';
 const $ = (id) => document.getElementById(id);
 
 // The code in page px at 200 to the inch, its white margin not counted: 22 mm
@@ -132,14 +132,16 @@ class _FiberCode {
     // Why the code cannot open `ip`, in plain words, or ''.
     fiberCodeIpProblem(ip) {
         const t = String(ip == null ? '' : ip).trim();
-        if (!t) return `Type the IP address of this computer on the show's network, ${LIKE}.`;
+        if (!t) return _t("Type the IP address of this computer on the show's network, like {example}.", { example: EXAMPLE });
         if (!NetworkIp.isIPv4(t)) {
-            return `"${t}" is not an IP address. Use four numbers from 0 to 255 with dots between, ${LIKE}.`;
+            return _t('"{typed}" is not an IP address. Use four numbers from 0 to 255 with dots between, like {example}.',
+                { typed: t, example: EXAMPLE });
         }
         const [a, b] = t.split('.').map(Number);
         // (the same ones routes_idm_phone.py _usable passes over)
         if (a === 0 || a === 127 || (a >= 224 && a <= 239) || a === 255 || (a === 169 && b === 254)) {
-            return `A phone can't open ${t}. Use the address of this computer on the show's network, ${LIKE}.`;
+            return _t("A phone can't open {address}. Use the address of this computer on the show's network, like {example}.",
+                { address: t, example: EXAMPLE });
         }
         return '';
     }
@@ -155,36 +157,37 @@ class _FiberCode {
         note.classList.remove('bad');
         ip.removeAttribute('aria-invalid');
         if (!info && !this._fiberCodeTyped) {
-            note.textContent = "Reading this computer's address...";
+            note.textContent = _t("Reading this computer's address...");
             return;
         }
         const value = ip.value.trim();
         const list = (info && info.addresses) || [];
         const why = this.fiberCodeIpProblem(value);
-        let text = 'To scan it, a phone must be on the same network, with this show open on this computer.';
+        let text = _t('To scan it, a phone must be on the same network, with this show open on this computer.');
         if (why) {
             text = why;
             if (!value && info && info.why === 'local-only') {
-                text = `Phones can't reach the app: it is set to this computer only. ${why} Then set Network interface to All Interfaces in the launcher and restart the app.`;
+                text = [_t("Phones can't reach the app: it is set to this computer only."), why,
+                        _t('Then set Network interface to All Interfaces in the launcher and restart the app.')].join(' ');
             } else if (!value && !this._fiberCodeTyped) {
-                text = `This computer has no address a phone can reach right now. ${why}`;
+                text = `${_t('This computer has no address a phone can reach right now.')} ${why}`;
             }
             note.classList.add('bad');
             ip.setAttribute('aria-invalid', 'true');
         } else if (info && info.why === 'local-only') {
-            text = "Phones can't reach the app yet: it is set to this computer only. Before anyone scans, set Network interface to All Interfaces in the launcher and restart the app.";
+            text = _t("Phones can't reach the app yet: it is set to this computer only. Before anyone scans, set Network interface to All Interfaces in the launcher and restart the app.");
         } else if (list.length && !list.includes(value)) {
-            text = `This computer is not at ${value} now. The code opens once it is.`;
+            text = _t('This computer is not at {address} now. The code opens once it is.', { address: value });
         } else if (list.length > 1) {
-            text = 'This computer is on more than one network. Use its address on the one the phones are on.';
+            text = _t('This computer is on more than one network. Use its address on the one the phones are on.');
         }
         note.appendChild(document.createTextNode(text));
         list.filter(a => a !== value).forEach(a => {
             const b = document.createElement('button');
             b.type = 'button';
             b.className = 'btn binder-code-use';
-            b.textContent = `Use ${a}`;
-            b.setAttribute('data-tooltip', `Use ${a}, An address this computer has now.`);
+            b.textContent = _t('Use {address}', { address: a });
+            b.setAttribute('data-tooltip', _t('Use {address}, An address this computer has now.', { address: a }));
             b.addEventListener('click', () => {
                 // the pick the phone dialog keeps, per viewer
                 try { localStorage.setItem(ADDRESS_KEY, a); } catch (_) { /* this export only */ }
@@ -206,7 +209,7 @@ class _FiberCode {
     async fiberCodeReady() {
         await this._loadFiberCodeInfo();
         const ip = $('export-binder-fiberCodeIp');
-        const why = this.fiberCodeIpProblem(ip.value);
+        const why = lrdI18n.english(() => this.fiberCodeIpProblem(ip.value));
         if (!why) return true;
         this._sayFiberCode();
         ip.scrollIntoView({ block: 'center' });
@@ -221,11 +224,11 @@ class _FiberCode {
     async prepareFiberCode(opts) {
         await this._loadFiberCodeInfo();
         const why = this.fiberCodeIpProblem(opts.fiberCodeIp || this._fiberCodeOwnIp());
-        if (why) throw new Error(`The binder was not exported: its QR code needs an address. ${why}`);
+        if (why) throw new Error(`${_t('The binder was not exported: its QR code needs an address.')} ${why}`);
         const had = this.project.showCode;
         const res = await fetch('/api/project/show-code', { method: 'POST' });
         const data = await res.json().catch(() => ({}));
-        if (!res.ok || !data.showCode) throw new Error(data.error || 'The QR code could not be made. Try again.');
+        if (!res.ok || !data.showCode) throw new Error(_tError(data, _t('The QR code could not be made. Try again.')));
         this.project.showCode = data.showCode;
         return had !== data.showCode;
     }
@@ -292,8 +295,8 @@ class _FiberCode {
     // What the code is for and its address, from `x`, their middle at `yc`.
     _bfCodeWords(book, code, x, yc, w, align) {
         const lines = [
-            ...this._bWrap(book, 'Patch fiber by phone', 26, 700, w, 2).map(text => ({ text, size: 26, weight: 700, h: 30 })),
-            ...this._bWrap(book, 'Scan, then pick the fiber.', 20, 400, w, 2).map((text, i) => ({ text, size: 20, h: 24, lead: i ? 0 : 6 })),
+            ...this._bWrap(book, _t('Patch fiber by phone'), 26, 700, w, 2).map(text => ({ text, size: 26, weight: 700, h: 30 })),
+            ...this._bWrap(book, _t('Scan, then pick the fiber.'), 20, 400, w, 2).map((text, i) => ({ text, size: 20, h: 24, lead: i ? 0 : 6 })),
             ...code.lines.map((text, i) => ({ text, size: ADDRESS, h: 22, lead: i ? 0 : 10 })),
         ];
         let y = yc - lines.reduce((s, l) => s + l.h + (l.lead || 0), 0) / 2;

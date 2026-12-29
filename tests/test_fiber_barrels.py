@@ -28,6 +28,7 @@ ROOT = os.path.dirname(os.path.abspath(HERE))
 sys.path.insert(0, os.path.join(ROOT, 'src'))
 
 import processor_catalog as catalog  # noqa: E402
+from conftest import NODE  # noqa: E402
 
 
 def _ok(resp, code=200):
@@ -611,7 +612,7 @@ console.log(JSON.stringify({{
     roles: c.roles.map(([f, n]) => m.fiberStrandRoles(f, n)),
 }}));
 """, encoding='utf-8')
-    out = subprocess.run(['node', str(script), str(data)], capture_output=True, text=True,
+    out = subprocess.run([*NODE, str(script), str(data)], capture_output=True, text=True,
                          encoding='utf-8', timeout=120)
     assert out.returncode == 0, out.stderr[-2000:]
     got = json.loads(out.stdout.strip().splitlines()[-1])

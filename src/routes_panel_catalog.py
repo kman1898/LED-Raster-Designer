@@ -18,6 +18,7 @@ import ssl
 
 from flask import Blueprint, jsonify
 
+import i18n
 from app import log_event
 
 try:
@@ -129,7 +130,7 @@ def panel_catalog_refresh():
         return jsonify(dict(payload, fromCache=False))
     except urllib.error.URLError as e:
         log_event('panel_catalog_refresh_error', {'kind': 'network', 'detail': str(e)})
-        return jsonify({'error': f'network: {e}'}), 502
+        return jsonify({'error': i18n.say('network: {why}', why=str(e))}), 502
     except Exception as e:
         log_event('panel_catalog_refresh_error', {'kind': 'other', 'detail': str(e)})
         return jsonify({'error': str(e)}), 500

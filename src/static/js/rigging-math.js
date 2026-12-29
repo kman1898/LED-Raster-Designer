@@ -233,8 +233,8 @@ const RiggingMath = (() => {
     function readSize(text, most) {
         const said = String(text == null ? '' : text).trim();
         const n = /^\d+$/.test(said) ? Number(said) : NaN;
-        if (!(n >= 1)) return { why: 'Type a whole number of panels, 1 or more, like 8.' };
-        if (n > most) return { why: `A wall is up to ${most} panels across, so a bar cannot be wider. Type a smaller number.` };
+        if (!(n >= 1)) return { why: _t('Type a whole number of panels, 1 or more, like 8.') };
+        if (n > most) return { why: _t('A wall is up to {n} panels across, so a bar cannot be wider. Type a smaller number.', { n: most }) };
         return { size: n };
     }
 
@@ -242,14 +242,18 @@ const RiggingMath = (() => {
     // quad, and from 5 up its panels, "5 wide".
     // CORNER is the corner piece (below), the owner's own name for it.
     function sizeWord(size) {
-        if (size === CORNER) return 'Corner';
-        return { 1: 'Single', 2: 'Double', 3: 'Triple', 4: 'Quad' }[size] || `${size} wide`;
+        return size === CORNER ? _tc('Corner', 'bar') : size === 1 ? _tc('Single', 'bar') : size === 2 ? _tc('Double', 'bar')
+            : size === 3 ? _tc('Triple', 'bar') : size === 4 ? _tc('Quad', 'bar') : _tc('{n} wide', 'bar', { n: size });
     }
 
-    // The same inside a sentence: "double", "6 wide bar".
+    // The same inside a sentence: "double", "6 wide", and with no "bar"
+    // after it (sizeNoun): "double", "6 wide bar".
+    function sizeLow(size) {
+        return size === CORNER ? _tc('corner', 'bar') : size === 1 ? _tc('single', 'bar') : size === 2 ? _tc('double', 'bar')
+            : size === 3 ? _tc('triple', 'bar') : size === 4 ? _tc('quad', 'bar') : _tc('{n} wide', 'bar', { n: size });
+    }
     function sizeNoun(size) {
-        const word = sizeWord(size).toLowerCase();
-        return /^\d/.test(word) ? `${word} bar` : word;
+        return size === CORNER || size <= 4 ? sizeLow(size) : _t('{n} wide bar', { n: size });
     }
 
     // "A" or "An" before a size's word: a double, a 6 wide, an 8 wide, an
@@ -258,9 +262,18 @@ const RiggingMath = (() => {
         return size > 4 && /^(8|11$|18$)/.test(String(size)) ? 'An' : 'A';
     }
 
-    // The bar's name wherever it is listed: the pull list, the binder.
+    // The bar's name wherever it is listed: the pull list (whose rows keep
+    // the English, app-pull-list.js pullType), the binder.
     function barName(size, kind) {
-        return `${kind === 'footer' ? 'Footer' : 'Header'} Bar, ${sizeWord(size)}`;
+        const footer = kind === 'footer';
+        if (size === CORNER) return footer ? _t('Footer Bar, Corner') : _t('Header Bar, Corner');
+        switch (Number(size)) {
+            case 1: return footer ? _t('Footer Bar, Single') : _t('Header Bar, Single');
+            case 2: return footer ? _t('Footer Bar, Double') : _t('Header Bar, Double');
+            case 3: return footer ? _t('Footer Bar, Triple') : _t('Header Bar, Triple');
+            case 4: return footer ? _t('Footer Bar, Quad') : _t('Header Bar, Quad');
+            default: return footer ? _t('Footer Bar, {n} wide', { n: size }) : _t('Header Bar, {n} wide', { n: size });
+        }
     }
 
     // A corner piece's own word, by the panels it covers: "Corner (1 panel)"
@@ -268,12 +281,13 @@ const RiggingMath = (() => {
     // seam. Two different parts (owner, 2026-11-10), each its own line
     // wherever bars are counted.
     function cornerWord(panels) {
-        return `Corner (${panels} panel)`;
+        return _t('Corner ({n} panel)', { n: panels });
     }
 
     // "Header Bar, Corner (1 panel)", "Footer Bar, Corner (2 panel)".
     function cornerName(panels, kind) {
-        return `${kind === 'footer' ? 'Footer' : 'Header'} Bar, ${cornerWord(panels)}`;
+        return kind === 'footer' ? _t('Footer Bar, Corner ({n} panel)', { n: panels })
+            : _t('Header Bar, Corner ({n} panel)', { n: panels });
     }
 
     // ---- corner pieces --------------------------------------------------------
@@ -900,7 +914,7 @@ const RiggingMath = (() => {
         return { have, wall, past, overlap, gap, corner, inside, custom: !!custom, ...(bend ? { bend } : {}) };
     }
 
-    return { cleanSizes, arrangeSymmetric, isSymmetric, fitBars, moveBar, moveBarWithSlot, resizeBoundary, tally, sizeWord, sizeNoun, sizeArticle, sizeList, readSize, barName,
+    return { cleanSizes, arrangeSymmetric, isSymmetric, fitBars, moveBar, moveBarWithSlot, resizeBoundary, tally, sizeWord, sizeLow, sizeNoun, sizeArticle, sizeList, readSize, barName,
              cornerWord, cornerName, wallPanels, barPanels, barsFit,
              CORNER, cornerSlots, cornerPieces, cornersClash, freeRuns, edgeRuns, fitAround, layAround,
              cutSegs, barOverJoint, openJoint, shortRun,

@@ -615,6 +615,8 @@ def parse_args(argv):
 
 
 def main(argv=None):
+    if hasattr(sys.stdout, 'reconfigure'):
+        sys.stdout.reconfigure(errors='replace')     # a failure can quote any language
     args = parse_args(sys.argv[1:] if argv is None else argv)
     problem = interpreter_problem()
     if problem:

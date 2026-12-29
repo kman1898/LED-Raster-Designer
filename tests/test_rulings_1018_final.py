@@ -307,7 +307,7 @@ def test_the_spreadsheet_and_the_editor_say_length():
     import pull_sheet
     assert pull_sheet.HEADERS[:2] == ['Gear', 'Length']
     src = open(os.path.join(ROOT, 'static', 'js', 'app-pull-sheet-editor.js'), encoding='utf-8').read()
-    assert '<th>Length</th>' in src and '>Len<' not in src
+    assert "<th>${_h('Length')}</th>" in src and '>Len<' not in src
     import openpyxl
     wb = openpyxl.load_workbook(os.path.join(ROOT, 'static', 'templates', 'pull-sheet-template.xlsx'))
     heads = [c.value for ws in wb for row in ws.iter_rows(max_row=8) for c in row if isinstance(c.value, str)]

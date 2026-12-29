@@ -235,7 +235,7 @@ Object.assign(CanvasRenderer.prototype, {
         const count = (typeof window.app._pixelMapSelectionHits === 'function')
             ? window.app._pixelMapSelectionHits().length : selection.size;
         if (count === 0) return;
-        const label = `${count.toLocaleString('en-US')} panel${count === 1 ? '' : 's'} selected`;
+        const label = _tn('{n} panel selected', '{n} panels selected', count, { n: count.toLocaleString('en-US') });
 
         // Draw in screen-space (above the world transform) so size doesn't depend on zoom.
         this.ctx.save();
@@ -433,10 +433,9 @@ Object.assign(CanvasRenderer.prototype, {
         // controls does (app-custom-runs.js), never "full": 14/11 is not a
         // full circuit (QA 1.6.0-beta.4).
         const isOver = capped && !!fill.over;
-        const state = isOver ? ' · over' : (isFull ? ' · full' : '');
-        const committedText = capped
-            ? `${capText} on ${noun}${state}`
-            : `${committed} on ${noun}`;
+        const held = { count: capped ? capText : `${committed}` };
+        const committedText = (noun === 'circuit' ? _t('{count} on circuit', held) : _t('{count} on port', held))
+            + (isOver ? ` · ${_t('over')}` : (isFull ? ` · ${_t('full')}` : ''));
         this._lastActiveBadge = { label, pill: committedText, full: isFull, over: isOver, selected };
         this._activeBadgeShown = true;
         this._syncCustomRunReadout({
@@ -469,7 +468,7 @@ Object.assign(CanvasRenderer.prototype, {
         el.classList.toggle('cr-data', state.kind !== 'power');
         if (selEl) {
             const show = state.selected > 0;
-            const text = show ? `+${state.selected} selected` : '';
+            const text = show ? _t('+{n} selected', { n: state.selected }) : '';
             if (selEl.textContent !== text) selEl.textContent = text;
             if (selEl.hidden === show) selEl.hidden = !show;
         }

@@ -72,7 +72,7 @@ class _Beaches {
             return null;
         }
         if (data && data.error) {
-            if (typeof this._toast === 'function') this._toast(data.error, true, 6000);
+            if (typeof this._toast === 'function') this._toast(_tError(data), true, 6000);
             this.renderBeaches();
             return data;
         }
@@ -131,12 +131,12 @@ class _Beaches {
             select.appendChild(o);
             return o;
         };
-        opt('', mixed ? '-' : 'No beach');
+        opt('', mixed ? '-' : _t('No beach'));
         for (const b of this.getBeaches()) opt(b.id, b.name || b.id);
         // An action, not a value: picking it prompts for a name. Marked so
         // a sweep over the app's fields (tests/test_all_fields_sweep.py)
         // knows not to "pick" it as a beach.
-        opt(NEW_BEACH, '+ New beach…').dataset.lrdAction = 'new';
+        opt(NEW_BEACH, _t('+ New beach…')).dataset.lrdAction = 'new';
         const known = value != null && value !== '' && !!this.beachById(value);
         select.value = known && !mixed ? value : '';
         select.dataset.beachValue = known && !mixed ? value : '';
@@ -156,7 +156,7 @@ class _Beaches {
                 onPick(chosen || null);
                 return;
             }
-            const name = ((await this.appPrompt('New beach name:', '', { id: 'beach-name-modal', title: 'New beach' })) || '').trim();
+            const name = ((await this.appPrompt(_t('New beach name:'), '', { id: 'beach-name-modal', title: _t('New beach') })) || '').trim();
             if (!name) {
                 select.value = select.dataset.beachValue || '';
                 return;
@@ -184,14 +184,14 @@ class _Beaches {
         const cap = document.createElement('label');
         cap.style.fontSize = '10px';
         cap.style.color = 'var(--ps-dim, #c0c0c0)';
-        cap.textContent = 'Beach';
+        cap.textContent = _t('Beach');
         const select = document.createElement('select');
         select.style.width = '100%';
         select.style.boxSizing = 'border-box';
         select.style.fontFamily = 'monospace';
         if (fieldKey) select.dataset.lrdField = fieldKey;
-        select.title = title || 'Where this sits: pick one of the project\'s beaches, '
-            + 'or make one. Every row it produces is pulled there.';
+        select.title = title || _t('Where this sits: pick one of the project\'s beaches, '
+            + 'or make one. Every row it produces is pulled there.');
         this.fillBeachPicker(select, value);
         this.wireBeachPicker(select, onPick || (() => {}));
         wrap.appendChild(cap);
@@ -239,7 +239,7 @@ class _Beaches {
     // blank or nothing is selected.
     async putSelectionOnNewBeach() {
         if (!this.getSelectedScreenLayers().length) return null;
-        const name = ((await this.appPrompt('New beach name:', '', { id: 'beach-name-modal', title: 'New beach' })) || '').trim();
+        const name = ((await this.appPrompt(_t('New beach name:'), '', { id: 'beach-name-modal', title: _t('New beach') })) || '').trim();
         if (!name) return null;
         const beach = await this.createBeach(name, null);
         if (!beach) return null;
@@ -268,18 +268,21 @@ class _Beaches {
         const at = (l) => (typeof this.screenBeachId === 'function' ? this.screenBeachId(l) : l.beachId) || null;
         const first = at(screens[0]);
         const same = screens.every(l => at(l) === first);
+        const tip = (beach) => (screens.length !== 1
+            ? _t('Put these {n} screens on {beach}. One undoable step.', { n: screens.length, beach })
+            : screens[0].name ? _t('Put {name} on {beach}. One undoable step.', { name: screens[0].name, beach })
+                : _t('Put this screen on {beach}. One undoable step.', { beach }));
         const entries = this.getBeaches().map(b => ({
             label: b.name || b.id,
             checked: same && first === b.id,
-            title: `Put ${screens.length === 1 ? screens[0].name || 'this screen'
-                : `these ${screens.length} screens`} on ${b.name || b.id}. One undoable step.`,
+            title: tip(b.name || b.id),
             run: () => this.putSelectionOnBeach(b.id),
         }));
         return {
             entries,
             newBeach: {
-                label: '+ New beach…',
-                title: 'Make a beach and put the selection on it. One undoable step.',
+                label: _t('+ New beach…'),
+                title: _t('Make a beach and put the selection on it. One undoable step.'),
                 run: () => this.putSelectionOnNewBeach(),
             },
         };
@@ -350,12 +353,12 @@ class _Beaches {
 
         const head = document.createElement('div');
         head.className = 'beaches-head';
-        head.innerHTML = '<span class="beaches-title">Beaches</span>'
+        head.innerHTML = `<span class="beaches-title">${_h('Beaches')}</span>`
             + '<button type="button" class="btn btn-secondary beaches-add" '
-            + 'title="Make a beach: a position the pull sheet lists and the order the binder runs the screens in">+ Add beach</button>';
+            + `title="${_h('Make a beach: a position the pull sheet lists and the order the binder runs the screens in')}">${_h('+ Add beach')}</button>`;
         head.querySelector('.beaches-add').addEventListener('click', async (e) => {
             e.stopPropagation();
-            const name = ((await this.appPrompt('New beach name:', '', { id: 'beach-name-modal', title: 'New beach' })) || '').trim();
+            const name = ((await this.appPrompt(_t('New beach name:'), '', { id: 'beach-name-modal', title: _t('New beach') })) || '').trim();
             if (name) this.createBeach(name);
         });
         host.appendChild(head);
@@ -363,7 +366,7 @@ class _Beaches {
         if (!beaches.length) {
             const empty = document.createElement('div');
             empty.className = 'beaches-empty';
-            empty.textContent = 'No beaches yet. Each screen is its own position until it is put on one.';
+            empty.textContent = _t('No beaches yet. Each screen is its own position until it is put on one.');
             host.appendChild(empty);
             return;
         }
@@ -377,11 +380,11 @@ class _Beaches {
             row.draggable = true;
             const n = counts.get(beach.id) || 0;
             row.innerHTML = `
-                <span class="canvas-drag-handle beach-drag-handle" title="Drag to reorder. The pull sheet and binder run in this order">⋮⋮</span>
+                <span class="canvas-drag-handle beach-drag-handle" title="${_h('Drag to reorder. The pull sheet and binder run in this order')}">⋮⋮</span>
                 <span class="beach-order">${index + 1}</span>
-                <input class="beach-name-input" type="text" value="${this._escapeAttr(beach.name || '')}" readonly title="Double-click to rename">
-                <span class="beach-count" title="Screens, distros and boxes on this beach">${n ? n : ''}</span>
-                <button type="button" class="layer-btn beach-remove" title="Remove this beach. Whatever is on it goes back to its own position">×</button>
+                <input class="beach-name-input" type="text" value="${this._escapeAttr(beach.name || '')}" readonly title="${_h('Double-click to rename')}">
+                <span class="beach-count" title="${_h('Screens, distros and boxes on this beach')}">${n ? n : ''}</span>
+                <button type="button" class="layer-btn beach-remove" title="${_h('Remove this beach. Whatever is on it goes back to its own position')}">×</button>
             `;
             this._wireBeachRow(row, beach);
             list.appendChild(row);

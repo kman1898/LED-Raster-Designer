@@ -273,7 +273,7 @@ def test_the_menu_items_the_format_option_and_the_section_are_served(client):
     assert not [l for l in literals if 'Multi' in l], [l for l in literals if 'Multi' in l]
     # the power band names a multi's breakout by its type and connector
     # (2026-10-21, _bBoxTypeText)
-    band_type = {'`${box.type} ${box.connector} breakout`', '`${box.type} breakout`'}
+    band_type = {"'{type} breakout'"}
     generic = [l for l in literals if BREAKOUT_WORD.search(l) and 'breakout box' not in l.lower()
                and l.strip("'").upper() not in FIBER_BREAKOUT_HEADS and l not in band_type]
     assert not generic, generic

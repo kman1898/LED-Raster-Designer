@@ -53,6 +53,7 @@ import pytest
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), '..', 'src'))
 
 import processor_catalog as catalog  # noqa: E402
+from conftest import NODE as WITH_TEXTS  # noqa: E402
 
 JS_DIR = os.path.join(os.path.dirname(__file__), '..', 'src', 'static', 'js')
 
@@ -673,7 +674,7 @@ def test_the_port_row_is_an_input_keyed_for_the_focus_guard():
     source = js('app-dock.js')
     assert 'processor-port-name-${card.id}-${port.number}' in source
     assert '/ports/${port.number}' in source
-    assert "who.textContent = 'free';" in source
+    assert "who.textContent = _t('free');" in source
     # and the panel module carries no second copy of the keys to fight the
     # dock's fields for the focus restore
     assert 'processor-port-name-' not in js('app-processors.js')
@@ -719,7 +720,7 @@ def run_labels(assigned, layer, ports, returns=None):
         "probe.getPortLabelText(layer, n, 'primary'), "
         "probe.getPortLabelText(layer, n, 'return')]);\n"
         'console.log(JSON.stringify(out));\n')
-    done = subprocess.run([NODE, '-e', script], capture_output=True, text=True)
+    done = subprocess.run([*WITH_TEXTS, '-e', script], capture_output=True, text=True)
     assert done.returncode == 0, done.stderr
     return json.loads(done.stdout)
 
@@ -947,7 +948,7 @@ def test_the_client_copy_of_the_rule_matches_the_server_byte_for_byte():
         f'const out = {json.dumps(inputs)}.map('
         'p => new Probe().deriveReturnLabel(p));\n'
         'console.log(JSON.stringify(out));\n')
-    done = subprocess.run([NODE, '-e', script], capture_output=True, text=True)
+    done = subprocess.run([*WITH_TEXTS, '-e', script], capture_output=True, text=True)
     assert done.returncode == 0, done.stderr
     on_client = json.loads(done.stdout)
     on_server = [catalog.derive_return_label(p) for p in inputs]
@@ -1295,8 +1296,8 @@ def test_the_template_fields_are_keyed_and_named_for_history():
     # portLabelTemplate - which the server sends as '' unless somebody typed
     # one, so the default lives in the placeholder beside it, never as text
     # that looks chosen - and each edit takes its own named history step.
-    assert "'Label', card.portLabelTemplate, '{name}-#'" in source
-    assert "'Label', cvt.portLabelTemplate, '{name}-#'" in source
+    assert "_t('Label'), card.portLabelTemplate, '{name}-#'" in source
+    assert "_t('Label'), cvt.portLabelTemplate, '{name}-#'" in source
     assert "`Edit ${Word} Label Template`" in source
     assert "'Edit Breakout Box Label Template'" in source
 
@@ -1326,7 +1327,7 @@ def test_the_template_placeholder_is_the_rule_applied_to_the_real_name(
         'class Probe {\n' + methods + '\n}\n'
         f'console.log(JSON.stringify(new Probe()._derivedReturnPlaceholder('
         f'{json.dumps(template)}, {json.dumps(name)})));\n')
-    done = subprocess.run([NODE, '-e', script], capture_output=True, text=True)
+    done = subprocess.run([*WITH_TEXTS, '-e', script], capture_output=True, text=True)
     assert done.returncode == 0, done.stderr
     assert json.loads(done.stdout) == expected
 

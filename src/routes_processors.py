@@ -23,6 +23,7 @@ from flask import Blueprint, g, request, jsonify
 
 import app
 import box_order
+import i18n
 import log_diff
 import model_swap
 import processor_catalog as catalog
@@ -267,9 +268,9 @@ def _fixed_pairing_refusal(card):
     processor pairing, so the reason reads the same from either door."""
     device = catalog.get_device(card.get('deviceId')) or {}
     if ((device.get('redundancy') or {}).get('pairing')) == 'adjacent':
-        return (f'{device.get("name", "This device")} pairs adjacent outputs '
-                f'automatically: its pairing is a fact of the device, not a '
-                f'mode.')
+        return i18n.say('{name} pairs adjacent outputs automatically: its '
+                        'pairing is a fact of the device, not a mode.',
+                        name=device.get('name', i18n.say('This device')))
     return None
 
 
@@ -287,7 +288,7 @@ def _set_redundancy_mode(card, mode):
     if why:
         return why
     if mode and mode not in catalog.REDUNDANCY_MODES:
-        return f'Unknown redundancy mode: {mode}'
+        return i18n.say('Unknown redundancy mode: {mode}', mode=mode)
     if not mode or mode == '1to1':
         card.pop('redundancyMode', None)
     else:
@@ -321,11 +322,11 @@ def _check_backup_card(card, card_id, backup_id):
     worse than none.
     """
     if backup_id == card_id:
-        return 'A unit cannot back itself.'
+        return i18n.say('A unit cannot back itself.')
     target = next((c for _p, c in _all_cards() if c.get('id') == backup_id),
                   None)
     if target is None:
-        return 'That card is not in this project.'
+        return i18n.say('That card is not in this project.')
     main_cap = catalog.port_limit(card.get('deviceId'), card.get('mode'))
     back_cap = catalog.port_limit(target.get('deviceId'),
                                    target.get('mode'))
@@ -336,26 +337,30 @@ def _check_backup_card(card, card_id, backup_id):
     # leaves mains with no return, and an unknown count could be either.
     if main_cap['count'] is None or back_cap['count'] is None:
         short = title if main_cap['count'] is None else back_title
-        return (f'{short} has no settled port count, so a port-for-port '
-                f'mirror cannot be checked.')
+        return i18n.say('{name} has no settled port count, so a port-for-port '
+                        'mirror cannot be checked.', name=short)
     if main_cap['count'] != back_cap['count']:
-        return (f'{back_title} has {back_cap["count"]} ports and {title} '
-                f'has {main_cap["count"]}. A 1:1 backup mirrors port for '
-                f'port, so the counts must match.')
+        return i18n.say('{backup} has {backup_ports} ports and {main} has '
+                        '{main_ports}. A 1:1 backup mirrors port for port, so '
+                        'the counts must match.', backup=back_title,
+                        backup_ports=back_cap['count'], main=title,
+                        main_ports=main_cap['count'])
     resolved_target = _resolved_card(backup_id)
     taken = (resolved_target or {}).get('backupFor')
     if taken and taken.get('cardId') != card_id:
-        return f'{back_title} already backs up {taken.get("title")}.'
+        return i18n.say('{backup} already backs up {main}.',
+                        backup=back_title, main=taken.get('title'))
     resolved_self = _resolved_card(card_id)
     mine = (resolved_self or {}).get('backupFor')
     if mine:
-        return (f'{title} backs up {mine.get("title")}, and a backup unit '
-                f'cannot take a backup of its own.')
+        return i18n.say('{backup} backs up {main}, and a backup unit cannot '
+                        'take a backup of its own.', backup=title,
+                        main=mine.get('title'))
     t_shape = (resolved_target or {}).get('redundancyShape') or {}
     if t_shape.get('mode') == '1to1' and \
             (resolved_target or {}).get('backupCardId'):
-        return (f'{back_title} has a backup of its own: it is a main, and '
-                f'a main cannot also be one.')
+        return i18n.say('{name} has a backup of its own: it is a main, and a '
+                        'main cannot also be one.', name=back_title)
     return None
 
 
@@ -382,10 +387,11 @@ def _set_backup_unit(proc, value):
     if value is True:
         value = {}
     if not isinstance(value, dict):
-        return 'backupUnit must be true, null or {name}.'
+        return i18n.say('backupUnit must be true, null or {what}.',
+                        what='{name}')
     name = value.get('name', (proc.get('backupUnit') or {}).get('name', ''))
     if name is not None and not isinstance(name, str):
-        return 'The backup processor’s name must be text.'
+        return i18n.say('The backup processor’s name must be text.')
     # A rename keeps the unit's network settings: they are the unit's,
     # not its name's (catalog.set_network).
     network = catalog.network_of(proc.get('backupUnit'))
@@ -405,15 +411,16 @@ def _set_redundancy_pairs(proc, pairs):
     device = catalog.get_device(proc.get('deviceId')) or {}
     marks = catalog.trunk_pair_marks(device)
     if not marks:
-        return (f'{device.get("name", "This device")} has no trunk pairs to '
-                f'pick: its redundancy is on or off.')
+        return i18n.say('{name} has no trunk pairs to pick: its redundancy is '
+                        'on or off.',
+                        name=device.get('name', i18n.say('This device')))
     if pairs is None:
         proc.pop('redundancyPairs', None)
         return None
     if not isinstance(pairs, list) or not pairs \
             or any(p not in marks for p in pairs):
-        return (f'redundancyPairs must name the pairs by their first trunk: '
-                f'{" or ".join(marks)}.')
+        return i18n.say('redundancyPairs must name the pairs by their first '
+                        'trunk: {marks}.', marks=' or '.join(marks))
     if set(pairs) == set(marks):
         proc.pop('redundancyPairs', None)
     else:
@@ -439,12 +446,13 @@ def _set_cards_redundancy_mode(proc, mode):
     every card's 1:1 pick.
     """
     if not mode or mode not in catalog.REDUNDANCY_MODES:
-        return f'Unknown redundancy mode: {mode}'
+        return i18n.say('Unknown redundancy mode: {mode}', mode=mode)
     cards = list(_cards_of(proc))
     for slot, card in cards:
         why = _fixed_pairing_refusal(card)
         if why:
-            return f'Slot {slot.get("index", 0) + 1}: {why}'
+            return i18n.say('Slot {n}: {why}', n=slot.get('index', 0) + 1,
+                            why=why)
     for _slot, card in cards:
         _set_redundancy_mode(card, mode)
     # Per card and Per port speak for every card, so a remembered Mixed
@@ -462,7 +470,7 @@ def _check_redundancy_mixed(proc, value):
     if value is None or value is False:
         return None
     if value is not True:
-        return 'redundancyMixed must be true or false.'
+        return i18n.say('redundancyMixed must be true or false.')
     return catalog.mixed_redundancy_refusal(proc)
 
 
@@ -497,28 +505,33 @@ def _set_port_backup(card, card_id, number, spec):
     target = next((c for _p, c in _all_cards() if c.get('id') == target_id),
                   None)
     if target is None:
-        return 'That card is not in this project.'
+        return i18n.say('That card is not in this project.')
     try:
         port = int(spec.get('port'))
     except (TypeError, ValueError):
-        return 'backup.port must be a number.'
+        return i18n.say('backup.port must be a number.')
     if port < 1:
-        return 'Port numbers start at 1.'
+        return i18n.say('Port numbers start at 1.')
     if target_id == card_id and port == number:
-        return 'A port cannot back itself.'
+        return i18n.say('A port cannot back itself.')
     cap = catalog.port_limit(target.get('deviceId'), target.get('mode'))
     if cap['count'] is not None and port > cap['count']:
-        return (f'{_card_title(target)} has {cap["count"]} ports, so there '
-                f'is no port {port} on it.')
+        return i18n.say('{name} has {n} ports, so there is no port {port} on '
+                        'it.', name=_card_title(target), n=cap['count'],
+                        port=port)
     resolved_target = _resolved_card(target_id)
     ports = {p['number']: p for p in (resolved_target or {}).get('ports', [])}
     role = (ports.get(port) or {}).get('backsUp')
     if role and not (role.get('cardId') == card_id
                      and role.get('port') == number):
-        desc = role.get('label') \
-            or f'port {role.get("port")} on {role.get("cardTitle")}'
-        return (f'Port {port} on {_card_title(target)} already backs up '
-                f'{desc}.')
+        if role.get('label'):
+            return i18n.say('Port {port} on {card} already backs up {main}.',
+                            port=port, card=_card_title(target),
+                            main=role['label'])
+        return i18n.say('Port {port} on {card} already backs up port '
+                        '{main_port} on {main_card}.', port=port,
+                        card=_card_title(target), main_port=role.get('port'),
+                        main_card=role.get('cardTitle'))
     card.setdefault('backupPorts', {})[str(number)] = {
         'cardId': target_id, 'port': port}
     return None
@@ -681,7 +694,8 @@ def add_processor():
     device_id = data.get('deviceId')
     proc = catalog.new_processor(device_id, _next_seq(), data.get('name', ''))
     if not proc:
-        return jsonify({'error': f'Unknown device: {device_id}'}), 400
+        return jsonify({'error': i18n.say('Unknown device: {device}',
+                                          device=device_id)}), 400
     # An all-in-one's fixed card was built with a seq derived from the
     # processor's, so it cannot collide; a chassis's cards get their own.
     _processors_mut().append(proc)
@@ -711,8 +725,9 @@ def set_processor_order():
     have = [p.get('id') for p in _processors()]
     if sorted(ids) != sorted(have):
         return jsonify({
-            'error': 'ids must name every processor exactly once: '
-                     f'{len(have)} on file, {len(ids)} given.'}), 400
+            'error': i18n.say('ids must name every processor exactly once: '
+                              '{have} on file, {given} given.',
+                              have=len(have), given=len(ids))}), 400
     by_id = {p.get('id'): p for p in _processors()}
     _processors_mut()[:] = [by_id[i] for i in ids]
     log_event('processor_order', {'ids': ids})
@@ -944,7 +959,7 @@ def delete_processor(processor_id):
     log_event('processor_delete', {'id': processor_id,
                                    'droppedPins': _pin_log(dropped)})
     return _state(extra=_pins_released(
-        f'Removed {_proc_title(proc)}', dropped, gone))
+        i18n.say('Removed {name}', name=_proc_title(proc)), dropped, gone))
 
 
 @processors_bp.route('/api/processors/<processor_id>/slots/<int:index>', methods=['PUT'])
@@ -963,11 +978,15 @@ def set_slot_card(processor_id, index):
         # an SQ200 takes a QD-S on OUT 1 and one on OUT 2 and no third
         # (owner, 2026-09-28: "so a max of 2 per SQ200").
         kinds = catalog.cards_for(device)
-        each = kinds[0].get('name') if len(kinds) == 1 else 'card'
+        said = {'name': device.get('name', i18n.say('This processor')),
+                'n': len(names), 'outputs': names}
         return jsonify({'error': (
-            f'{device.get("name", "This processor")} has {len(names)} '
-            f'outputs, {_and_list(names)}, and each takes one {each}. '
-            f'There is no place for another.')}), 400
+            i18n.say('{name} has {n} outputs, {outputs}, and each takes one '
+                     '{model}. There is no place for another.',
+                     model=kinds[0].get('name'), **said)
+            if len(kinds) == 1 else
+            i18n.say('{name} has {n} outputs, {outputs}, and each takes one '
+                     'card. There is no place for another.', **said))}), 400
     if slot is None:
         return jsonify({'error': 'Slot not found'}), 404
     if slot.get('card') and slot['card'].get('fixed'):
@@ -999,7 +1018,7 @@ def set_slot_card(processor_id, index):
         log_event('processor_slot_clear', {'id': processor_id, 'slot': index,
                                            'droppedPins': _pin_log(dropped)})
         return _state(extra=_pins_released(
-            f'Removed {outgoing_title}', dropped, gone))
+            i18n.say('Removed {name}', name=outgoing_title), dropped, gone))
     # A QD-S goes on an SQ200's OUT port and nowhere else, and an SQ200's
     # outputs take nothing but a QD-S: where either side is a unit whose
     # outputs are named (the catalog's slot names, a card's unitWord), the
@@ -1011,11 +1030,15 @@ def set_slot_card(processor_id, index):
             and (card_device.get('kind') != 'card'
                  or card_device.get('family') not in (accepts or [])):
         return jsonify({'error': (
-            f'{card_device.get("name", device_id)} does not go in '
-            f'{device.get("name", "this processor")}.')}), 400
+            i18n.say('{card} does not go in {processor}.',
+                     card=card_device.get('name', device_id),
+                     processor=device['name']) if 'name' in device else
+            i18n.say('{card} does not go in this processor.',
+                     card=card_device.get('name', device_id)))}), 400
     card = catalog.new_card(device_id, _next_seq(), data.get('name', ''))
     if not card:
-        return jsonify({'error': f'Unknown device: {device_id}'}), 400
+        return jsonify({'error': i18n.say('Unknown device: {device}',
+                                          device=device_id)}), 400
     if outgoing:
         # A card replaced is converted: its snakes are the new card's.
         catalog.move_snakes_to_card(app.current_project, slot['card'], card['id'])
@@ -1031,7 +1054,7 @@ def set_slot_card(processor_id, index):
                                       'device': device_id,
                                       'droppedPins': _pin_log(dropped)})
     return _state(extra=_pins_released(
-        f'Replaced {outgoing_title}', dropped, gone))
+        i18n.say('Replaced {name}', name=outgoing_title), dropped, gone))
 
 
 def _check_ethernet_ports(card, device, value, proc=None):
@@ -1042,18 +1065,19 @@ def _check_ethernet_ports(card, device, value, proc=None):
     # The card as every message calls it: its typed name, else Card N on
     # a card-based processor, else the unit (card_display_name).
     name = (catalog.card_display_name(card, proc) if proc
-            else device.get('name', 'This card'))
+            else device.get('name', i18n.say('This card')))
     if not limit:
-        return (f'{name} has no ports that plug in at both its own RJ45 '
-                f'and a breakout box.')
+        return i18n.say('{name} has no ports that plug in at both its own '
+                        'RJ45 and a breakout box.', name=name)
     if not isinstance(value, list):
-        return 'ethernetPorts must be a list of port numbers.'
+        return i18n.say('ethernetPorts must be a list of port numbers.')
     for raw in value:
         if isinstance(raw, bool) or not isinstance(raw, int):
-            return 'ethernetPorts must be a list of port numbers.'
+            return i18n.say('ethernetPorts must be a list of port numbers.')
         if not 1 <= raw <= limit:
-            return (f'Only ports 1-{limit} of {name} plug in at its own '
-                    f'RJ45 or a box; there is no choice for port {raw}.')
+            return i18n.say('Only ports 1-{last} of {name} plug in at its own '
+                            'RJ45 or a box; there is no choice for port '
+                            '{port}.', last=limit, name=name, port=raw)
     return None
 
 
@@ -1079,8 +1103,10 @@ def _switched_text(proc, card):
     device = catalog.get_device(card.get('deviceId')) or {}
     mode = catalog.mode_entry(device, card.get('mode')) or {}
     rcard = _resolved_card(card.get('id')) or card
-    return (f'Set {catalog.card_display_name(rcard, proc)} to '
-            f'{mode.get("label") or "no mode"}.')
+    name = catalog.card_display_name(rcard, proc)
+    if mode.get('label'):
+        return i18n.say('Set {name} to {mode}.', name=name, mode=mode['label'])
+    return i18n.say('Set {name} to no mode.', name=name)
 
 
 def _follow_switch(proc, switch, what, mirrors):
@@ -1271,9 +1297,9 @@ def update_card_port(processor_id, card_id, number):
                       .get('ports') or [] if p.get('number') == number), None)
         why = _check_ethernet_ports(card, device, [number], proc)
         if not why and not (rport and rport.get('plug')):
-            why = (f'Port {number} of {catalog.card_display_name(card, proc)} has '
-                   f'no breakout box carrying it, so it plugs in at the '
-                   f'card only.')
+            why = i18n.say('Port {port} of {card} has no breakout box carrying '
+                           'it, so it plugs in at the card only.', port=number,
+                           card=catalog.card_display_name(card, proc))
         if why:
             return jsonify({'error': why}), 400
     # `backup` names the port this one's manual-mode return comes back on -
@@ -1351,7 +1377,8 @@ def add_cvt(processor_id, card_id):
                                      'output.'}), 400
     cvt = catalog.new_cvt(device_id, _next_seq(), data.get('name', ''))
     if not cvt:
-        return jsonify({'error': f'Unknown device: {device_id}'}), 400
+        return jsonify({'error': i18n.say('Unknown device: {device}',
+                                          device=device_id)}), 400
     # Stored only where it differs from what the box runs on by default
     # (store_box_inputs): absent is the nameplate, or an RS12's one fiber.
     catalog.store_box_inputs(cvt, box_device, inputs)
@@ -1427,6 +1454,16 @@ def _unit_words():
     return catalog.cable_unit_words(app.cable_unit())
 
 
+def _by_unit(feet, meters):
+    """The refusal for a feet show, or the one for a meters show."""
+    return meters if _unit_words() == 'meters' else feet
+
+
+def _ft_not_a_number():
+    return _by_unit(i18n.say('ft must be a number of feet.'),
+                    i18n.say('ft must be a number of meters.'))
+
+
 def _take_fiber(cvt, data):
     """Validate and store a breakout box's fiber fields from a PUT body:
     `fiberType` (a string; blank clears) and `fiberFt` (a finite number in
@@ -1435,7 +1472,7 @@ def _take_fiber(cvt, data):
     if 'fiberType' in data:
         value = data.get('fiberType')
         if value is not None and not isinstance(value, str):
-            return 'Fiber type must be text'
+            return i18n.say('Fiber type must be text')
         text = (value or '').strip()
         if text:
             cvt['fiberType'] = text
@@ -1446,14 +1483,17 @@ def _take_fiber(cvt, data):
         if value is None or (isinstance(value, str) and not value.strip()):
             cvt.pop('fiberFt', None)
         else:
+            why = _by_unit(
+                i18n.say('Fiber length must be a number of feet, 0 or more'),
+                i18n.say('Fiber length must be a number of meters, 0 or more'))
             if isinstance(value, bool):
-                return f'Fiber length must be a number of {_unit_words()}, 0 or more'
+                return why
             try:
                 ft = float(value)
             except (TypeError, ValueError):
-                return f'Fiber length must be a number of {_unit_words()}, 0 or more'
+                return why
             if not math.isfinite(ft) or ft < 0:
-                return f'Fiber length must be a number of {_unit_words()}, 0 or more'
+                return why
             if ft == 0:
                 cvt.pop('fiberFt', None)
             else:
@@ -1507,27 +1547,41 @@ def update_cvt(processor_id, cvt_id):
             trunks = card_device.get('trunks') or 0
             free = trunks - catalog.trunks_used(card)
             if more > free:
-                name = card_device.get('name', 'This card')
-                word = catalog.box_input_word(box_device)
-                every = 'both' if trunks == 2 else f'all {trunks}'
+                said = {'box': box_device.get('name', i18n.say('This box')),
+                        'n': inputs, 'free': free, 'trunks': trunks,
+                        'unit': card_device.get('name', i18n.say('This card'))}
                 labels = catalog.box_input_labels(box_device) or {}
                 if labels.get(inputs):
                     # A switch whose settings have names (an RS12 on 20G)
                     # says them, and the unit's outputs it would take.
-                    have = (f'{every} outputs on {name} are used'
-                            if free <= 0 else
-                            f'{name} has {free} output free')
+                    said.update(setting=labels[inputs],
+                                other=labels.get(1, i18n.say('one fiber')))
                     return jsonify({'error': (
-                        f'{box_device.get("name", "This box")} on '
-                        f'{labels[inputs]} takes {inputs} outputs, and '
-                        f'{have}. Remove a box or set another to '
-                        f'{labels.get(1, "one fiber")} first.')}), 400
-                have = (f'{every} trunks on {name} are used'
-                        if free <= 0 else f'{name} has {free} free')
+                        i18n.say('{box} on {setting} takes {n} outputs, and '
+                                 '{unit} has {free} output free. Remove a box '
+                                 'or set another to {other} first.', **said)
+                        if free > 0 else
+                        i18n.say('{box} on {setting} takes {n} outputs, and '
+                                 'both outputs on {unit} are used. Remove a '
+                                 'box or set another to {other} first.', **said)
+                        if trunks == 2 else
+                        i18n.say('{box} on {setting} takes {n} outputs, and '
+                                 'all {trunks} outputs on {unit} are used. '
+                                 'Remove a box or set another to {other} '
+                                 'first.', **said))}), 400
+                said['setting'] = catalog.box_input_word(box_device)
                 return jsonify({'error': (
-                    f'{box_device.get("name", "This box")} on {inputs} '
-                    f'{word} takes {inputs} trunks, and {have}. Free a '
-                    f'trunk first.')}), 400
+                    i18n.say('{box} on {n} {setting} takes {n} trunks, and '
+                             '{unit} has {free} free. Free a trunk first.',
+                             **said)
+                    if free > 0 else
+                    i18n.say('{box} on {n} {setting} takes {n} trunks, and '
+                             'both trunks on {unit} are used. Free a trunk '
+                             'first.', **said)
+                    if trunks == 2 else
+                    i18n.say('{box} on {n} {setting} takes {n} trunks, and all '
+                             '{trunks} trunks on {unit} are used. Free a trunk '
+                             'first.', **said))}), 400
         if not more:
             inputs = None       # it runs on that many already
     # The switch changes the box's footprint the way another model does, so
@@ -1540,9 +1594,10 @@ def update_cvt(processor_id, cvt_id):
         if why and model_swap.is_locked_reason(why):
             return jsonify({'error': why, 'locked': True}), 409
         if why:
-            return jsonify({'error': (
-                f'{box_device.get("name", "This box")} on '
-                f'{model_swap.inputs_text(box_device, inputs)}: {why}')}), 400
+            return jsonify({'error': i18n.say(
+                '{box} on {setting}: {why}', why=why,
+                box=box_device.get('name', i18n.say('This box')),
+                setting=model_swap.inputs_text(box_device, inputs))}), 400
         # And a switch set back to fewer links (an RS12 from 20G to 10G:
         # one fiber now carries all twelve ports) is held to its link the
         # way a placement is (port_assignment.link_cap_change_refusal), off
@@ -1571,9 +1626,10 @@ def update_cvt(processor_id, cvt_id):
         rbox = next((b for b in (_resolved_card(card.get('id')) or {})
                      .get('cvts') or [] if b.get('id') == cvt_id), {})
         if not rbox.get('copyRoleChoice'):
-            return jsonify({'error': (
-                f'{rbox.get("displayTitle") or "This box"} is not on a copy '
-                f'OPT that picks Mirror or Backup per box.')}), 400
+            return jsonify({'error': i18n.say(
+                '{box} is not on a copy OPT that picks Mirror or Backup per '
+                'box.', box=rbox.get('displayTitle')
+                or i18n.say('This box'))}), 400
     switch = None
     if role is not None or 'mode' in data:
         def switch_box(trial_card):
@@ -1654,10 +1710,13 @@ def update_cvt(processor_id, cvt_id):
     if switch:
         title = next((b.get('displayTitle') for b in
                       (_resolved_card(card.get('id')) or {}).get('cvts') or []
-                      if b.get('id') == cvt_id), '') or 'the box'
+                      if b.get('id') == cvt_id), '') or i18n.say('the box')
         extra = _follow_switch(
-            proc, switch, f'Set {title} to {role.capitalize()}.' if role
-            else f'Changed the mode of {title}.', mirrors)
+            proc, switch,
+            i18n.say('Changed the mode of {name}.', name=title) if not role
+            else i18n.say('Set {name} to Mirror.', name=title)
+            if role == 'mirror'
+            else i18n.say('Set {name} to Backup.', name=title), mirrors)
     if 'mode' in data:
         catalog.prune_cable_store(cvt, _port_numbers(card.get('id'), cvt_id))
     # Same clearing rule as the card's, for the same reason: a blank hands
@@ -1764,11 +1823,12 @@ def delete_cvt(processor_id, cvt_id):
         'id': cvt_id, 'box': box_title, 'droppedPins': _pin_log(dropped),
         'moved': report['boxesMoved'],
         'fiberEnds': [list(e) for e in report['endsOff']]})
-    what = f'Removed box {box_title}'
+    what = i18n.say('Removed box {name}', name=box_title)
     extra = _pins_released(what, dropped, gone) or {}
     if report['said']:
-        extra['note'] = ' '.join([f'{extra.get("note") or what}.']
-                                 + report['said'])
+        extra['note'] = i18n.chain(
+            extra.get('note') or what, '.',
+            *(t for said in report['said'] for t in (' ', said)))
     if report['pinsMoved']:
         extra['portAssignments'] = app.current_project.get(
             assignment.STATE_KEY)
@@ -1867,13 +1927,15 @@ def _pins_released(what, dropped, mirrors=()):
     the prior snapshot) puts hardware, pins and mirrors back together."""
     if not dropped and not mirrors:
         return None
-    stopped = _and_list([f'{name} no longer mirrors {source}'
-                         for name, source in mirrors])
+    stopped = [i18n.say('{name} no longer mirrors {source}', name=name,
+                        source=source) for name, source in mirrors]
     if not dropped:
-        return {'note': f'{what}: {stopped}'}
+        return {'note': i18n.say('{what}: {mirrors}', what=what,
+                                 mirrors=stopped)}
     note = _pins_released_note(what, dropped)
     return {
-        'note': f'{note}, and {stopped}' if stopped else note,
+        'note': i18n.say('{what}, and {mirrors}', what=note, mirrors=stopped)
+        if stopped else note,
         'portAssignments': app.current_project.get(assignment.STATE_KEY),
     }
 
@@ -1888,17 +1950,12 @@ def _pins_released_note(what, dropped):
     counts = {}
     for pin in dropped:
         counts[pin['layerId']] = counts.get(pin['layerId'], 0) + 1
-    parts = [f'{n} port{"" if n == 1 else "s"} of '
-             f'{names.get(layer_id, f"Screen {layer_id}")}'
+    parts = [i18n.sayn('{n} port of {screen}', '{n} ports of {screen}', n,
+                       screen=names.get(layer_id, f'Screen {layer_id}'))
              for layer_id, n in counts.items()]
-    verb = 'is' if len(dropped) == 1 else 'are'
-    return f'{what}: {_and_list(parts)} {verb} unplaced again'
-
-
-def _and_list(names):
-    if len(names) <= 2:
-        return ' and '.join(names)
-    return f'{", ".join(names[:-1])} and {names[-1]}'
+    return i18n.sayn('{what}: {ports} is unplaced again',
+                     '{what}: {ports} are unplaced again', len(dropped),
+                     what=what, ports=parts)
 
 
 # ── Show snakes ───────────────────────────────────────────────────────────
@@ -1924,17 +1981,18 @@ def _check_snake_cable(data):
         try:
             ft = float(data['ft'])
         except (TypeError, ValueError):
-            return f'ft must be a number of {_unit_words()}.'
+            return _ft_not_a_number()
         if ft != ft or ft < 0 or ft in (float('inf'), float('-inf')):
-            return 'ft must be a non-negative number.'
+            return i18n.say('ft must be a non-negative number.')
     conn = data.get('connector')
     ids = catalog.data_cable_connector_ids()
     if 'connector' in data and conn not in (None, '') and conn not in ids:
-        return (f'unknown connector {conn!r}: one of '
-                f'{", ".join(sorted(ids))}, or null to follow the port.')
+        return i18n.say('unknown connector {connector}: one of {ids}, or null '
+                        'to follow the port.', connector=repr(conn),
+                        ids=', '.join(sorted(ids)))
     if 'name' in data and data.get('name') is not None \
             and not isinstance(data.get('name'), str):
-        return 'name must be text.'
+        return i18n.say('name must be text.')
     return None
 
 
@@ -2110,16 +2168,17 @@ def _fiber_link_strands(boxes, cables, box_id, key, cable_id, strands):
             # Said plainly (beta.4 QA: "TAC A has no 2 free strands left."
             # read oddly): a cable with nothing left is full; one with a
             # strand left but not the two this link needs says both.
-            name = cable.get('name') or 'That cable'
+            name = cable.get('name') or i18n.say('That cable')
             free = len(catalog.fiber_good_free(cable, taken))
             if not free:
-                unit = 'channel' if cable.get('kind') == catalog.CAT_SNAKE \
-                    else 'good strand' if catalog.fiber_bad_strands(cable) \
-                    else 'strand'
-                return None, f'{name} is full: every {unit} is in use.'
-            return None, (f'{name} has {free} free strand'
-                          f'{"" if free == 1 else "s"} and this link needs '
-                          f'{need}.')
+                if cable.get('kind') == catalog.CAT_SNAKE:
+                    return None, i18n.say('{fiber} is full: every channel is in use.', fiber=name)
+                if catalog.fiber_bad_strands(cable):
+                    return None, i18n.say('{fiber} is full: every good strand is in use.', fiber=name)
+                return None, i18n.say('{fiber} is full: every strand is in use.', fiber=name)
+            return None, i18n.sayn('{fiber} has {n} free strand and this link needs {need}.',
+                                   '{fiber} has {n} free strands and this link needs {need}.',
+                                   free, fiber=name, need=need)
     why = catalog.check_fiber_link(boxes, cables, box_id, key, cable_id,
                                    strands, signals=_fiber_signals())
     return (None, why) if why else (list(strands), None)
@@ -2155,7 +2214,7 @@ def _set_fiber_extension(entry, key, data):
     res, raw = entry['res'], entry['raw']
     title = catalog.fiber_box_title(entry)
     device = catalog.get_device(res.get('deviceId'))
-    port = catalog.fiber_link_title(key, device)
+    port = catalog._link_said(key, device)
     link = catalog.resolved_fiber_links(raw).get(key)
     body = data.get('extension')
     on = _find_fiber_cable((link or {}).get('cable')) or {}
@@ -2166,32 +2225,28 @@ def _set_fiber_extension(entry, key, data):
         if said:
             return jsonify({'error': said, 'locked': True}), 409
         if body is None:
-            return jsonify({'error': (
-                f'{title} {port} is on an MTP, which always has an MTP '
-                f'breakout and a patch cable at the box. Clear its length '
-                f'instead.')}), 400
+            return jsonify({'error': i18n.say(
+                '{box} {input} is on an MTP, which always has an MTP breakout and a patch cable at the box. '
+                'Clear its length instead.', box=title, input=port)}), 400
         if isinstance(body, dict) and body.get('kind') not in (None, 'patch'):
-            return jsonify({'error': (
-                f'{title} {port} is on an MTP: what runs from its MTP '
-                f'breakout to the box is a patch cable, never a fan-out.')}), 400
+            return jsonify({'error': i18n.say(
+                '{box} {input} is on an MTP: what runs from its MTP breakout to the box is a patch cable, '
+                'never a fan-out.', box=title, input=port)}), 400
     if body is None:
         if link and link.get('extension'):
             raw['fiberLinks'][key].pop('extension', None)
         log_event('fiber_extension_remove', {'box': res.get('id'), 'key': key})
         return _state()
     if not link or not link.get('cable'):
-        return jsonify({'error': (
-            f'{title} {port} has no TAC or MTP to extend. Pick its cable '
-            f'first.')}), 400
+        return jsonify({'error': i18n.say('{box} {input} has no TAC or MTP to extend. Pick its cable first.',
+                                          box=title, input=port)}), 400
     cable = _find_fiber_cable(link['cable']) or {}
     if cable.get('kind') == catalog.CAT_SNAKE:
-        return jsonify({'error': (
-            f'{title} {port} is on a Cat snake. An extension is added to a '
-            f'TAC or an MTP.')}), 400
+        return jsonify({'error': i18n.say('{box} {input} is on a Cat snake. An extension is added to a TAC or an MTP.',
+                                          box=title, input=port)}), 400
     if cable.get('kind') not in catalog.FIBER_STRANDED_KINDS:
-        return jsonify({'error': (
-            f'{title} {port} is on an opticalCON. An extension is added to '
-            f'a TAC or an MTP.')}), 400
+        return jsonify({'error': i18n.say('{box} {input} is on an opticalCON. An extension is added to a TAC or an MTP.',
+                                          box=title, input=port)}), 400
     why = catalog.check_fiber_extension(body, unit=app.cable_unit())
     if why:
         return jsonify({'error': why}), 400
@@ -2209,14 +2264,14 @@ def _set_processor_patch(entry, key, data):
     clears it (the patch cable itself is always there)."""
     res, raw = entry['res'], entry['raw']
     title = catalog.fiber_box_title(entry)
-    port = catalog.fiber_link_title(key, catalog.get_device(res.get('deviceId')))
+    port = catalog._link_said(key, catalog.get_device(res.get('deviceId')))
     boxes = _fiber_boxes()
     starts = {(bid, k) for e in catalog.mtp_breakout_ends(app.current_project, boxes)
               if e['end'] == 'processor' for bid, k in e['links']}
     if (res.get('id'), key) not in starts:
-        return jsonify({'error': (
-            f'The run to {title} {port} does not start on an MTP at the '
-            f'processor, so it has no patch cable there.')}), 400
+        return jsonify({'error': i18n.say(
+            'The run to {box} {input} does not start on an MTP at the processor, so it has no patch cable there.',
+            box=title, input=port)}), 400
     said = _box_locked(boxes, res.get('id'))
     if said:
         return jsonify({'error': said, 'locked': True}), 409
@@ -2259,11 +2314,11 @@ def _check_trunk_places(data, cable=None):
     for end in sent:
         value = data.get(end)
         if value not in (None, '') and value not in beaches:
-            return 'Unknown beach'
+            return i18n.say('Unknown beach')
     if cable is not None and cable.get('id') in catalog.fiber_cables_in_use(
             app.current_project):
-        return (f'{cable.get("name") or "That cable"} is in use: the runs on '
-                f'it say where it goes.')
+        return i18n.say('{fiber} is in use: the runs on it say where it goes.',
+                        fiber=cable.get('name') or i18n.say('That cable'))
     return None
 
 
@@ -2398,10 +2453,11 @@ def update_fiber_cable(cable_id):
         patch_links = [ref for e in mine for ref in e['links']]
         patch_signals = [ref for e in mine for ref in e['signals']]
         if not patch_links and not patch_signals:
-            return jsonify({'error': (
-                f'{cable.get("name") or "This MTP"} has no patch cables at '
-                f'that end: it plugs into no '
-                f'{"processor" if body["end"] == "processor" else "box"} there.')}), 400
+            name = cable.get('name') or i18n.say('This MTP')
+            return jsonify({'error': i18n.say(
+                '{fiber} has no patch cables at that end: it plugs into no processor there.', fiber=name)
+                if body['end'] == 'processor' else i18n.say(
+                '{fiber} has no patch cables at that end: it plugs into no box there.', fiber=name)}), 400
         said = _fiber_locked(boxes, cable_id)
         if said:
             return jsonify({'error': said, 'locked': True}), 409
@@ -2538,10 +2594,9 @@ def mark_fiber_strand(cable_id, strand):
         return jsonify({'error': 'bad must be true or false.'}), 400
     positions = catalog.fiber_cable_positions(cable)
     if strand not in positions:
-        return jsonify({'error': (
-            f'{cable.get("name")} has strands '
-            f'{catalog.fiber_positions_text(positions)}, so there is no '
-            f'strand {strand}.')}), 400
+        return jsonify({'error': i18n.say('{fiber} has strands {strands}, so there is no strand {n}.',
+                                          fiber=str(cable.get('name')), strands=catalog._positions_said(positions),
+                                          n=strand)}), 400
     boxes = _fiber_boxes()
     signals = _fiber_signals()
     # what the leg was checked off as before it moved, for a phone's Undo
@@ -2636,10 +2691,9 @@ def set_fiber_link(processor_id, cvt_id, key):
     if 'cable' not in data and key.startswith('b'):
         primary = catalog.resolved_fiber_links(cvt).get('p' + key[1:])
         if not primary or not primary.get('cable'):
-            return jsonify({'error': (
-                f'Pick a cable for {catalog.fiber_link_title(key, device)}: '
-                f'{catalog.fiber_link_title("p" + key[1:], device)} has no '
-                f'fiber to follow.')}), 400
+            return jsonify({'error': i18n.say(
+                'Pick a cable for {input}: {main} has no fiber to follow.', input=catalog._link_said(key, device),
+                main=catalog._link_said('p' + key[1:], device))}), 400
         cable_id = primary['cable']
     if not isinstance(cable_id, str):
         return jsonify({'error': 'cable must be a fiber cable id, or null '
@@ -2679,8 +2733,7 @@ def set_fiber_link_patched(processor_id, cvt_id, key):
     link = catalog.resolved_fiber_links(record).get(key) or {}
     if not link.get('cable'):
         words = catalog.fiber_link_words(_fiber_boxes(), cvt_id, key)
-        return jsonify({'error': f'{words} has no fiber to patch. Pick its '
-                                 f'cable first.'}), 400
+        return jsonify({'error': i18n.say('{run} has no fiber to patch. Pick its cable first.', run=words)}), 400
     # `leg`, where sent, is one leg of a run over barrels (0 the first, from
     # the processor); none is the box leg, as always
     boxes = _fiber_boxes()
@@ -2695,8 +2748,8 @@ def set_fiber_link_patched(processor_id, cvt_id, key):
     if ('cable' in data and data['cable'] != link['cable']) \
             or ('strands' in data and data['strands'] != link['strands']):
         words = catalog.fiber_link_words(_fiber_boxes(), cvt_id, key)
-        return jsonify({'error': f'{words} just moved to other strands. Look '
-                                 f'again before you check it off.',
+        return jsonify({'error': i18n.say('{plug} just moved to other strands. Look again before you check it off.',
+                                          plug=words),
                         'moved': True}), 409
     patched = dict(catalog.fiber_link_patched(link),
                    **{data['end']: data['patched']})
@@ -2724,17 +2777,16 @@ def _set_copper_link(entry, key, data):
     title = catalog.fiber_box_title(entry)
     device = catalog.get_device(res.get('deviceId'))
     if key not in (res.get('fiberLinkKeys') or []):
-        return jsonify({'error': (
-            f'{title} has no link {catalog.fiber_link_title(key, device)}.')
-        }), 400
+        return jsonify({'error': i18n.say('{box} has no link {input}.', box=title,
+                                          input=catalog._link_said(key, device))}), 400
     if not res.get('copperLinks'):
-        return jsonify({'error': (
-            f'{res.get("deviceName") or title} takes fiber only on its links. '
-            f'A Cat cable is offered on an XD.')}), 400
+        return jsonify({'error': i18n.say('{box} takes fiber only on its links. A Cat cable is offered on an XD.',
+                                          box=res.get('deviceName') or title)}), 400
     kind = data.get('copper')
     if catalog.copper_link_max_ft(kind) is None:
         kinds = ', '.join(k for k, _ft in catalog.COPPER_LINK_KINDS)
-        return jsonify({'error': f'copper must be one of {kinds}.'}), 400
+        return jsonify({'error': i18n.say('copper must be one of {kinds}.',
+                                          kinds=kinds)}), 400
     name = data.get('name')
     if name is not None and not isinstance(name, str):
         return jsonify({'error': 'name must be text.'}), 400
@@ -2742,14 +2794,13 @@ def _set_copper_link(entry, key, data):
     ft = data.get('ft')
     if ft not in (None, ''):
         if isinstance(ft, bool):
-            return jsonify({'error': f'ft must be a number of {_unit_words()}.'}), 400
+            return jsonify({'error': catalog.cable_length_why(app.cable_unit())}), 400
         try:
             value = float(ft)
         except (TypeError, ValueError):
-            return jsonify({'error': f'ft must be a number of {_unit_words()}.'}), 400
+            return jsonify({'error': catalog.cable_length_why(app.cable_unit())}), 400
         if not math.isfinite(value) or value < 0:
-            return jsonify({'error': f'ft must be a number of {_unit_words()}, '
-                                     '0 or more.'}), 400
+            return jsonify({'error': catalog.cable_length_why(app.cable_unit(), True)}), 400
         stored = catalog._cable_ft(value)
         if stored is not None:
             link['ft'] = stored
@@ -2807,8 +2858,8 @@ def _stays_bidi_words(res, title, stay):
     """"OPT 1 on CVT4K-S A stays BiDi: no strand beside 12 Aqua on HOME is
     free for its output, and a Duplex link takes two." """
     names = res.get('linkTitles') or {}
-    return ' '.join(f'{names.get(k) or k} on {title} stays BiDi: {why}.'
-                    for k, why in stay.items())
+    return i18n.say_all([i18n.say('{input} on {box} stays BiDi: {why}.', input=names.get(k) or k, box=title, why=why)
+                         for k, why in stay.items()])
 
 
 @processors_bp.route('/api/processors/<processor_id>/cvts/<cvt_id>/fiber',
@@ -2842,14 +2893,18 @@ def update_box_fiber(processor_id, cvt_id):
         return jsonify({'error': 'bidi must be true or false.'}), 400
     if 'bidi' in data:
         if data['bidi'] and not res.get('bidiAllowed'):
-            vendor = res.get('vendor') or 'this vendor'
+            vendor = res.get('vendor')
+            if not vendor:
+                return jsonify({'error': i18n.say(
+                    '{box} has no BiDi. BiDi is offered on NovaStar and Megapixel boxes only.',
+                    box=res.get('deviceName') or title)}), 400
             if vendor in catalog.BIDI_VENDORS:
-                return jsonify({'error': (
-                    f'{res.get("deviceName") or title} runs duplex only, a '
-                    f'pair per link like an XD, so it has no BiDi.')}), 400
-            return jsonify({'error': (
-                f'{res.get("deviceName") or title} is a {vendor} box. BiDi '
-                f'is offered on NovaStar and Megapixel boxes only.')}), 400
+                return jsonify({'error': i18n.say(
+                    '{box} runs duplex only, a pair per link like an XD, so it has no BiDi.',
+                    box=res.get('deviceName') or title)}), 400
+            return jsonify({'error': i18n.say(
+                '{box} is a {vendor} box. BiDi is offered on NovaStar and Megapixel boxes only.',
+                box=res.get('deviceName') or title, vendor=vendor)}), 400
     keys = set(res.get('linkTitles') or {}) | set(
         res.get('fiberLinkKeys') or [])
     moving = data.get('outputsMoving')
@@ -2883,9 +2938,8 @@ def update_box_fiber(processor_id, cvt_id):
             return jsonify({'error': (
                 'linkBidi must map this box\'s links to true or false.')}), 400
         if any(modes.values()) and not res.get('bidiAllowed'):
-            return jsonify({'error': (
-                f'{res.get("deviceName") or title} runs duplex only, so its '
-                f'links have no BiDi.')}), 400
+            return jsonify({'error': i18n.say('{box} runs duplex only, so its links have no BiDi.',
+                                              box=res.get('deviceName') or title)}), 400
         off = [k for k, v in modes.items()
                if not v and catalog.fiber_link_bidi(cvt, k)]
         stay = _links_to_duplex(boxes, cvt_id, off, moving)
@@ -2927,37 +2981,37 @@ def _signal_fields(data, old=None):
         kind = data.get('type')
         if kind not in catalog._SIGNAL_TYPES:
             names = ', '.join(t['id'] for t in catalog.FIBER_SIGNAL_TYPES)
-            return None, f'type must be one of {names}.'
+            return None, i18n.say('type must be one of {names}.', names=names)
         out['type'] = kind
     if 'name' in data:
         if data['name'] is not None and not isinstance(data['name'], str):
-            return None, 'name must be text.'
+            return None, i18n.say('name must be text.')
         out['name'] = (data['name'] or '').strip()[:catalog.FIBER_PLACE_TEXT_MAX]
     if 'count' in data:
         count = data['count']
         if count is not None and (isinstance(count, bool)
                                   or not isinstance(count, int) or count < 1):
-            return None, ('count must be a whole number of strands, 1 or '
-                          'more.')
+            return None, i18n.say('count must be a whole number of strands, 1 '
+                                  'or more.')
         out['count'] = count
     for end in catalog.FIBER_SIGNAL_ENDS:
         if end not in data and old is not None:
             continue
         spot = data.get(end)
         if not isinstance(spot, dict):
-            return None, f'{end} must be {{place, device?, port?}}.'
+            return None, i18n.say('{end} must be {shape}.', end=end,
+                                  shape='{place, device?, port?}')
         if not catalog.fiber_place_ok(app.current_project, spot.get('place')):
-            where = 'starts' if end == 'from' else 'ends'
-            return None, (f'Pick where the signal {where}: a location or a '
-                          f'screen.')
+            return None, (i18n.say('Pick where the signal starts: a location or a screen.') if end == 'from'
+                          else i18n.say('Pick where the signal ends: a location or a screen.'))
         for key in ('device', 'port'):
             if spot.get(key) is not None and not isinstance(spot[key], str):
-                return None, f'{key} must be text.'
+                return None, i18n.say('{key} must be text.', key=key)
         out[end] = catalog._fiber_place(spot)
     ends = [(out.get(e) or (old or {}).get(e) or {}).get('place')
             for e in catalog.FIBER_SIGNAL_ENDS]
     if ends[0] is not None and ends[0] == ends[1]:
-        return None, 'A signal runs between two different places.'
+        return None, i18n.say('A signal runs between two different places.')
     return out, None
 
 
@@ -3079,8 +3133,8 @@ def update_fiber_signal(signal_id):
         if ('cable' in data and data['cable'] != now['cable']) \
                 or ('strands' in data and data['strands'] != now['strands']):
             words = catalog._cap(catalog.fiber_signal_words(old))
-            return jsonify({'error': f'{words} just moved to other strands. '
-                                     f'Look again before you check it off.',
+            return jsonify({'error': i18n.say('{plug} just moved to other strands. Look again before you check it off.',
+                                              plug=words),
                             'moved': True}), 409
     fields, why = _signal_fields(data, old)
     if why:
@@ -3099,10 +3153,11 @@ def update_fiber_signal(signal_id):
                  for sid, side in e['signals'] if sid == signal_id}
         for end, ft in ask.items():
             if end not in meets:
-                return jsonify({'error': (
-                    f'{catalog._cap(catalog.fiber_signal_words(old))} does not meet an MTP '
-                    f'at its {"start" if end == "from" else "finish"}, so it has no patch '
-                    f'cable there.')}), 400
+                words = catalog._cap(catalog.fiber_signal_words(old))
+                return jsonify({'error': i18n.say(
+                    '{signal} does not meet an MTP at its start, so it has no patch cable there.', signal=words)
+                    if end == 'from' else i18n.say(
+                    '{signal} does not meet an MTP at its finish, so it has no patch cable there.', signal=words)}), 400
             why = catalog.check_fiber_extension({'ft': ft}, unit=app.cable_unit())
             if why:
                 return jsonify({'error': why}), 400
@@ -3143,9 +3198,8 @@ def update_fiber_signal(signal_id):
             return jsonify({'error': 'patched must be {from?, to?}, each true '
                                      'or false.'}), 400
         if not legs and any(ask.values()):
-            return jsonify({'error': (
-                f'{catalog._cap(catalog.fiber_signal_words(merged))} has no '
-                f'fiber yet. Give it its fiber before you check it off.')}), 400
+            return jsonify({'error': i18n.say('{signal} has no fiber yet. Give it its fiber before you check it off.',
+                                              signal=catalog._cap(catalog.fiber_signal_words(merged)))}), 400
         patched.update(ask)
     record = _signal_record(signal_id, {k: merged[k] for k in merged
                                         if k not in ('id', 'legs', 'patched')},
@@ -3248,20 +3302,26 @@ def _swap_pick(proc, cvt_id, device_id):
     project = app.current_project
     offered = model_swap.candidates(project, proc, cvt_id, _locked_layers)
     pick = next((m for m in offered if m['id'] == device_id), None)
-    what = 'box' if cvt_id else 'processor'
     if pick is None:
         return None, (jsonify({'error': (
-            f'{device_id} is not a model this {what} can become.')}), 400)
+            i18n.say('{device} is not a model this box can become.',
+                     device=device_id) if cvt_id else
+            i18n.say('{device} is not a model this processor can become.',
+                     device=device_id))}), 400)
     if pick['current']:
-        return None, (jsonify({'error': f'This {what} is already a '
-                                        f'{pick["name"]}.'}), 400)
+        return None, (jsonify({'error': (
+            i18n.say('This box is already a {model}.', model=pick['name'])
+            if cvt_id else
+            i18n.say('This processor is already a {model}.',
+                     model=pick['name']))}), 400)
     if pick['reason']:
         # The locked-screens rule refuses with the designer's own words.
         if model_swap.is_locked_reason(pick['reason']):
             return None, (jsonify({'error': pick['reason'],
                                    'locked': True}), 409)
-        return None, (jsonify({'error': (
-            f'{pick["name"]}: {pick["detail"] or pick["reason"]}')}), 400)
+        return None, (jsonify({'error': i18n.say(
+            '{model}: {why}', model=pick['name'],
+            why=pick['detail'] or pick['reason'])}), 400)
     return pick, None
 
 

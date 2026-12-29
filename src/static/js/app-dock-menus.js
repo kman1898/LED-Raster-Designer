@@ -5,6 +5,9 @@
 import { LEDRasterApp } from './app-core.js';
 import { sendClientLog } from './helpers.js';
 
+// A menu item's hover text: its sentences, whichever apply.
+const sentences = (...all) => all.filter(Boolean).join(' ');
+
 class _DockMenus {
     // ── the right-click clears ────────────────────────────────────────────
     //
@@ -105,18 +108,23 @@ class _DockMenus {
         const port = scr
             && (scr.ports || []).find(p => p.number === run.portNum);
         if (!port || !port.cardId) {
+            const unit = this.showUnitWord();
             return {
-                label: `Clear port ${label}`, disabled: true,
-                title: `${label} is not attached to ${this.showUnitWord() === 'card' ? 'a sending card' : `a ${this.showUnitWord()}`}, so there `
-                    + 'is nothing to clear.',
+                label: _t('Clear port {port}', { port: label }), disabled: true,
+                title: unit === 'card' ? _t('{port} is not attached to a sending card, so there is nothing to clear.', { port: label })
+                    : unit === 'processor' ? _t('{port} is not attached to a processor, so there is nothing to clear.', { port: label })
+                        : _t('{port} is not attached to a card or processor, so there is nothing to clear.', { port: label }),
             };
         }
+        const unit = this.unitWordForCard(port.cardId);
         return {
-            label: `Clear port ${label}`,
-            title: `Take this port off its ${this.unitWordForCard(port.cardId)}; it stays unattached until `
-                + 'you place it again. A snake with no port left in use goes '
-                + 'too. Port names and templates are untouched, and undo puts '
-                + 'it all back.',
+            label: _t('Clear port {port}', { port: label }),
+            title: sentences(
+                unit === 'card' ? _t('Take this port off its card; it stays unattached until you place it again.')
+                    : unit === 'processor' ? _t('Take this port off its processor; it stays unattached until you place it again.')
+                        : _t('Take this port off its {unit}; it stays unattached until you place it again.', { unit }),
+                _t('A snake with no port left in use goes too.'),
+                _t('Port names and templates are untouched, and undo puts it all back.')),
             run: () => {
                 sendClientLog('dock_clear', { kind: 'run',
                     layerId: scr.layerId, index: port.index });
@@ -142,7 +150,7 @@ class _DockMenus {
         const slot = nm.slots.get(circuit.circuitNum);
         const rec = slot ? nm.socas.get(slot.multi) : null;
         if (!rec) return null;
-        const name = rec.name || `multi ${rec.number}`;
+        const name = rec.name || _t('multi {n}', { n: rec.number });
         // A multi on no distro has nothing to unplug: the item is left off
         // the menu, as the merge item is with nothing to merge (QA
         // 1.6.0-beta.4: offered grayed, it read as an item that did
@@ -168,20 +176,16 @@ class _DockMenus {
             const box = this.faceBox(d, rec.number);
             const plug = box ? box.conn.short : this.distroBoxType(d, rec.number).type.name;
             return {
-                label: `Unplug ${plug} ${name}`,
-                title: `Unplug this circuit from its ${plug} output. `
-                    + 'Its stored position, home-run length and label '
-                    + 'override are forgotten. One undo puts everything '
-                    + 'back.',
+                label: _t('Unplug {plug} {name}', { plug, name }),
+                title: _t('Unplug this circuit from its {plug} output. Its stored position, home-run length and label '
+                    + 'override are forgotten. One undo puts everything back.', { plug }),
                 run: () => this._clearMultis(jobs, 'Unplug Multi'),
             };
         }
         return {
-            label: `Unplug multi ${name}`,
-            title: 'Unplug this multi, every circuit on it. Its distro, '
-                + 'number, stored positions, typed name, home-run length '
-                + 'and label overrides are all forgotten. One undo puts '
-                + 'everything back.',
+            label: _t('Unplug multi {name}', { name }),
+            title: _t('Unplug this multi, every circuit on it. Its distro, number, stored positions, typed name, home-run '
+                + 'length and label overrides are all forgotten. One undo puts everything back.'),
             run: () => this._clearMultis(jobs, 'Unplug Multi'),
         };
     }
@@ -275,13 +279,11 @@ class _DockMenus {
         // part into it piled every circuit onto one connector and the app
         // then flagged its own result OVER (QA 1.6.0-beta.4). Not offered.
         if (head && head.distroId && this._isDirectBox(head.distroId, head.number)) return null;
-        const name = (head && head.name) || `multi ${headIdx}`;
+        const name = (head && head.name) || _t('multi {n}', { n: headIdx });
         return {
-            label: `Merge back into ${name}`,
-            title: 'Remove the split boundary: the circuits fall back into '
-                + `one multi under ${name}, and the split-off part's `
-                + 'assignment goes with its identity. Undo puts the split '
-                + 'back.',
+            label: _t('Merge back into {name}', { name }),
+            title: _t("Remove the split boundary: the circuits fall back into one multi under {name}, and the split-off "
+                + "part's assignment goes with its identity. Undo puts the split back.", { name }),
             run: () => {
                 sendClientLog('dock_merge',
                               { layerId: layer.id, soca: headIdx });
@@ -381,7 +383,7 @@ class _DockMenus {
             const joined = crosses ? this._wallRunSegments(wallOwner, pair).flat()
                 : (c.runIds || [c.num]).concat(next.runIds || [next.num]);
             const ways = joined.length;
-            const shareLabel = `Share with next run via ${ways}fer`;
+            const shareLabel = _t('Share with next run via {n}fer', { n: ways });
             // Custom mode joins only single-run circuits (customShareBlock,
             // the owner's ruling 12): a 2fer, a 3fer or a circuit drawn
             // across several columns keeps the entry, disabled, the reason
@@ -401,7 +403,7 @@ class _DockMenus {
             const refusal = (crosses || block || tooBig) ? null
                 : this.shareRefusal(layer, [joined]);
             if (block) {
-                out.share = { label: 'Share with next run', disabled: true,
+                out.share = { label: _t('Share with next run'), disabled: true,
                               title: block };
             } else if (tooBig) {
                 out.share = null;
@@ -412,19 +414,17 @@ class _DockMenus {
                 const load = crosses
                     ? this.shareLoad(wallOwner, joined, this._wallRunAmps(wallOwner))
                     : this.shareLoad(layer, joined);
-                const figure = load.cap > 0
-                    ? `, ${load.amps.toFixed(1)} A of ${+load.cap.toFixed(1)} A`
-                    : '';
+                const both = { a: label, b: this.getPowerCircuitLabel(nextAt.layer, next.num),
+                               amps: load.amps.toFixed(1), cap: +load.cap.toFixed(1) };
                 out.share = {
                     label: shareLabel,
-                    title: `Share ${label} and `
-                        + `${this.getPowerCircuitLabel(nextAt.layer, next.num)} on `
-                        + `one circuit through a splitter${figure}. `
-                        + (this.isCustomPower(layer)
-                            ? 'Custom mode: a share past the amps is '
-                                + 'honored and the chip flags OVER. '
-                            : '')
-                        + 'Undo takes it back off.',
+                    title: sentences(
+                        load.cap > 0
+                            ? _t('Share {a} and {b} on one circuit through a splitter, {amps} A of {cap} A.', both)
+                            : _t('Share {a} and {b} on one circuit through a splitter.', both),
+                        this.isCustomPower(layer)
+                            && _t('Custom mode: a share past the amps is honored and the chip flags OVER.'),
+                        _t('Undo takes it back off.')),
                     run: () => {
                         sendClientLog('dock_share',
                                       { layerId: layer.id, num: c.num });
@@ -442,13 +442,14 @@ class _DockMenus {
             // "unshare doesnt sound correct"): a 3fer reads "Remove 3fer".
             const ways = c.runIds.length;
             out.unshare = {
-                label: `Remove ${ways}fer`,
+                label: _t('Remove {n}fer', { n: ways }),
                 // Custom never packs on its own, so only an automatic
                 // wall pins the legs out of packing.
-                title: `Put the ${ways} legs of ${label} back on circuits of `
-                    + (custom ? 'their own. '
-                        : 'their own, and pin them out of auto packing. ')
-                    + `Undo puts the ${ways}fer back.`,
+                title: sentences(
+                    custom ? _t('Put the {n} legs of {name} back on circuits of their own.', { n: ways, name: label })
+                        : _t('Put the {n} legs of {name} back on circuits of their own, and pin them out of auto packing.',
+                            { n: ways, name: label }),
+                    _t('Undo puts the {n}fer back.', { n: ways })),
                 run: () => {
                     sendClientLog('dock_unshare',
                                   { layerId: layer.id, num: c.num });
@@ -498,13 +499,17 @@ class _DockMenus {
             return { label: plan.label, disabled: true, title: plan.reason };
         }
         const name = this.getPowerCircuitLabel(at.layer, at.num);
-        const figure = plan.cap > 0
-            ? `, ${plan.amps.toFixed(1)} A of ${+plan.cap.toFixed(1)} A` : '';
+        const said = { name, n: plan.ways, amps: plan.amps.toFixed(1), cap: +plan.cap.toFixed(1) };
+        const rows = plan.noun === 'row';
         return {
             label: plan.label,
-            title: `Split ${name} into ${plan.ways} ${plan.noun} runs on the `
-                + `same circuit through a ${plan.ways}fer${figure}. `
-                + 'One undoable step.',
+            title: sentences(
+                plan.cap > 0
+                    ? (rows ? _t('Split {name} into {n} row runs on the same circuit through a {n}fer, {amps} A of {cap} A.', said)
+                        : _t('Split {name} into {n} column runs on the same circuit through a {n}fer, {amps} A of {cap} A.', said))
+                    : (rows ? _t('Split {name} into {n} row runs on the same circuit through a {n}fer.', said)
+                        : _t('Split {name} into {n} column runs on the same circuit through a {n}fer.', said)),
+                _t('One undoable step.')),
             run: () => {
                 sendClientLog('power_nfer_circuit', { layerId: at.layer.id,
                     num: at.num, ways: plan.ways, mode: plan.mode });
@@ -597,26 +602,17 @@ class _DockMenus {
         if (!takeOvers) return '';
         const back = takeOvers.back || [];
         const stay = takeOvers.stay || [];
-        let out = '';
-        if (back.length) {
-            const one = back.length === 1;
-            out += ` ${this._namesListText(back)} ${one ? 'was' : 'were'} taken over without `
-                + `a change, so ${one ? 'it goes' : 'they go'} back to automatic and `
-                + `${one ? 'is' : 'are'} dealt too.`;
-        }
-        if (stay.length) {
-            const one = stay.length === 1;
-            out += ` ${this._namesListText(stay)} ${one ? 'is' : 'are'} redrawn by hand `
-                + `and ${one ? 'stays' : 'stay'}.`;
-        }
-        return out;
+        return sentences(
+            back.length && _tn('{names} was taken over without a change, so it goes back to automatic and is dealt too.',
+                '{names} were taken over without a change, so they go back to automatic and are dealt too.',
+                back.length, { names: this._namesListText(back) }),
+            stay.length && _tn('{names} is redrawn by hand and stays.', '{names} are redrawn by hand and stay.',
+                stay.length, { names: this._namesListText(stay) }));
     }
 
     // "A", "A and B", "A, B and C".
     _namesListText(names) {
-        const list = (names || []).filter(Boolean);
-        if (list.length < 2) return list[0] || '';
-        return `${list.slice(0, -1).join(', ')} and ${list[list.length - 1]}`;
+        return _tList((names || []).filter(Boolean));
     }
 
     // The batch entries for `nums` (or a custom wall's `refs`) of `layer`.
@@ -664,7 +660,8 @@ class _DockMenus {
         // Sharing off gates the selection's entries; the whole screen's
         // turn sharing on (above).
         const gated = !sp.enabled && !custom && scope !== 'screen';
-        const verb = scope === 'screen' ? 'this screen' : 'them';
+        const entryLabel = (n, sizes) => (scope === 'screen'
+            ? _t('{n}fer this screen ({sizes})', { n, sizes }) : _t('{n}fer them ({sizes})', { n, sizes }));
         const entries = [];
         // The batch never deals past the wall's Max splitter (the owner,
         // 2026-10-21): at 3fer there is no "4fer this screen".
@@ -672,11 +669,10 @@ class _DockMenus {
             if (gated) {
                 if (runCount < n) return;
                 entries.push({
-                    label: `${n}fer ${verb} (${this.batchNferLabel(runCount, n)})`,
+                    label: entryLabel(n, this.batchNferLabel(runCount, n)),
                     disabled: true,
-                    title: `Sharing is off for ${layer.name}. Turn on `
-                        + '"Share circuits via splitters" in Power Settings '
-                        + '(or route its circuits custom) to share runs.',
+                    title: _t('Sharing is off for {name}. Turn on "Share circuits via splitters" in Power Settings '
+                        + '(or route its circuits custom) to share runs.', { name: layer.name }),
                 });
                 return;
             }
@@ -694,7 +690,7 @@ class _DockMenus {
             const deal = this.batchShareGroups(layer, nums, n, refs);
             const sizes = deal.sizes;
             if (runCount < n && !sizes.includes(n)) return;
-            const label = `${n}fer ${verb} (${this._nferSizesLabel(sizes)})`;
+            const label = entryLabel(n, this._nferSizesLabel(sizes));
             if (!sizes.some(sz => sz >= 2)) {
                 const load = deal.over
                     ? this.shareLoad(layer, deal.over,
@@ -702,21 +698,19 @@ class _DockMenus {
                 entries.push({
                     label, disabled: true,
                     title: load
-                        ? `${this._runListText(deal.over, layer)} together draw `
-                            + `${load.amps.toFixed(1)} A on `
-                            + `${this.circuitLimitText(layer)}, so no runs `
-                            + 'here fit on one circuit together'
+                        ? _t('{runs} together draw {amps} A on {circuit}, so no runs here fit on one circuit together',
+                            { runs: this._runListText(deal.over, layer), amps: load.amps.toFixed(1),
+                              circuit: this.circuitLimitText(layer) })
                         : (deal.tooWide.length
                             ? this._tooWideText(layer, deal.tooWide, n)
-                            : 'No runs here fit on one circuit together'),
+                            : _t('No runs here fit on one circuit together')),
                 });
                 return;
             }
             if (!sizes.includes(n)) return;
-            const leftPlain = deal.over ? ' Runs that do not fit together '
-                + 'stay on circuits of their own.' : '';
-            const legs = deal.splits.length ? ' A circuit drawn across several '
-                + 'columns splits into a run per column on its own circuit.' : '';
+            const leftPlain = deal.over && _t('Runs that do not fit together stay on circuits of their own.');
+            const legs = deal.splits.length
+                && _t('A circuit drawn across several columns splits into a run per column on its own circuit.');
             // "2fer / 3fer this screen" checkboxes the wall's "Share circuits via
             // splitters" in the same step (batchShareCircuits tickSharing).
             // On a grouped wall the box is the group's: it goes on for
@@ -726,15 +720,16 @@ class _DockMenus {
             const wall = ticks ? this._splitterWallMembers(layer) : [];
             const tickText = !ticks ? ''
                 : (wall.length > 1
-                    ? ' Also turns on "Share circuits via splitters" for every screen '
-                        + `in its group (${this._namesListText(wall.map(m => m.name || `Screen ${m.id}`))}).`
-                    : ' Also turns on "Share circuits via splitters" for this screen.');
+                    ? _t('Also turns on "Share circuits via splitters" for every screen in its group ({names}).',
+                        { names: this._namesListText(wall.map(m => m.name || _t('Screen {n}', { n: m.id }))) })
+                    : _t('Also turns on "Share circuits via splitters" for this screen.'));
             entries.push({
                 label,
-                title: `Deal ${runCount} run${runCount === 1 ? '' : 's'} `
-                    + `left to right as ${this._nferSizesLabel(sizes)}: `
-                    + 'adjacent groups, each its own circuit, every group '
-                    + `within the amps.${leftPlain}${legs}${tickText}${takeText} One undoable step.`,
+                title: sentences(
+                    _tn('Deal {n} run left to right as {sizes}: adjacent groups, each its own circuit, every group within the amps.',
+                        'Deal {n} runs left to right as {sizes}: adjacent groups, each its own circuit, every group within the amps.',
+                        runCount, { sizes: this._nferSizesLabel(sizes) }),
+                    leftPlain, legs, tickText, takeText, _t('One undoable step.')),
                 run: () => {
                     sendClientLog('power_batch_nfer',
                                   { layerId: layer.id, n, scope,
@@ -752,22 +747,27 @@ class _DockMenus {
         if (hasGang && !gated && !ticking) {
             // "Remove 3fers from this screen", naming the sizes it takes
             // apart, like the single circuit's "Remove 3fer".
-            const removed = this._nferKindsText(this._wallCircuits(layer)
+            const kinds = this._nferKinds(this._wallCircuits(layer)
                 .filter(x => picked.has(`${x.layer.id}:${x.c.num}`)
                     && !this._isTakenOverCircuit(x.layer, x.c.num)
                     && (x.c.runIds || []).length > 1)
                 .map(x => x.c.runIds.length));
+            const removed = this._nferKindsText(kinds);
             out.unshare = {
-                label: `Remove ${removed} from `
-                    + (scope === 'screen' ? 'this screen' : 'these'),
-                title: `Put every leg of the ${removed} `
-                    + (scope === 'screen'
-                        ? 'on this screen' : 'in the selection')
-                    + ' back on a circuit of its own. One undoable step.',
+                label: scope === 'screen' ? _t('Remove {kinds} from this screen', { kinds: removed })
+                    : _t('Remove {kinds} from these', { kinds: removed }),
+                title: sentences(
+                    scope === 'screen'
+                        ? _t('Put every leg of the {kinds} on this screen back on a circuit of its own.', { kinds: removed })
+                        : _t('Put every leg of the {kinds} in the selection back on a circuit of its own.', { kinds: removed }),
+                    _t('One undoable step.')),
                 run: () => {
                     sendClientLog('power_batch_unshare',
                                   { layerId: layer.id, scope });
-                    const action = `Remove ${removed}`;
+                    // (an undo step's name is kept in English: app-history.js)
+                    const steps = kinds.map(n => `${n}fers`);
+                    const action = `Remove ${steps.length < 2 ? steps[0]
+                        : `${steps.slice(0, -1).join(', ')} and ${steps[steps.length - 1]}`}`;
                     if (refs) {
                         // Across the wall each member un-shares in its own
                         // store - one PUT, one history entry.
@@ -806,12 +806,15 @@ class _DockMenus {
         return out;
     }
 
-    // The splitter sizes in a list of ways, as words: [3, 3] -> "3fers",
-    // [2, 3] -> "2fers and 3fers", [2, 3, 4] -> "2fers, 3fers and 4fers".
-    _nferKindsText(ways) {
-        const kinds = [...new Set(ways)].sort((a, b) => a - b).map(n => `${n}fers`);
-        if (kinds.length <= 1) return kinds[0] || 'shares';
-        return `${kinds.slice(0, -1).join(', ')} and ${kinds[kinds.length - 1]}`;
+    // The splitter sizes in a list of ways, each once: [3, 2, 3] -> [2, 3].
+    _nferKinds(ways) {
+        return [...new Set(ways)].sort((a, b) => a - b);
+    }
+
+    // As words: [3] -> "3fers", [2, 3] -> "2fers and 3fers", [2, 3, 4] ->
+    // "2fers, 3fers and 4fers".
+    _nferKindsText(kinds) {
+        return _tList(kinds.map(n => _t('{n}fers', { n })));
     }
 
     // Why a deal of size `n` shares nothing when its runs span more columns
@@ -826,33 +829,37 @@ class _DockMenus {
             }
             return this.getPowerCircuitLabel(owner, w.id);
         });
-        const list = names.length === 1 ? names[0]
-            : `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}`;
-        const noun = wide[0].noun || 'column';
-        return `${list} ${names.length === 1 ? 'spans' : 'span'} more ${noun}s `
-            + `than a ${n}fer has ways. A circuit across several ${noun}s `
-            + 'splits into its own legs and never joins another.';
+        const said = { names: _tList(names), ways: n };
+        return wide[0].noun === 'row'
+            ? sentences(
+                _tn('{names} spans more rows than a {ways}fer has ways.', '{names} span more rows than a {ways}fer has ways.',
+                    names.length, said),
+                _t('A circuit across several rows splits into its own legs and never joins another.'))
+            : sentences(
+                _tn('{names} spans more columns than a {ways}fer has ways.',
+                    '{names} span more columns than a {ways}fer has ways.', names.length, said),
+                _t('A circuit across several columns splits into its own legs and never joins another.'));
     }
 
     // The Clear of a port, box or card with no screen port on it but a
     // snake left there (owner, 2026-12-23): the snakes go, and the unit's
     // backup picks (`picks`, port numbers) in the same undo step.
     _clearMenuForSnakes(payload, label, snakes, sockets, found, picks) {
-        const names = snakes.map(s => s.name || 'a snake');
-        const text = names.length === 1 ? names[0]
-            : `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}`;
-        const them = names.length === 1 ? 'it' : 'them';
+        const said = { name: payload.title, snakes: _tList(snakes.map(s => s.name || _t('a snake'))) };
         return {
             label,
-            title: `Nothing is attached to ${payload.title}, but ${text} `
-                + `${names.length === 1 ? 'is' : 'are'} still there. Clear `
-                + `${them}${picks.length ? ' and its backup picks' : ''}; `
-                + `undo puts ${picks.length ? 'them' : them} back.`,
+            title: sentences(
+                _tn('Nothing is attached to {name}, but {snakes} is still there.',
+                    'Nothing is attached to {name}, but {snakes} are still there.', snakes.length, said),
+                picks.length
+                    ? (snakes.length === 1 ? _t('Clear it and the backup picks; undo puts them back.')
+                        : _t('Clear them and the backup picks; undo puts them back.'))
+                    : (snakes.length === 1 ? _t('Clear it; undo puts it back.') : _t('Clear them; undo puts them back.'))),
             run: () => {
                 sendClientLog('dock_clear', { kind: 'snakes', payload,
-                                              snakes: names,
+                                              snakes: snakes.map(s => s.name || 'a snake'),
                                               picks: picks.length });
-                const action = `Clear ${names.length === 1 ? 'Snake' : 'Snakes'}`;
+                const action = `Clear ${snakes.length === 1 ? 'Snake' : 'Snakes'}`;
                 return this._dockClearPinsAndPicks(found, [], picks, sockets,
                                                    action, action);
             },
@@ -862,7 +869,7 @@ class _DockMenus {
     // A dock chip: the same clears, from the hardware end of the cable.
     _clearMenuForDock(payload) {
         if (payload.type === 'port') {
-            const label = `Clear ${payload.title}`;
+            const label = _t('Clear {name}', { name: payload.title });
             const all = this._portOccupants(payload.cardId, payload.port);
             const occupants = all.filter(o => !o.role);
             // The port's hand-picked backup (manual redundancy), part of
@@ -877,9 +884,8 @@ class _DockMenus {
             // socket that is itself a backup end answers by its role.
             const pickOnly = () => ({
                 label,
-                title: `${payload.title} holds no claim, but it picks `
-                    + 'a backup port. Clear that pick; undo puts it '
-                    + 'back.',
+                title: _t('{name} holds no claim, but it picks a backup port. Clear that pick; undo puts it back.',
+                    { name: payload.title }),
                 run: () => {
                     sendClientLog('dock_clear',
                                   { kind: 'port-pick', payload });
@@ -910,35 +916,32 @@ class _DockMenus {
                         found, pick && !(rp && rp.backsUp) ? [payload.port] : []);
                 }
                 if (rp && rp.backsUp) {
+                    const main = rp.backsUp;
+                    const at = { box: main.boxTitle, n: main.localPort || main.port };
                     return {
                         label, disabled: true,
-                        title: `${payload.title} backs up ${rp.backsUp.label
-                            || `${rp.backsUp.boxTitle
-                                ? `${rp.backsUp.boxTitle} ` : ''}port `
-                                + `${rp.backsUp.localPort
-                                    || rp.backsUp.port}`}. It is that `
-                            + 'port\'s return end and holds no claim of '
-                            + 'its own.',
+                        title: _t("{name} backs up {port}. It is that port's return end and holds no claim of its own.", {
+                            name: payload.title,
+                            port: main.label || (main.boxTitle ? _t('{box} port {n}', at) : _t('port {n}', at)),
+                        }),
                     };
                 }
                 if (pick) return pickOnly();
                 return {
                     label, disabled: true,
-                    title: `${payload.title} is free, so there is nothing to `
-                        + 'unplug.',
+                    title: _t('{name} is free, so there is nothing to unplug.', { name: payload.title }),
                 };
             }
             // Every claim is a pin (nothing lands any other way), so an
             // occupied socket always clears: every claimant comes off.
             return {
                 label,
-                title: 'Take the screen port off this socket. It stays '
-                    + 'unattached until placed again'
-                    + (pick ? ', and clear the socket\'s hand-picked '
-                        + 'backup port'
-                        : '')
-                    + '. A snake with no port left in use goes too. Undo '
-                    + 'puts it all back.',
+                title: sentences(
+                    _t('Take the screen port off this socket.'),
+                    pick ? _t("It stays unattached until placed again, and the socket's hand-picked backup port is cleared.")
+                        : _t('It stays unattached until placed again.'),
+                    _t('A snake with no port left in use goes too.'),
+                    _t('Undo puts it all back.')),
                 run: () => {
                     sendClientLog('dock_clear', { kind: 'port', payload });
                     return this._dockClearPinsAndPicks(
@@ -951,7 +954,7 @@ class _DockMenus {
             };
         }
         if (payload.type === 'card' || payload.type === 'box') {
-            const label = `Clear ${payload.title}`;
+            const label = _t('Clear {name}', { name: payload.title });
             const first = payload.type === 'box' ? payload.first : -Infinity;
             const last = payload.type === 'box' ? payload.last : Infinity;
             // Every screen port on the card (or inside the box's span) is a
@@ -996,19 +999,18 @@ class _DockMenus {
             if (!pins.length && !picks.length) {
                 return {
                     label, disabled: true,
-                    title: `Nothing is attached to ${payload.title} and it `
-                        + 'holds no per-port backup picks and no unused '
-                        + 'snakes, so there is nothing to clear.',
+                    title: _t('Nothing is attached to {name} and it holds no per-port backup picks and no unused snakes, '
+                        + 'so there is nothing to clear.', { name: payload.title }),
                 };
             }
             return {
                 label,
-                title: `Take every screen port off ${payload.title}. They `
-                    + 'stay unattached until placed again'
-                    + (picks.length
-                        ? ', and clear its per-port backup picks' : '')
-                    + '. Snakes with no port left in use go too. One '
-                    + 'undoable step.',
+                title: sentences(
+                    _t('Take every screen port off {name}.', { name: payload.title }),
+                    picks.length ? _t('They stay unattached until placed again, and its per-port backup picks are cleared.')
+                        : _t('They stay unattached until placed again.'),
+                    _t('Snakes with no port left in use go too.'),
+                    _t('One undoable step.')),
                 run: () => {
                     sendClientLog('dock_clear',
                                   { kind: payload.type, payload,
@@ -1039,38 +1041,38 @@ class _DockMenus {
                 payload.distroId, parseInt(payload.number, 10), payload.tail);
             if (!held) {
                 return {
-                    label: `Unplug ${payload.title}`, disabled: true,
-                    title: `${payload.title} is free, so there is nothing to `
-                        + 'unplug.',
+                    label: _t('Unplug {name}', { name: payload.title }), disabled: true,
+                    title: _t('{name} is free, so there is nothing to unplug.', { name: payload.title }),
                 };
             }
             const label = this.getPowerCircuitLabel(held.layer,
                                                     held.circuit);
             const rest = held.rec.circuits.length - 1;
+            const multi = held.rec.name || _t('its multi');
             return {
-                label: `Unplug circuit ${label}`,
-                title: `Unplug this circuit from ${held.rec.name || 'its multi'} `
-                    + 'and forget how it was programmed: its stored position and its '
-                    + 'label override go with the assignment'
-                    + (rest
-                        ? `; the multi's other ${rest} circuit`
-                            + `${rest === 1 ? ' stays' : 's stay'} where `
-                            + `${rest === 1 ? 'it is' : 'they are'}`
-                        : '')
-                    + '. One undo puts it all back.',
+                label: _t('Unplug circuit {name}', { name: label }),
+                title: sentences(
+                    rest
+                        ? _tn('Unplug this circuit from {multi} and forget how it was programmed: its stored position and its '
+                            + "label override go with the assignment; the multi's other {n} circuit stays where it is.",
+                        'Unplug this circuit from {multi} and forget how it was programmed: its stored position and its '
+                            + "label override go with the assignment; the multi's other {n} circuits stay where they are.",
+                        rest, { multi })
+                        : _t('Unplug this circuit from {multi} and forget how it was programmed: its stored position and its '
+                            + 'label override go with the assignment.', { multi }),
+                    _t('One undo puts it all back.')),
                 run: () => this._clearCircuitChip(
                     held.layer, held.rec.index, held.circuit),
             };
         }
         if (payload.type === 'slot') {
-            const label = `Unplug ${payload.title}`;
+            const label = _t('Unplug {name}', { name: payload.title });
             const members = this._distroMultiNumbers(payload.distroId)
                 .get(payload.number) || [];
             if (!members.length) {
                 return {
                     label, disabled: true,
-                    title: `${payload.title} is free, so there is nothing to `
-                        + 'unplug.',
+                    title: _t('{name} is free, so there is nothing to unplug.', { name: payload.title }),
                 };
             }
             const slotDistro = this.getDistros()
@@ -1078,18 +1080,18 @@ class _DockMenus {
             const slotType = this.distroBoxType(slotDistro, payload.number).type;
             return {
                 label,
-                title: `Unplug every multi on this slot. The chip is the `
-                    + `${slotType.name}, and unplugging it takes all its feeds and `
-                    + 'forgets how they were programmed: stored positions, '
-                    + 'typed names, home-run lengths and label overrides. '
-                    + 'One undoable step.',
+                title: sentences(
+                    _t('Unplug every multi on this slot.'),
+                    _t('The chip is the {type}, and unplugging it takes all its feeds and forgets how they were programmed: '
+                        + 'stored positions, typed names, home-run lengths and label overrides.', { type: slotType.name }),
+                    _t('One undoable step.')),
                 run: () => this._clearMultis(
                     members.map(m => ({ layerId: m.layerId, soca: m.soca })),
                     'Unplug Multi'),
             };
         }
         if (payload.type === 'distro') {
-            const label = `Clear ${payload.title}`;
+            const label = _t('Clear {name}', { name: payload.title });
             const members = [];
             for (const l of (this.project.layers || [])) {
                 if ((l.type || 'screen') !== 'screen') continue;
@@ -1102,17 +1104,14 @@ class _DockMenus {
             if (!members.length) {
                 return {
                     label, disabled: true,
-                    title: `No multis are assigned to ${payload.title}, so `
-                        + 'there is nothing to clear.',
+                    title: _t('No multis are assigned to {name}, so there is nothing to clear.', { name: payload.title }),
                 };
             }
             return {
                 label,
-                title: `Clear every multi on ${payload.title}: the `
-                    + 'assignments and the stored programming (positions, '
-                    + 'typed names, home-run lengths, label overrides), '
-                    + `as one undoable step. ${payload.title} itself keeps `
-                    + 'its name and electrical setup.',
+                title: _t('Clear every multi on {name}: the assignments and the stored programming (positions, typed names, '
+                    + 'home-run lengths, label overrides), as one undoable step. {name} itself keeps its name and '
+                    + 'electrical setup.', { name: payload.title }),
                 run: () => this._clearMultis(members, 'Clear Distro'),
             };
         }

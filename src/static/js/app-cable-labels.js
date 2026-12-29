@@ -27,6 +27,11 @@
 // takes no sticker: its labels go from the sheets to the Left out strip under
 // them, dimmed, and a click there puts it back.
 //
+// THE LABELS ARE PAPER: what they say is in the binder's language, where the
+// show names one, and the window round them in the app's. The spreadsheet's
+// column headings stay English in every language: label software finds its
+// fields by them.
+//
 // THE CHOICES are the show's (project.cableLabels = { kinds, sheet, start,
 // skip }), as the binder's are: kept as a file is saved or the window closes,
 // one undo step, and only where they changed. `skip` holds the cables' keys
@@ -37,10 +42,10 @@ import { sendClientLog } from './helpers.js';
 
 // The checkboxes, in the order the labels print.
 const KINDS = [
-    ['data', 'Data cable', 'Data cables'],
-    ['snake', 'Snake', 'Snakes'],
-    ['fiber', 'Fiber', 'Fiber'],
-    ['multi', 'Power multi', 'Power multis'],
+    ['data', _tk('Data cable'), _tk('Data cables')],
+    ['snake', _tk('Snake'), _tk('Snakes')],
+    ['fiber', _tk('Fiber'), _tk('Fiber')],
+    ['multi', _tk('Power multi'), _tk('Power multis')],
 ];
 const DEFAULT_SHEET = '5160';
 
@@ -49,7 +54,8 @@ function esc(s) {
         .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
         .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
 }
-const count = (n, one, many = `${one}s`) => `${n.toLocaleString('en-US')} ${n === 1 ? one : many}`;
+const figure = (n) => n.toLocaleString('en-US');
+const cableCount = (n) => _tn('{n} cable', '{n} cables', n, { n: figure(n) });
 
 class _CableLabels {
 
@@ -74,12 +80,12 @@ class _CableLabels {
                 const run = drawn.get(c.key) || null;
                 const ext = c.key.startsWith('ext:');
                 const backup = c.backup || !!(run && run.backup);
-                const note = backup ? (ext ? 'Backup extension' : 'Backup') : ext ? 'Extension' : '';
+                const note = backup ? (ext ? _t('Backup extension') : _t('Backup')) : ext ? _t('Extension') : '';
                 let end1 = [], end2 = screens;
                 if (run || c.cable || c.link) [end1, end2] = run ? [run.end1, run.end2] : [[], []];
                 else if (c.to) [end1, end2] = [[c.from], [c.to]];
                 else if (c.from) end1 = [c.from];
-                else if (ext) end1 = [(snakes.get(c.snake) || {}).name || 'Snake'];
+                else if (ext) end1 = [(snakes.get(c.snake) || {}).name || _t('Snake')];
                 else if (c.snake) end1 = this._cableLabelSnakeUnits(snakes.get(c.snake));
                 else if (c.owner) end1 = [this._cableLabelSocket(c.owner, c.port)];
                 end1 = end1.filter(Boolean);
@@ -88,13 +94,13 @@ class _CableLabels {
                 const far = (run && run.say2) || { items: end2 };
                 const foot = [note, c.length].filter(Boolean).join(' · ');
                 const lines = group === 'multi' ? []
-                    : group === 'fiber' ? [near, { ...far, lead: end1.length ? 'to' : '' }, foot]
+                    : group === 'fiber' ? [near, { ...far, lead: end1.length ? _tc('to', 'the other end of a cable') : '' }, foot]
                         : [{ items: screens }, foot];
                 out.push({
-                    key: c.key, group, name: String(c.name || c.type || '').trim(),
+                    key: c.key, group, name: String(c.name || this.pullTypeText(c.type) || '').trim(),
                     lines: lines.filter(l => (typeof l === 'string' ? l : l.items.length)),
-                    screen: screens.join(', '), length: c.length || '', type: c.type || '',
-                    end1: end1.join(', '), end2: end2.join(', '), kind: kindWord, note,
+                    screen: screens.join(', '), length: c.length || '', type: this.pullTypeText(c.type),
+                    end1: end1.join(', '), end2: end2.join(', '), kind: _t(kindWord), note,
                 });
             }
         }
@@ -155,7 +161,7 @@ class _CableLabels {
             else put(key, 'end1', sig ? gear(sig.from, from) : `proc:${link.proc.id}|${ends.unit}`, from || ends.unit, ends.output);
             if (k < legs.length - 1) put(key, 'end2', `barrel:${legs[k].at || ''}`, ends.boxName, across(legs[k + 1]));
             else put(key, 'end2', sig ? gear(sig.to, ends.boxName) : `box:${link.box.id}`, ends.boxName, ends.input, of);
-            const spare = (link.r && link.r.backup) || String(link.boxNote || '').startsWith('backup of ');
+            const spare = (link.r && link.r.backup) || (!!link.box && this._bfBoxBacksUp(link.box));
             if (!spare) out.get(key).backup = false;
         };
         const { cables, groups } = this._bfdRuns(this._bfProcessors(false));
@@ -178,7 +184,7 @@ class _CableLabels {
         const units = (end) => {
             const list = [...end.values()];
             const same = (u) => list.filter(x => x.name === u.name).length > 1;
-            return list.map(u => ({ name: same(u) && u.of ? `${u.name} of ${u.of}` : u.name, ports: u.ports }))
+            return list.map(u => ({ name: same(u) && u.of ? _t('{box} of {processor}', { box: u.name, processor: u.of }) : u.name, ports: u.ports }))
                 .sort((a, b) => this._pullNaturalCompare(a.name, b.name));
         };
         const text = (list) => list.map(u => (u.ports.length ? `${u.name} (${this.fiberPortRunText(u.ports)})` : u.name));
@@ -200,7 +206,7 @@ class _CableLabels {
             const parts = run === ports.join(', ') ? this._cableLabelFold(ports) : [{ text: run, count: ports.length }];
             const kept = parts.length > 4 ? parts.slice(0, 3) : parts;
             const more = parts.slice(kept.length).reduce((n, p) => n + p.count, 0);
-            const said = [...kept.map(p => p.text), ...(more ? [`+${more} more`] : [])].join(', ');
+            const said = [...kept.map(p => p.text), ...(more ? [_t('+{n} more', { n: more })] : [])].join(', ');
             return { items: [said ? `${name} (${said})` : name], counts: [1] };
         }
         const many = new Map();
@@ -246,6 +252,12 @@ class _CableLabels {
             }
         }
         return parts.filter(p => !gone.has(p));
+    }
+
+    // The language the labels are in: the one the show's binder names, else
+    // the app's own ('').
+    _cableLabelLanguage() {
+        return this.binderChoices().lang || '';
     }
 
     // ---- the choices, kept with the show --------------------------------------
@@ -360,15 +372,18 @@ class _CableLabels {
             this._cableLabelSheets = await fetch('/api/cable-labels/sheets')
                 .then(r => (r.ok ? r.json() : null)).catch(() => null);
         }
+        // (a language that could not be fetched: the labels are in English)
+        await lrdI18n.ready(this._cableLabelLanguage());
         if (this.isCableLabelsOpen()) await this._readCableLabels(true);
     }
 
     // The show read into the window: its cables and its choices.
     _readCableLabels(opening = false) {
-        const records = this.cableLabelRecords();
+        const lang = this._cableLabelLanguage();
+        const records = this._inPaperLanguage({ lang }, () => this.cableLabelRecords());
         const choices = this.cableLabelChoices();
         if (!(this._cableLabelSheets || []).some(s => s.id === choices.sheet)) choices.sheet = DEFAULT_SHEET;
-        this._cableLabels = { records, choices, layout: null };
+        this._cableLabels = { records, choices, lang, layout: null };
         choices.start = Math.min(choices.start, this._cableLabelsPerPage());
         if (opening) {
             const by = {};
@@ -376,7 +391,7 @@ class _CableLabels {
             sendClientLog('cable_labels_open', by);
         }
         const show = document.getElementById('cable-labels-show');
-        if (show) show.textContent = this.project.name || 'Untitled Project';
+        if (show) show.textContent = this.project.name || _t('Untitled Project');
         document.getElementById('cable-labels-sheet').innerHTML = (this._cableLabelSheets || [])
             .map(s => `<option value="${esc(s.id)}">${esc(s.name)}</option>`).join('');
         this._syncCableLabelStart();
@@ -433,7 +448,7 @@ class _CableLabels {
         at('kinds').innerHTML = KINDS.map(([k, , words]) => {
             const n = w.records.filter(r => r.group === k).length;
             return `<label class="${n ? '' : 'cl-none'}"><input type="checkbox" data-kind="${k}" id="cable-labels-kind-${k}"`
-                + `${w.choices.kinds[k] && n ? ' checked' : ''}${n ? '' : ' disabled'}><span>${words}</span><b>${n}</b></label>`;
+                + `${w.choices.kinds[k] && n ? ' checked' : ''}${n ? '' : ' disabled'}><span>${esc(_t(words))}</span><b>${n}</b></label>`;
         }).join('');
         at('sheet').value = w.choices.sheet;
         at('none').disabled = !printed.length;
@@ -451,22 +466,26 @@ class _CableLabels {
             if (this._cableLabels !== w || w.ask !== ask) return;
         }
         w.layout = laid;
-        const empty = !w.records.length ? 'This show has no cables to label yet. Data cables, snakes, fiber and power multis get labels once they are on the show.'
-            : !shown.length ? 'Nothing to label: check a kind of cable on the left.'
-                : !printed.length ? 'Nothing to label: every cable is left out. Click one below to put it back.'
-                    : !laid ? 'The sheets could not be drawn. Check that the app is still running, then open this window again.' : '';
+        const empty = !w.records.length ? _t('This show has no cables to label yet. Data cables, snakes, fiber and power multis get labels once they are on the show.')
+            : !shown.length ? _t('Nothing to label: check a kind of cable on the left.')
+                : !printed.length ? _t('Nothing to label: every cable is left out. Click one below to put it back.')
+                    : !laid ? _t('The sheets could not be drawn. Check that the app is still running, then open this window again.') : '';
         at('sheets').innerHTML = empty ? `<div class="cl-empty">${esc(empty)}</div>` : this._cableLabelSheetsHtml(laid, printed);
         const out = shown.filter(r => !printed.includes(r));
         at('out').style.display = out.length ? '' : 'none';
-        at('out').innerHTML = out.length ? `<div class="cl-out-head">Left out: ${count(out.length, 'cable')}. Click one to put it back.</div>`
-            + `<div class="cl-out-list">${out.map(r => `<button type="button" class="cl-out" data-cable="${esc(r.key)}" title="Put ${esc(r.name)} back">`
+        at('out').innerHTML = out.length ? `<div class="cl-out-head">${esc(_tn('Left out: {n} cable. Click one to put it back.', 'Left out: {n} cables. Click one to put it back.', out.length, { n: figure(out.length) }))}</div>`
+            + `<div class="cl-out-list">${out.map(r => `<button type="button" class="cl-out" data-cable="${esc(r.key)}" title="${_h('Put {cable} back', { cable: r.name })}">`
                 + `<b>${esc(r.name)}</b><span>${esc([r.group === 'fiber' ? r.end2 : r.screen, r.length].filter(Boolean).join(' · '))}</span></button>`).join('')}</div>` : '';
-        at('count').textContent = laid ? `${count(printed.length, 'cable')}, ${count(printed.length * 2, 'label')}, ${count(laid.pages.length, 'sheet')}`
-            : 'No labels to print';
+        at('count').textContent = laid ? [cableCount(printed.length),
+            _tn('{n} label', '{n} labels', printed.length * 2, { n: figure(printed.length * 2) }),
+            _tn('{n} sheet', '{n} sheets', laid.pages.length, { n: figure(laid.pages.length) })].join(', ')
+            : _t('No labels to print');
         const missing = (laid && laid.missing) || [];
         at('missing').style.display = missing.length ? '' : 'none';
-        at('missing').textContent = missing.length
-            ? `The PDF has no letters for part of ${missing.slice(0, 3).join(', ')}${missing.length > 3 ? ` and ${missing.length - 3} more` : ''}: they print as ?. The spreadsheet has them in full.` : '';
+        const names = missing.slice(0, 3).join(', ');
+        at('missing').textContent = !missing.length ? '' : missing.length > 3
+            ? _t('The PDF has no letters for part of {names} and {n} more: they print as ?. The spreadsheet has them in full.', { names, n: missing.length - 3 })
+            : _t('The PDF has no letters for part of {names}: they print as ?. The spreadsheet has them in full.', { names });
         // (a label pressed from the keyboard keeps the keyboard, wherever it went)
         const again = focused && at('pane').querySelector(`[data-cable="${CSS.escape(focused)}"]`);
         if (again) again.focus({ preventScroll: true });
@@ -475,10 +494,10 @@ class _CableLabels {
     }
 
     _postCableLabels(url, records, more = {}) {
-        const c = this._cableLabels.choices;
+        const { choices: c, lang } = this._cableLabels;
         return fetch(url, {
             method: 'POST', headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ sheet: c.sheet, start: c.start, labels: records, ...more }),
+            body: JSON.stringify({ sheet: c.sheet, start: c.start, labels: records, ...(lang ? { lang } : {}), ...more }),
         });
     }
 
@@ -492,19 +511,19 @@ class _CableLabels {
             const free = slots.map((s, n) => {
                 if (taken.has(n)) return '';
                 if (i || n >= laid.start - 1) return box(s, 'cl-blank');
-                return `<g class="cl-used" data-start="${n + 1}" tabindex="0" role="button" aria-label="Start at label ${n + 1}">`
-                    + `<title>Used. Click to start here, at label ${n + 1}.</title>${box(s, 'cl-box')}`
-                    + `<text x="${s[0] + s[2] / 2}" y="${s[1] + s[3] / 2 + 4}" text-anchor="middle" font-size="11">used</text></g>`;
+                return `<g class="cl-used" data-start="${n + 1}" tabindex="0" role="button" aria-label="${_h('Start at label {n}', { n: n + 1 })}">`
+                    + `<title>${_h('Used. Click to start here, at label {n}.', { n: n + 1 })}</title>${box(s, 'cl-box')}`
+                    + `<text x="${s[0] + s[2] / 2}" y="${s[1] + s[3] / 2 + 4}" text-anchor="middle" font-size="11">${esc(_tc('used', 'a label spot'))}</text></g>`;
             }).join('');
             const labels = cells.map(c => {
                 const r = printed[c.cable];
-                return `<g class="cl-label" data-cable="${esc(r.key)}" tabindex="0" role="button" aria-label="Leave out ${esc(r.name)}">`
-                    + `<title>Click to leave out ${esc(r.name)}</title>${box([c.x, c.y, c.width, c.height], 'cl-box')}`
+                return `<g class="cl-label" data-cable="${esc(r.key)}" tabindex="0" role="button" aria-label="${_h('Leave out {cable}', { cable: r.name })}">`
+                    + `<title>${_h('Click to leave out {cable}', { cable: r.name })}</title>${box([c.x, c.y, c.width, c.height], 'cl-box')}`
                     + c.texts.map(t => `<text x="${t.x}" y="${t.y}" font-size="${t.size}"${t.bold ? ' font-weight="700"' : ''}`
                         + ` textLength="${t.width}" lengthAdjust="spacingAndGlyphs">${esc(t.text)}</text>`).join('') + '</g>';
             }).join('');
             return `<figure class="cl-sheet"><svg viewBox="0 0 ${pw} ${ph}">${free}${labels}</svg>`
-                + `<figcaption>Sheet ${i + 1} of ${laid.pages.length}</figcaption></figure>`;
+                + `<figcaption>${_h('Sheet {n} of {total}', { n: i + 1, total: laid.pages.length })}</figcaption></figure>`;
         }).join('');
     }
 
@@ -524,19 +543,19 @@ class _CableLabels {
             const response = await this._postCableLabels('/api/export/cable-labels', printed, { format, project_name: name });
             if (!response.ok) {
                 const said = await response.json().catch(() => ({}));
-                throw new Error(said.error || 'The cable labels could not be made');
+                throw new Error(_tError(said, _t('The cable labels could not be made')));
             }
             const saved = await this.saveBlobWithPicker(await response.blob(), `${name}-cable-labels.${format}`,
                                                         format === 'csv' ? 'text/csv' : 'application/pdf');
             if (status && saved && saved.saved) {
-                status.textContent = 'Export complete!';
-                setTimeout(() => { status.textContent = 'Ready'; }, 3000);
+                status.textContent = _t('Export complete!');
+                setTimeout(() => { status.textContent = _t('Ready'); }, 3000);
             }
             return saved;
         } catch (error) {
             console.error('cable labels export error:', error);
             sendClientLog('export_failed', { message: error.message, format: `cable-labels-${format}` });
-            if (status) status.textContent = 'Export failed!';
+            if (status) status.textContent = _t('Export failed!');
             if (typeof this._toast === 'function') this._toast(error.message, true, 6000);
             return null;
         } finally {

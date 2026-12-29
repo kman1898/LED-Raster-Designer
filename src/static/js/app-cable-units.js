@@ -180,6 +180,19 @@ export function breakCableLength(length, stock) {
     return pieces.sort((a, b) => b - a);
 }
 
+// What a length field says of text that is no length, by what the length is
+// of (readTypedLength's noun); a fiber's kind ("TAC") goes in as a name.
+const NOT_A_LENGTH = {
+    cable: _tk(`"{typed}" is not a length. Type the cable's length in {unit}, like {example}.`),
+    'patch cable': _tk(`"{typed}" is not a length. Type the patch cable's length in {unit}, like {example}.`),
+    extension: _tk(`"{typed}" is not a length. Type the extension's length in {unit}, like {example}.`),
+    fiber: _tk(`"{typed}" is not a length. Type the fiber's length in {unit}, like {example}.`),
+    snake: _tk(`"{typed}" is not a length. Type the snake's length in {unit}, like {example}.`),
+    'Cat snake': _tk(`"{typed}" is not a length. Type the Cat snake's length in {unit}, like {example}.`),
+    'home run': _tk(`"{typed}" is not a length. Type the home run's length in {unit}, like {example}.`),
+    'power in cable': _tk(`"{typed}" is not a length. Type the power in cable's length in {unit}, like {example}.`),
+};
+
 class _CableUnits {
 
     // ---- the unit --------------------------------------------------------
@@ -208,7 +221,7 @@ class _CableUnits {
 
     // "feet" / "meters" - what a sentence says.
     cableUnitWord(unit) {
-        return this.cableUnitAbbr(unit) === 'm' ? 'meters' : 'feet';
+        return this.cableUnitAbbr(unit) === 'm' ? _t('meters') : _t('feet');
     }
 
     // A figure as text: whole numbers bare, else to one decimal in feet
@@ -286,13 +299,15 @@ class _CableUnits {
         const read = this.parseTypedCableLength(value);
         const text = String(value == null ? '' : value).trim();
         if (read.bad) {
-            this._sayTypedLength(`"${text}" is not a length. Type the ${noun}'s length in `
-                + `${this.cableUnitWord()}, like ${this.cableUnit() === 'm' ? '30' : '100'}.`);
+            const v = { typed: text, unit: this.cableUnitWord(), example: this.cableUnit() === 'm' ? '30' : '100' };
+            this._sayTypedLength(NOT_A_LENGTH[noun] ? _t(NOT_A_LENGTH[noun], v)
+                : _t(`"{typed}" is not a length. Type the {cable}'s length in {unit}, like {example}.`, { ...v, cable: noun }));
             return { ok: false, n: null };
         }
         if (read.from) {
-            this._sayTypedLength(`${text} is ${this.cableLengthWords(read.n)} `
-                + `in this ${this.cableUnitWord()} show.`);
+            const v = { typed: text, length: this.cableLengthWords(read.n) };
+            this._sayTypedLength(this.cableUnit() === 'm' ? _t('{typed} is {length} in this meters show.', v)
+                : _t('{typed} is {length} in this feet show.', v));
         }
         return { ok: true, n: read.n };
     }
@@ -400,7 +415,7 @@ class _CableUnits {
     cableStockHint(n, kind, unit) {
         const text = this.cableStockText(n, kind, unit);
         if (!text || text === this.cableLengthText(n, unit)) return '';
-        return ` Pulled as ${text} from this show's cable stock.`;
+        return ` ${_t("Pulled as {length} from this show's cable stock.", { length: text })}`;
     }
 
     // Millimeters in one unit of the show's (a measured distance divides
@@ -503,7 +518,7 @@ class _CableUnits {
     // What the change asks when the show already holds lengths.
     cableUnitChangeQuestion(unit, count) {
         const to = this.cableUnitAbbr(unit);
-        return `Change this show's cable lengths to ${this.cableUnitWord(to)}?\n\n`
+        return `${to === 'm' ? _t("Change this show's cable lengths to meters?") : _t("Change this show's cable lengths to feet?")}\n\n`
             + this._typedCableLengthsNote(to, count);
     }
 
@@ -511,17 +526,16 @@ class _CableUnits {
     _typedCableLengthsNote(unit, count) {
         const from = this.cableUnit();
         const to = this.cableUnitAbbr(unit);
-        const lengths = count === 1 ? '1 cable length' : `${count} cable lengths`;
-        return `The ${lengths} already typed keep their numbers: `
-            + `25 ${from} becomes 25 ${to}. Check them after. `
-            + 'Long jumpers are measured again.';
+        return _tn('The {n} cable length already typed keeps its number: 25 {from} becomes 25 {to}. Check it after. Long jumpers are measured again.',
+            'The {n} cable lengths already typed keep their numbers: 25 {from} becomes 25 {to}. Check them after. Long jumpers are measured again.',
+            count, { from, to });
     }
 
     // What a Preferences save asks when its new unit is not the open
     // show's: one question, the typed lengths' note folded in.
     cableUnitPreferenceQuestion(unit, count) {
         const to = this.cableUnitAbbr(unit);
-        const ask = `Also switch the open show to ${this.cableUnitWord(to)}?`;
+        const ask = to === 'm' ? _t('Also switch the open show to meters?') : _t('Also switch the open show to feet?');
         return count > 0 ? `${ask}\n\n${this._typedCableLengthsNote(to, count)}` : ask;
     }
 
@@ -539,7 +553,7 @@ class _CableUnits {
         if (to === this.normalizeCableUnit(previous) || to === this.cableUnit()) return false;
         const count = this.typedCableLengthCount();
         const yes = await this.appConfirm(this.cableUnitPreferenceQuestion(to, count),
-            { id: 'cable-unit-offer-modal', title: 'Cable lengths' });
+            { id: 'cable-unit-offer-modal', title: _t('Cable lengths') });
         if (!yes) return false;
         return this.setCableUnit(to, false);
     }
@@ -563,7 +577,7 @@ class _CableUnits {
         const count = this.typedCableLengthCount();
         if (ask && count > 0) {
             return this.appConfirm(this.cableUnitChangeQuestion(to, count),
-                { id: 'cable-unit-change-modal', title: 'Cable lengths' }).then(yes => {
+                { id: 'cable-unit-change-modal', title: _t('Cable lengths') }).then(yes => {
                 if (yes) return this._switchCableUnit(to);
                 this.syncCableUnitControls();
                 return false;

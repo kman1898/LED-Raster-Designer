@@ -19,9 +19,11 @@ else:
 if BASE_DIR not in sys.path:
     sys.path.insert(0, BASE_DIR)
 
+import i18n
 from launcher_settings import (
     load_settings, save_settings, get_network_interfaces, set_run_at_login,
-    get_ssl_context, regenerate_ssl_certs, get_available_browsers, open_url
+    get_ssl_context, regenerate_ssl_certs, get_available_browsers, open_url,
+    follow_language, tr
 )
 
 # Global reference to socketio for server restart
@@ -136,13 +138,13 @@ def run_menubar(settings):
                 item.state = 1 if ip == current_iface else 0
                 iface_items.append(item)
 
-            network_menu = rumps.MenuItem('Network')
+            network_menu = rumps.MenuItem(tr(i18n.say('Network')))
             for item in iface_items:
                 network_menu.add(item)
 
             # Port item
             port = self.settings.get('port', 8050)
-            port_item = rumps.MenuItem(f'Port: {port}', callback=self._change_port)
+            port_item = rumps.MenuItem(tr(i18n.say('Port: {port}', port=port)), callback=self._change_port)
 
             # HTTPS toggle
             https_item = rumps.MenuItem('HTTPS (SSL)', callback=self._toggle_https)
@@ -152,28 +154,29 @@ def run_menubar(settings):
             protocol = 'https' if self.settings.get('https_enabled', False) else 'http'
             host = self.settings.get('interface', '127.0.0.1')
             display_host = host if host != '0.0.0.0' else '127.0.0.1'
-            status_item = rumps.MenuItem(f'Running on {protocol}://{display_host}:{port}')
+            status_item = rumps.MenuItem(
+                tr(i18n.say('Running on {url}', url=f'{protocol}://{display_host}:{port}')))
             status_item.set_callback(None)
 
             # Browser selection submenu
             current_browser = self.settings.get('browser', 'default')
-            browser_menu = rumps.MenuItem('Open With')
+            browser_menu = rumps.MenuItem(tr(i18n.say('Open With')))
             for key, label in get_available_browsers():
                 b_item = rumps.MenuItem(label, callback=self._make_browser_callback(key))
                 b_item.state = 1 if key == current_browser else 0
                 browser_menu.add(b_item)
 
-            open_on_launch = rumps.MenuItem('Open Browser on Launch',
+            open_on_launch = rumps.MenuItem(tr(i18n.say('Open Browser on Launch')),
                                             callback=self._toggle_open_on_launch)
             open_on_launch.state = 1 if self.settings.get('open_browser_on_launch', False) else 0
 
             # Toggles
-            run_login = rumps.MenuItem('Run at Login', callback=self._toggle_run_at_login)
+            run_login = rumps.MenuItem(tr(i18n.say('Run at Login')), callback=self._toggle_run_at_login)
             run_login.state = 1 if self.settings.get('run_at_login', False) else 0
 
             self.menu.clear()
             self.menu = [
-                rumps.MenuItem('Open in Browser', callback=self._open_browser),
+                rumps.MenuItem(tr(i18n.say('Open in Browser')), callback=self._open_browser),
                 browser_menu,
                 open_on_launch,
                 None,  # separator
@@ -185,7 +188,7 @@ def run_menubar(settings):
                 None,  # separator
                 run_login,
                 None,  # separator
-                rumps.MenuItem('Quit LED Raster Designer', callback=self._quit_app),
+                rumps.MenuItem(tr(i18n.say('Quit LED Raster Designer')), callback=self._quit_app),
             ]
 
         def _open_browser(self, _):
@@ -222,19 +225,19 @@ def run_menubar(settings):
                 self._build_menu()
                 rumps.notification(
                     'LED Raster Designer',
-                    'Network interface changed',
-                    f'Server restarted on {ip}',
+                    tr(i18n.say('Network interface changed')),
+                    tr(i18n.say('Server restarted on {ip}', ip=ip)),
                 )
             return callback
 
         def _change_port(self, sender):
             """Prompt for a new port number."""
             response = rumps.Window(
-                message='Enter a port number (1024-65535):',
-                title='Change Port',
+                message=tr(i18n.say('Enter a port number (1024-65535):')),
+                title=tr(i18n.say('Change Port')),
                 default_text=str(self.settings.get('port', 8050)),
-                ok='Change',
-                cancel='Cancel',
+                ok=tr(i18n.say('Change')),
+                cancel=tr(i18n.say('Cancel')),
                 dimensions=(200, 24),
             ).run()
 
@@ -249,20 +252,20 @@ def run_menubar(settings):
                         self._build_menu()
                         rumps.notification(
                             'LED Raster Designer',
-                            'Port changed',
-                            f'Server restarted on port {new_port}',
+                            tr(i18n.say('Port changed')),
+                            tr(i18n.say('Server restarted on port {port}', port=new_port)),
                         )
                     else:
                         rumps.notification(
                             'LED Raster Designer',
-                            'Invalid port',
-                            'Port must be between 1024 and 65535.',
+                            tr(i18n.say('Invalid port')),
+                            tr(i18n.say('Port must be between 1024 and 65535.')),
                         )
                 except ValueError:
                     rumps.notification(
                         'LED Raster Designer',
-                        'Invalid port',
-                        'Please enter a valid number.',
+                        tr(i18n.say('Invalid port')),
+                        tr(i18n.say('Please enter a valid number.')),
                     )
 
         def _toggle_https(self, sender):
@@ -284,8 +287,8 @@ def run_menubar(settings):
                     save_settings(self.settings)
                     rumps.notification(
                         'LED Raster Designer',
-                        'HTTPS setup failed',
-                        str(e),
+                        tr(i18n.say('HTTPS setup failed')),
+                        tr(e.args[0]) if e.args else '',
                     )
                     return
 
@@ -295,8 +298,8 @@ def run_menubar(settings):
             protocol = 'HTTPS' if enabled else 'HTTP'
             rumps.notification(
                 'LED Raster Designer',
-                f'{protocol} enabled',
-                f'Server restarted with {protocol}',
+                tr(i18n.say('{protocol} enabled', protocol=protocol)),
+                tr(i18n.say('Server restarted with {protocol}', protocol=protocol)),
             )
 
         def _toggle_run_at_login(self, sender):
@@ -315,6 +318,11 @@ def run_menubar(settings):
             rumps.quit_application()
             os._exit(0)
 
+    def language_changed():
+        from PyObjCTools import AppHelper
+        AppHelper.callAfter(app._build_menu)
+
+    follow_language(settings, language_changed)
     app = LEDRasterDesignerApp()
     app.run()
 

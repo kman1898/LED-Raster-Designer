@@ -12,6 +12,7 @@ import io
 from flask import Blueprint, request, jsonify, send_file
 
 import cable_labels
+import i18n
 import pull_sheet
 from app import log_event
 
@@ -19,12 +20,14 @@ cable_labels_bp = Blueprint('cable_labels', __name__)
 
 
 def _asked():
-    """(labels, sheet id, start) off the request, or an error to say."""
+    """(labels, sheet id, start, the paper's language) off the request, or an
+    error to say."""
     data = request.get_json(silent=True)
     labels = data.get('labels') if isinstance(data, dict) else None
     if not isinstance(labels, list) or not all(isinstance(x, dict) for x in labels):
         return None, 'labels must be a list of labels'
-    return (labels, data.get('sheet'), data.get('start')), None
+    lang = i18n.known(data.get('lang')) or i18n.page_language()
+    return (labels, data.get('sheet'), data.get('start'), lang), None
 
 
 @cable_labels_bp.route('/api/cable-labels/sheets', methods=['GET'])
@@ -47,10 +50,10 @@ def export_cable_labels():
     asked, error = _asked()
     if error:
         return jsonify({'error': error}), 400
-    labels, sheet, start = asked
+    labels, sheet, start, lang = asked
     data = request.get_json(silent=True)
     if not labels:
-        return jsonify({'error': 'There are no cables to label'}), 400
+        return jsonify({'error': i18n.say('There are no cables to label')}), 400
     name = str(data.get('project_name') or 'Project').strip() or 'Project'
     is_csv = data.get('format') == 'csv'
     details = {'name': name, 'format': 'csv' if is_csv else 'pdf', 'cables': len(labels),
@@ -58,7 +61,8 @@ def export_cable_labels():
     if is_csv:
         body = cable_labels.render_csv(labels)
     else:
-        body, laid = cable_labels.render_pdf(labels, sheet, start, title=f'{name} cable labels')
+        body, laid = cable_labels.render_pdf(labels, sheet, start,
+                                             title=i18n.t('{name} cable labels', lang, name=name), lang=lang)
         details.update(sheet=laid['sheet']['id'], start=laid['start'], pages=len(laid['pages']))
     details['bytes'] = len(body)
     log_event('export_cable_labels', details)

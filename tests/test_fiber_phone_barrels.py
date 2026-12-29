@@ -41,7 +41,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(os.path.dirname(HERE), 'src'))
 sys.path.insert(0, HERE)
 
-from conftest import open_app, settled  # noqa: E402
+from conftest import NODE, open_app, settled  # noqa: E402
 
 BOTH_OFF = {'processor': False, 'breakout': False}
 
@@ -292,7 +292,7 @@ import * as m from '{module}';
 console.log(JSON.stringify([m.FIBER_SIGNAL_TYPE_NAMES, m.fiberSignalTypeName('nonsense'),
     m.fiberSignalTypeName('constructor')]));
 """, encoding='utf-8')
-    out = subprocess.run(['node', str(script)], capture_output=True, text=True, encoding='utf-8', timeout=120)
+    out = subprocess.run([*NODE, str(script)], capture_output=True, text=True, encoding='utf-8', timeout=120)
     assert out.returncode == 0, out.stderr[-2000:]
     names, unknown, odd = json.loads(out.stdout.strip().splitlines()[-1])
     assert names == {t['id']: t['name'] for t in catalog.FIBER_SIGNAL_TYPES}

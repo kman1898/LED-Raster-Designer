@@ -4,9 +4,10 @@ canvas helpers stay in app and are imported here.
 """
 import json
 
-from flask import Blueprint, request, jsonify, make_response, render_template
+from flask import Blueprint, request, jsonify
 
 import app
+import i18n
 import log_diff
 import port_assignment
 from app import _find_canvas, _mirror_active_canvas_to_root, canvas_size_text, _next_canvas_color, _next_canvas_id, _next_canvas_workspace_position, _next_duplicate_canvas_name, log_event, socketio
@@ -355,7 +356,7 @@ def output_display():
         'canvas': request.args.get('canvas', ''),
         'view': request.args.get('view', ''),
     })
-    response = make_response(render_template('output.html'))
+    response = i18n.render_page('output.html')
     response.headers['Cache-Control'] = 'no-cache, no-store, must-revalidate'
     response.headers['Pragma'] = 'no-cache'
     response.headers['Expires'] = '0'
