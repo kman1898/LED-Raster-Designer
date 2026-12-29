@@ -4099,6 +4099,7 @@
   "Sheet": "Hoja",
   "sheet": "hoja",
   "Sheet 1.1: the show map with the positions and the show totals, and the CONTENTS of every sheet (on 1.2 of its own when it is too long to stand beside the map).": "Hoja 1.1: el mapa del show con las posiciones y los totales del show, y el CONTENIDO con todas las hojas (en una hoja 1.2 propia cuando es demasiado largo para ir junto al mapa).",
+  "Sheet @@ labels": "Hoja",
   "Sheet Number": "Número de hoja",
   "Sheet {n} of {total}": "Hoja {n} de {total}",
   "Sheets": "Hojas",

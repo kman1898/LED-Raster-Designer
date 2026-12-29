@@ -4099,6 +4099,7 @@
   "Sheet": ["index.html"],
   "sheet": ["app-binder.js"],
   "Sheet 1.1: the show map with the positions and the show totals, and the CONTENTS of every sheet (on 1.2 of its own when it is too long to stand beside the map).": ["index.html"],
+  "Sheet @@ labels": ["index.html"],
   "Sheet Number": ["app-binder.js"],
   "Sheet {n} of {total}": ["app-cable-labels.js"],
   "Sheets": ["index.html"],

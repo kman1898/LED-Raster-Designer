@@ -500,15 +500,16 @@ def test_lines_end_inside_text_without_spaces():
         const same = ['TOWER 1', "25' TRUE1", '전원 회로 케이블', 'Écran n° 2', '', '2fer · 3φ'];
         console.log(JSON.stringify({
             same: same.map(t => [lrdI18n.breaks(t.split(' ')).join(' '), lrdI18n.pieces(t), wrap(t, 99).join('|')]), input: same,
-            ja: lrdI18n.pieces('電源（主）の「ケーブル」、10本。'), mixed: lrdI18n.pieces('NovaStar用カード'), zh: wrap('电源线缆数量 Circuit 1 和备用', 5),
+            ja: lrdI18n.pieces('電源（主）の「ケーブル」、10本。'), words: ['数量', '長さなし', 'TRUE1ケーブル', '電源線', '10回路'].map(lrdI18n.pieces), mixed: lrdI18n.pieces('NovaStar用カード'), zh: wrap('电源线缆数量 Circuit 1 和备用', 5),
             whole: ['電源ケーブル Circuit 1 用、10本', '电源 A'].map(t => [t, wrap(t, 99), lrdI18n.pieces(t).join('')]),
             lines: [lrdI18n.joinLines(['電源', '回路', 'Circuit', '1']), lrdI18n.joinLines(['a', 'b c'])] }));"""
     run = subprocess.run([*NODE, '-e', script], capture_output=True, text=True, encoding='utf-8', check=True)
     out = json.loads(run.stdout)
     assert out['same'] == [[t, [t], t] for t in out['input']]
-    assert out['ja'] == ['電', '源', '（主）', 'の', '「ケー', 'ブ', 'ル」、', '10本。']
-    assert out['mixed'] == ['NovaStar', '用', 'カー', 'ド']
-    assert out['zh'] == ['电源线缆数', '量', 'Circuit', '1 和备用']
+    assert out['ja'] == ['電源', '（主）', 'の', '「ケーブル」、', '10本。']
+    assert out['mixed'] == ['NovaStar', '用カード']
+    assert out['zh'] == ['电源线缆', '数量', 'Circuit', '1 和备用']
+    assert out['words'] == [['数量'], ['長さなし'], ['TRUE1', 'ケーブル'], ['電源線'], ['10回路']]
     assert out['whole'] == [[t, [t], t] for t, _w, _p in out['whole']]
     assert out['lines'] == ['電源回路 Circuit 1', 'a b c']
 
