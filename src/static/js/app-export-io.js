@@ -1202,7 +1202,7 @@ class _ExportIo {
             // in Downloads would read as saved there.
             if (opts.save) {
                 if (typeof this._toast === 'function') {
-                    this._toast('The show was not saved. The app could not write the file there. Try another folder.', true, 9000);
+                    this._toast(_t('The show was not saved. The app could not write the file there. Try another folder.'), true, 9000);
                 }
                 return { saved: false, cancelled: false, path: null, how: 'native' };
             }

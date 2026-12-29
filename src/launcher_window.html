@@ -140,6 +140,9 @@
   html:not([lang="en"]) .divider { margin: 9px 0 8px; }
   html:not([lang="en"]) .toggles { gap: 8px 14px; }
   html:not([lang="en"]) .btn-ghost { padding: 0 13px; }
+  /* room beside every button's word, Save's too, in a wide font */
+  html:not([lang="en"]) .ask-buttons .btn { padding: 0 8px; }
+  html[lang="ko"] body { word-break: keep-all; }
 </style>
 </head>
 <body>
@@ -210,7 +213,9 @@
     <div class="ask-title" id="quit-ask-title">Save changes?</div>
     <div class="ask-text">Save the changes to the show before the app quits? If you don't save, your
       changes are lost. Any connected tablets and computers will disconnect.</div>
-    <div class="ask-note" id="quit-ask-note" role="status"></div>
+    <div class="ask-note" id="quit-ask-note" role="status"
+      data-tr-choose="Choose where to save the show in the save window."
+      data-tr-failed="The show was not saved, so the app did not quit."></div>
     <div class="ask-buttons">
       <button class="btn btn-primary" id="quit-ask-save" onclick="saveAndQuit()">Save</button>
       <button class="btn btn-ghost" id="quit-ask-quit" onclick="api('quit')">Don't Save</button>
@@ -266,6 +271,9 @@
   function quitNote(text) {
     document.getElementById('quit-ask-note').textContent = text;
   }
+  function quitWord(name) {
+    return word(document.getElementById('quit-ask-note').getAttribute('data-tr-' + name));
+  }
   function saveAndQuit() {
     if (quitSaving || !(window.pywebview && window.pywebview.api && window.pywebview.api.save_and_quit)) return;
     var buttons = document.querySelectorAll('#quit-ask .btn');
@@ -277,11 +285,11 @@
     };
     quitSaving = true;
     buttons.forEach(function (b) { b.disabled = true; });
-    quitNote('Choose where to save the show in the save window.');
+    quitNote(quitWord('choose'));
     window.pywebview.api.save_and_quit().then(function (r) {
       if (!r || !r.ok) done((r && r.note) || '');
     }, function () {
-      done('The show was not saved, so the app did not quit.');
+      done(quitWord('failed'));
     });
   }
   document.addEventListener('keydown', function (e) {

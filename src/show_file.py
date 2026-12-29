@@ -25,6 +25,7 @@ import threading
 import time
 
 import app
+import i18n
 from app import log_event, socketio
 
 # The power rules a show this build writes is laid out by, stamped in every
@@ -417,7 +418,7 @@ def file_name(name):
     return re.sub(r'^[\s.]+|[\s.]+$', '', clean) or 'untitled'
 
 
-MSG_NO_SAVE_WINDOW = 'The save window did not open. Save from the File menu in the designer instead.'
+MSG_NO_SAVE_WINDOW = i18n.say('The save window did not open. Save from the File menu in the designer instead.')
 
 
 def save_show():
@@ -442,7 +443,8 @@ def save_show():
         routes_dialog.write_to_disk(path, text.encode('utf-8', 'replace'))
     except Exception as exc:
         log_event('save_show_failed', {'path': path, 'error': f'{type(exc).__name__}: {exc}'})
-        return {'ok': False, 'error': getattr(exc, 'strerror', None) or str(exc)}
+        why = exc.args[0] if exc.args and isinstance(exc.args[0], i18n.Said) else str(exc)
+        return {'ok': False, 'error': getattr(exc, 'strerror', None) or why}
     note_saved(json.loads(text), path, mine['held'])
     with _lock:
         kept = _state['kept']

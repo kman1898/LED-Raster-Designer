@@ -235,6 +235,8 @@ def test_every_binder_page_fits(e2e_server, pw_browser, server_project_guard, la
     touching = TOUCH_JS.replace("if (p.kind !== 'fiber') return;", '')
     assert touching != TOUCH_JS
     pg = _show(pw_browser, e2e_server, lang)
+    # measured in the fonts the paper is printed in (paper-fonts.js)
+    pg.evaluate("async () => { await window.app._paperFontsReady(); lrdPaperFonts.use(); }")
     try:
         for mode in ('full', 'simple'):
             opts = _opts(mode=mode, facts=True, simpleMaps=True, groupSheets={})

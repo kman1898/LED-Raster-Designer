@@ -568,7 +568,7 @@ def write_to_disk(file_path, content):
         f.write(content)
     size = os.path.getsize(file_path)
     if size != len(content):
-        raise OSError(f'only {size} of {len(content)} bytes were written')
+        raise OSError(i18n.say('only {size} of {total} bytes were written', size=size, total=len(content)))
     return size
 
 
