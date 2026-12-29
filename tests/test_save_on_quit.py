@@ -374,9 +374,11 @@ def pages(e2e_server, pw_browser, server_project_guard, windows, monkeypatch, tm
     it = types.SimpleNamespace(open=open_page, context=context, windows=windows, api=api, quits=quits,
                                file=tmp_path / 'Show.json')
     pg = it.page = open_page()
-    pg.evaluate("() => { const a = window.app; a.createNewProject(); }")
-    pg.wait_for_function("() => window.app.project.name === 'Untitled Project'"
-                         " && window.app.project.layers.length === 1", timeout=10000)
+    # (the show already open can be an untitled one of one screen too, and a
+    # save made before the new one came is refused as another show's)
+    mark = pg.evaluate("() => { const a = window.app, n = a._showReplaceMark(); a.createNewProject(); return n; }")
+    pg.wait_for_function("(n) => window.app._replacedSince(n) && window.app.project.name === 'Untitled Project'"
+                         " && window.app.project.layers.length === 1", arg=mark, timeout=10000)
     _settle(pg)
     windows.answer = it.file
     assert _save(pg)['saved'] is True
