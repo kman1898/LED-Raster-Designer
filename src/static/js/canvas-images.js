@@ -595,7 +595,7 @@ Object.assign(CanvasRenderer.prototype, {
             dynamicLines.push(window.app.project.name || 'Untitled Project');
         }
         if (layer.showDate) {
-            dynamicLines.push(new Date().toLocaleDateString());
+            dynamicLines.push(new Date().toLocaleDateString(lrdI18n.dateLocale()));
         }
         // v0.8 Slice 10: dynamic data/power stats now honor a per-layer
         // scope: 'canvas' (text layer's parent canvas), 'project' (all

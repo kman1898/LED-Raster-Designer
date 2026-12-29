@@ -93,7 +93,7 @@
         <div id="menu-bar">
             <div class="menu-item" data-menu="file">File</div>
             <div class="menu-item" data-menu="edit">Edit</div>
-            <div class="menu-item" data-menu="view">View</div>
+            <div class="menu-item" data-menu="view" data-context="menu">View</div>
             <div class="menu-item" data-menu="help">Help</div>
         </div>
 
@@ -2504,7 +2504,7 @@
                                 <button type="button" id="idm-pad-cabinet" class="btn idm-toggle" aria-pressed="false" data-tooltip="Cabinet jump, The arrows move a whole cabinet at a time, like Shift with the arrow keys.">Cabinet jump</button>
                                 <button type="button" id="idm-pad-clear" class="btn" data-tooltip="Clear highlight, Take the highlight off the wall (Esc).">Clear highlight</button>
                             </div>
-                            <button type="button" id="idm-pad-mark" class="btn idm-pad-mark" data-tooltip="Mark, Mark the highlighted module, or clear its mark (tap Space). Delete clears its mark too; on this tab it never deletes a screen.">Mark</button>
+                            <button type="button" id="idm-pad-mark" class="btn idm-pad-mark" data-tooltip="Mark, Mark the highlighted module, or clear its mark (tap Space). Delete clears its mark too; on this tab it never deletes a screen." data-context="verb">Mark</button>
                         </div>
                         <!-- A game controller (app-idm-gamepad.js): its buttons,
                              listed while one is connected; nothing shows
@@ -2754,8 +2754,8 @@
                     <div class="panel-content">
                         <div class="qp-styles" id="quick-palette-styles" role="group" aria-label="Palette style" data-tooltip="Style, Tonal matches the default screen colors, Bold carries more color, Split pairs two neighboring hues.">
                             <button type="button" class="qp-style" id="quick-palette-style-tonal" data-style="tonal" aria-pressed="true">Tonal</button>
-                            <button type="button" class="qp-style" id="quick-palette-style-bold" data-style="bold" aria-pressed="false">Bold</button>
-                            <button type="button" class="qp-style" id="quick-palette-style-split" data-style="split" aria-pressed="false">Split</button>
+                            <button type="button" class="qp-style" id="quick-palette-style-bold" data-style="bold" data-context="palette style" aria-pressed="false">Bold</button>
+                            <button type="button" class="qp-style" id="quick-palette-style-split" data-style="split" data-context="palette style" aria-pressed="false">Split</button>
                         </div>
                         <div class="qp-grid" id="quick-palette-swatches" role="group" aria-label="Quick palettes"></div>
                         <div class="info-row qp-hue-row" data-tooltip="Hue, Turn the palettes and the selected screens around the color wheel. Arrow keys move one degree.">
@@ -2992,7 +2992,7 @@
                         <button type="button" data-s3d-view="back" data-tooltip="Back (2), Look at the stage from behind the screens." data-control-tip="Back ({key:viewBack}), Look at the stage from behind the screens.">Back</button>
                         <button type="button" data-s3d-view="left" data-tooltip="Left (3), Look at the stage from the left side." data-control-tip="Left ({key:viewLeft}), Look at the stage from the left side.">Left</button>
                         <button type="button" data-s3d-view="right" data-tooltip="Right (4), Look at the stage from the right side." data-control-tip="Right ({key:viewRight}), Look at the stage from the right side.">Right</button>
-                        <button type="button" data-s3d-view="top" data-tooltip="Top (5), Look straight down on the stage." data-control-tip="Top ({key:viewTop}), Look straight down on the stage.">Top</button>
+                        <button type="button" data-s3d-view="top" data-tooltip="Top (5), Look straight down on the stage." data-control-tip="Top ({key:viewTop}), Look straight down on the stage." data-context="view">Top</button>
                         <button type="button" data-s3d-view="iso" data-tooltip="Iso (6), Look at the stage from above and to one side." data-control-tip="Iso ({key:viewIso}), Look at the stage from above and to one side.">Iso</button>
                         <button type="button" id="s3d-fit" data-tooltip="Fit, Frame every screen in the view (Ctrl/Cmd+Shift+1). Press F to frame the selected screens, or double-click a screen to focus on it." data-control-tip="Fit, Frame every screen in the view ({key:fitToView}). Press {key:frame3d} to frame the selected screens, or double-click a screen to focus on it.">Fit</button>
                         <button type="button" id="s3d-home" data-control-tip="Home ({key:home3d}), Go back to the starting view: in perspective, from the front and a little to one side, every screen in frame." data-tooltip="Home (Home key), Go back to the starting view: in perspective, from the front and a little to one side, every screen in frame.">Home</button>
@@ -3309,7 +3309,7 @@
                             <option value="back">Back</option>
                             <option value="left">Left</option>
                             <option value="right">Right</option>
-                            <option value="top">Top</option>
+                            <option value="top" data-context="view">Top</option>
                             <option value="iso">Iso</option>
                         </select>
                     </div>
@@ -4574,7 +4574,7 @@
                 <table class="sc-table">
                     <tr><td class="sc-key">Enter</td><td>Next (Done on the last step)</td></tr>
                     <tr><td class="sc-key">Esc</td><td>Leave the guide</td></tr>
-                    <tr><td class="sc-key">Back</td><td>Return to the previous step</td></tr>
+                    <tr><td class="sc-key" data-context="guide step">Back</td><td>Return to the previous step</td></tr>
                     <tr><td class="sc-key">↻ Replay</td><td>Play this step again</td></tr>
                     <tr><td class="sc-key">Go to N, then Enter</td><td>Jump to step N</td></tr>
                     <tr><td class="sc-key">Skip</td><td>End the guide</td></tr>

@@ -114,8 +114,9 @@
         if (!template) {
             const words = loaded.get(page);
             const whole = (words === pretending ? [...words.known] : [...words.texts.keys()])
-                .filter(k => !k.includes(PLURAL_SEP) && !k.includes(CONTEXT_SEP));
-            template = new Map(whole.map(k => [words === pretending ? pretend(k) : words.texts.get(k), { text: k }]));
+                .filter(k => !k.includes(PLURAL_SEP));
+            template = new Map(whole.map(k => [k, { text: k.split(CONTEXT_SEP)[0] }])
+                .map(([k, hit]) => [words === pretending ? pretend(hit.text) : words.texts.get(k), hit]));
         }
         return template.get(text);
     }
@@ -166,7 +167,8 @@
         if (now === pretending) s = look(one + PLURAL_SEP + other, english);
         else if (now.texts) {
             const hit = now.texts.get(one + PLURAL_SEP + other);
-            if (hit && typeof hit === 'object') s = hit[now.rule.select(Math.abs(Number(n)) || 0)] || hit.other || english;
+            const form = hit && typeof hit === 'object' && (hit[now.rule.select(Math.abs(Number(n)) || 0)] || hit.other);
+            if (form && typeof form === 'string') s = form;
         }
         const all = values ? { n, ...values } : { n };
         return keep(fill(s, all), english, all);
@@ -327,6 +329,9 @@
         page: () => page,                       // the page's language
         lang: () => now.code,                   // the one in force, for a cache's key
         offered: () => settings.offered || [],
+        // for toLocaleDateString: a date the app writes, as the language in
+        // force has it; in English as the computer has it
+        dateLocale: () => (now.code === 'en' ? undefined : now.code),
         onSwitch: (fn) => { switches.push(fn); },
         pieces, breaks, join, joinLines,        // lines in text without spaces
         seen, pretend,

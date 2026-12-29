@@ -35,20 +35,35 @@ class _MenuBar {
     // every menu (owner, 2026-12-22): on the way to an entry further down,
     // the pointer crosses the rows below, and that closed the list before
     // it got there. Another row with a list of its own takes over at once,
-    // so two never show together.
+    // so two never show together; crossed on the way to the open list, it
+    // waits until the pointer has stayed on it.
     _bindSubmenuHold() {
         if (this._submenuHoldBound) return;
         this._submenuHoldBound = true;
-        let held = null, timer = null;
+        let held = null, timer = null, waiting = null, last = null;
         const drop = () => {
             clearTimeout(timer);
             if (held) held.classList.remove('menu-submenu-held');
-            held = null;
+            if (waiting) waiting.classList.remove('menu-submenu-wait');
+            held = waiting = null;
+        };
+        document.addEventListener('mousemove', (e) => { last = e.clientX; }, { passive: true });
+        // is the pointer on its way across to the open list?
+        const heading = (e) => {
+            const list = held.querySelector(':scope > .menu-submenu');
+            const r = list && last !== null && list.getBoundingClientRect();
+            if (!r || !r.width) return false;
+            return r.left >= e.clientX ? e.clientX > last : r.right <= e.clientX && e.clientX < last;
         };
         this._dropSubmenuHold = drop;      // (a menu that closes lets go of its list)
         document.addEventListener('mouseout', (e) => {
             const row = e.target.closest && e.target.closest('.menu-has-submenu');
             if (!row || (e.relatedTarget && row.contains(e.relatedTarget))) return;
+            if (row === waiting) {       // only crossed: the open list keeps its moment
+                row.classList.remove('menu-submenu-wait');
+                waiting = null;
+                return;
+            }
             drop();
             if (!row.getClientRects().length) return;    // its menu just closed
             held = row;
@@ -56,7 +71,12 @@ class _MenuBar {
             timer = setTimeout(drop, SUBMENU_HOLD_MS);
         });
         document.addEventListener('mouseover', (e) => {
-            if (held && e.target.closest && e.target.closest('.menu-has-submenu')) drop();
+            const row = held && e.target.closest && e.target.closest('.menu-has-submenu');
+            if (!row || row === waiting) return;
+            if (row === held || !heading(e)) { drop(); return; }
+            if (waiting) waiting.classList.remove('menu-submenu-wait');
+            waiting = row;
+            row.classList.add('menu-submenu-wait');
         });
     }
 

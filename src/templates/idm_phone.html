@@ -179,6 +179,9 @@
         .ph-help dl { margin: 6px 0 0; font-size: 17px; }
         .ph-help dt { font-weight: 700; margin-top: 10px; }
         .ph-help dd { margin: 0; color: var(--dim); }
+        /* a line breaks between words, not inside one */
+        html:lang(ja) body { word-break: auto-phrase; overflow-wrap: break-word; }
+        html:lang(ko) body { word-break: keep-all; overflow-wrap: break-word; }
     </style>
 </head>
 <body>
@@ -218,7 +221,7 @@
             <div class="ph-pad">
                 <button type="button" class="ph-btn ph-arrow ph-up" data-ph-move="up" aria-label="Up">&#9650;</button>
                 <button type="button" class="ph-btn ph-arrow ph-left" data-ph-move="left" aria-label="Left">&#9664;</button>
-                <button type="button" id="ph-mark" class="ph-btn ph-mark">Mark</button>
+                <button type="button" id="ph-mark" class="ph-btn ph-mark" data-context="verb">Mark</button>
                 <button type="button" class="ph-btn ph-arrow ph-right" data-ph-move="right" aria-label="Right">&#9654;</button>
                 <button type="button" class="ph-btn ph-arrow ph-down" data-ph-move="down" aria-label="Down">&#9660;</button>
             </div>

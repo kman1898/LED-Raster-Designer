@@ -70,6 +70,23 @@ def two_languages(monkeypatch, tmp_path):
     i18n._envs.clear()
 
 
+# A language file that is not there, or not what it should be.
+BROKEN = [
+    ('languages.json', None), ('languages.json', '{'), ('languages.json', '[1]'), ('languages.json', '{"en": 3, "de": "x"}'),
+    ('de.json', None), ('de.json', '{"File": '), ('de.json', '[]'), ('de.json', b'\xff\xfe\x00'),
+    ('de.json', '{"File": 7, "Save File": {}, "{n} page || {n} pages": {"one": 1, "other": []}}'),
+]
+
+
+def break_file(folder, name, data):
+    path = folder / name
+    path.unlink()
+    if data is not None:
+        path.write_bytes(data if isinstance(data, bytes) else data.encode())
+    i18n._files.clear()
+    i18n._envs.clear()
+
+
 def _read_list():
     with open(collect_strings.list_path(), encoding='utf-8') as fh:
         return fh.read()
@@ -186,6 +203,19 @@ def test_a_sentence_with_tags_is_one_text():
                    '<input title="Say &quot;Name&quot;" value="Name">')
 
 
+def test_a_word_with_two_meanings_takes_its_own_in_a_template():
+    words = {'Bold': 'Fett', 'Bold @@ palette style': 'Kräftig'}
+    source = '<b data-context="palette style" title="Bold">Bold</b><i>Bold</i>'
+    assert i18n._walk(source, lambda key: words.get(key, key)) == (
+        '<b data-context="palette style" title="Fett">Kräftig</b><i>Fett</i>')
+    # every one in the templates is in the list, so it has a translation
+    listed = json.loads(_read_list())
+    named = set()
+    for name in os.listdir(TEMPLATES):
+        named.update(re.findall(r'data-context="([^"]+)"', _source(name)))
+    assert named and named <= {k.split(i18n.CONTEXT_SEP)[1] for k in listed if i18n.CONTEXT_SEP in k}
+
+
 def test_what_is_never_a_text():
     html = ('<title>LED Raster Designer v1</title><span translate="no">Tessera <b>SX40</b> box</span>'
             '<script>var a = "Save";</script><i>12</i><i>PNG</i><option value="x">2fer</option>{{ name }}<!-- Save -->'
@@ -217,6 +247,19 @@ def test_a_page_starts_in_the_computer_s_language(client, two_languages):
     lang, html = _page(client, **{'Accept-Language': 'de'})
     assert '<html lang="de"' in html and '>Datei</div>' in html and '/api/language/de.js?v=' in html
     assert '>Edit</div>' in html      # (not in the file: English)
+
+
+@pytest.mark.parametrize('name, data', BROKEN)
+def test_a_missing_or_broken_language_file_leaves_the_page_english(client, two_languages, name, data):
+    break_file(two_languages, name, data)
+    for path in ('/', '/output', '/idm-phone', '/fiber-phone'):
+        lang, html = _page(client, path, **{'Accept-Language': 'de'})
+        assert lang == ('en' if name == 'languages.json' else 'de')
+        assert '</html>' in html and 'Datei' not in html
+    assert '>File</div>' in _page(client, **{'Accept-Language': 'de'})[1]
+    assert client.get('/api/language/de').status_code == (404 if name == 'languages.json' else 200)
+    for r in (client.post('/api/language', json={'lang': 'de'}), client.post('/api/language', json={'lang': 'en'})):
+        assert r.status_code in (200, 400)
 
 
 def test_the_pick_is_kept_by_the_browser_and_wins(client, two_languages):
@@ -359,6 +402,11 @@ def test_the_workbook_s_heads_take_the_paper_s_language(client, two_languages):
     de, cells_de = heads(lang='de')
     assert 'Gear' in en and 'Gerät' in de and 'Gear' not in de and 'Length' in de
     assert cells_de.count('Gear') == cells_en.count('Gear') - en.count('Gear') > 0
+    # the date is written the paper's way, in every language the app has
+    assert set(pull_sheet.DATE_FORMATS) == {'es', 'fr', 'de', 'pt-BR', 'it', 'ja', 'zh-CN', 'ko'}
+    dated = client.post('/api/export/pull-sheet', json={**body, 'lang': 'de', 'date': 'Sep 6, 2026', 'date_iso': '2026-09-06'})
+    cell = openpyxl.load_workbook(io.BytesIO(dated.data))[pull_sheet.SHEET]['E2']
+    assert cell.number_format == '[$-407]d. mmm yyyy' and cell.value.date().isoformat() == '2026-09-06'
 
 
 def test_one_place_picks_the_binder_s_font_by_its_language(client, monkeypatch):
@@ -420,9 +468,14 @@ def test_a_language_on_the_page():
         // sentences in a list, and one after another (i18n.py chain)
         const open = { text: 'Open' }, move = { text: 'Move {name}', values: { name: [open, 'B', open] } };
         out.chain = lrdI18n.within('de', () => _tError({ note: 'x', note_said: { text: '', chain: [move, '. ', open] } }, '', 'note'));
+        // a file with the wrong things in it, and how a date is written
+        out.dates = [String(lrdI18n.dateLocale()), lrdI18n.within('de', () => lrdI18n.dateLocale())];
+        lrdI18n.add('fr', { Open: 7, '{n} page || {n} pages': { one: 1, other: [] }, Save: null });
+        out.wrong = lrdI18n.within('fr', () => [_t('Open'), _t('Save'), _tn('{n} page', '{n} pages', 1), _tn('{n} page', '{n} pages', 3)]);
         console.log(JSON.stringify(out));"""
     run = subprocess.run([*NODE, '-e', script], capture_output=True, text=True, encoding='utf-8', check=True)
     out = json.loads(run.stdout)
+    assert out['dates'] == ['undefined', 'de'] and out['wrong'] == ['Open', 'Save', '1 page', '3 pages']
     assert out['chain'] == 'Öffnen, B und Öffnen bewegen. Öffnen'
     assert out['before'] == ['Open', 'Open', 'Open', 'Move Open', '1 page', '3 pages', 'Say &quot;&lt;&quot;', 'Not there',
                              'A and B', 'Ctrl+S', 'en', 'Move Open']

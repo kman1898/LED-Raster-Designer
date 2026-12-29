@@ -16,7 +16,9 @@ same files.
 
 A plural's key is its two English forms, "{n} page || {n} pages", and its
 translation an object by plural category ({"one": ..., "other": ...}). A
-word that needs two translations is told apart by a context: "Open @@ verb".
+word that needs two translations is told apart by a context: "Open @@ verb"
+(_tc on the page; in a template data-context="verb" on the tag right before
+the text, for that text and not for the tag's own title or tooltip).
 
 A PAGE is translated here, in its template's own source, before a show's
 names or anything a person typed is in it (translate_template). English
@@ -84,7 +86,7 @@ def _load(name):
 def languages():
     """{code: {'name': its own name, 'state': draft | new | checked}},
     English first, in the menu's order."""
-    return _load('languages.json')
+    return {c: v for c, v in _load('languages.json').items() if isinstance(v, dict)}
 
 
 def offered():
@@ -240,7 +242,7 @@ def tn(one, other, n, lang=SOURCE, **params):
     hit = catalog(lang).get(one + PLURAL_SEP + other) if lang != SOURCE else None
     if isinstance(hit, dict):
         text = hit.get(plural_category(lang, n)) or hit.get('other')
-        if text:
+        if text and isinstance(text, str):
             return fill(text, values)
     return fill(one if n == 1 else other, values)
 
@@ -404,6 +406,7 @@ _TOKEN_RE = re.compile(
     r'|(?P<tag></?[A-Za-z][\w-]*(?:[^<>"\']|"[^"]*"|\'[^\']*\')*>)', re.S)
 _ATTR_RE = re.compile(r'(?P<name>[A-Za-z_:][\w:.-]*)\s*=\s*(?:"(?P<dq>[^"]*)"|\'(?P<sq>[^\']*)\')', re.S)
 _LETTER_RE = re.compile(r'[^\W\d_]')
+_CONTEXT_RE = re.compile(r'\sdata-context="([^"]+)"')
 
 # Never translated: the product, file formats, units, connectors and key
 # names. (The keys' names go through i18n.js _tKeys, where they are shown.)
@@ -440,13 +443,16 @@ def _walk(source, tr):
     run = []            # [(kind, text)]: text and joinable tags in a row
     skip = 0            # inside translate="no": how many elements deep
     stack = []          # the open tags inside it
+    context = ''        # the last tag's data-context, for the text right after it
 
     def put(raw):
         """A stretch of text, its outer blanks kept."""
+        nonlocal context
         body = raw.strip()
         key = _squash(_html_unescape(body))
         if skip or not is_text(key):
             return raw
+        key, context = key + context, ''
         new = tr(key)
         if new == key:
             return raw
@@ -551,15 +557,22 @@ def _walk(source, tr):
             skip = 1
             continue
         raw = attrs(raw)
-        if name in JOIN_TAGS:
+        if name in JOIN_TAGS and not context_of(raw):
             run.append(('tag', raw))
         else:
             flush()
             out.append(raw)
+            context = context_of(raw)
     if pos < len(source):
         run.append(('text', source[pos:]))
     flush()
     return ''.join(out)
+
+
+def context_of(tag):
+    """A tag's data-context as the end of a key: ' @@ verb', or ''."""
+    m = _CONTEXT_RE.search(tag)
+    return CONTEXT_SEP + m.group(1) if m else ''
 
 
 def _sentence_end(run, i):
@@ -605,7 +618,7 @@ def translate_template(source, lang):
     attribute set. English: the source as it is."""
     if lang == SOURCE:
         return source
-    out = _walk(source, lambda key: lookup(key, lang))
+    out = _walk(source, lambda key: lookup(key, lang, key.split(CONTEXT_SEP)[0]))
     return re.sub(r'(<html\b[^>]*\blang=")en(")', r'\g<1>' + lang + r'\g<2>', out, count=1)
 
 

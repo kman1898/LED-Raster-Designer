@@ -273,7 +273,7 @@ def offered(monkeypatch, tmp_path):
     monkeypatch.setattr(i18n, 'I18N_DIR', str(tmp_path))
     i18n._files.clear()
     i18n._envs.clear()
-    yield
+    yield tmp_path
     i18n._files.clear()
     i18n._envs.clear()
 
@@ -294,6 +294,24 @@ def test_with_english_alone_there_is_no_language_to_pick(english):
     assert not english.is_visible('#menu-language')
     english.keyboard.press('Escape')
     assert english.evaluate("() => document.getElementById('export-language-section').style.display") == 'none'
+
+
+@pytest.mark.parametrize('name, data', [('languages.json', None), ('languages.json', '{"en": 3, "de": "x"}'), ('de.json', None),
+                                        ('de.json', '{"File": 7, "{n} panel || {n} panels": {"one": 1, "other": []}}')])
+def test_with_a_language_file_missing_or_broken_the_app_starts_in_english(e2e_server, pw_browser, offered, name, data):
+    path = offered / name
+    path.unlink()
+    if data is not None:
+        path.write_text(data, encoding='utf-8')
+    i18n._files.clear()
+    i18n._envs.clear()
+    pg = _open(pw_browser, e2e_server + '/?lang=de')
+    try:
+        pg.evaluate(SEED_JS)
+        pg.click('.view-tab[data-mode="power"]')
+        assert _file_word(pg) == 'File' and pg.errors == []
+    finally:
+        pg.context.close()
 
 
 def test_a_language_is_picked_in_help_and_everything_stays_where_it_was(e2e_server, pw_browser, offered):

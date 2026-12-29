@@ -3130,7 +3130,7 @@ class _HardwareDock {
             who.textContent = parts.join(', ')
                 + (occupants.length > 1 ? ` (${_t('clash')})` : '');
             who.title = occupants.length > 1
-                ? _t('{ports} both claim this port. Nothing has been renumbered. See Port Numbering.',
+                ? _t('{ports} both claim this port. Nothing has been renumbered. Move one of them with the buttons at the top of the Hardware tray.',
                      { ports: this._dockAndText(parts) })
                 : (derived
                     ? _t('{name} port {n}\'s return end. It follows the main and clears with it.',

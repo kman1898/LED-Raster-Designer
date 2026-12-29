@@ -638,6 +638,22 @@ input::-webkit-credentials-auto-fill-button { visibility: hidden; display: none 
     #canvas-size-pick { width: 98px; }
     #canvas-size-pick .canvas-size-name { padding-left: 5px; font-size: 11px; }
 }
+/* The strip on one row in a laptop's window in every language. */
+@media (max-width: 1799px) {
+    html:not(:lang(en)) #canvas-controls { column-gap: 5px; }
+    html:not(:lang(en)) #canvas-controls > button { padding-left: 6px; padding-right: 6px; }
+    html:not(:lang(en)) #canvas-controls .magnet-toggle { margin-left: 2px !important; }
+}
+/* The longer words leave the run readout no room: it hangs under the strip,
+   over the canvas, so the canvas never moves in a drag. (Below 1120 the strip
+   scrolls and would hide it there: it stays in the strip, as in English.) */
+@media (min-width: 1120px) and (max-width: 1799px) {
+    html:not(:lang(en)) #canvas-controls { position: relative; }
+    html:not(:lang(en)) #custom-run-readout {
+        position: absolute; top: 100%; right: 8px; z-index: 30; margin: 6px 0 0; padding: 4px 8px;
+        background: #252525; border: 1px solid #3a3a3a; border-radius: 4px; pointer-events: none;
+    }
+}
 #zoom-level { color: #888; font-size: 13px; min-width: 50px; text-align: center; }
 #canvas-wrapper { flex: 1; overflow: hidden; position: relative; background: #0a0a0a; }
 #main-canvas { position: absolute; cursor: default; }
@@ -994,7 +1010,7 @@ input::-webkit-credentials-auto-fill-button { visibility: hidden; display: none 
     min-width: 280px;
     z-index: 2001;
 }
-.menu-has-submenu:hover > .menu-submenu,
+.menu-has-submenu:hover:not(.menu-submenu-wait) > .menu-submenu,
 .menu-submenu-held > .menu-submenu,
 .menu-submenu-pinned > .menu-submenu {
     display: block;
@@ -1002,7 +1018,7 @@ input::-webkit-credentials-auto-fill-button { visibility: hidden; display: none 
 /* The right-click menus: a list a click holds open gives way while another
    row's is open under the pointer, or on the way to it, so two never lie on
    each other. */
-:is(.context-menu, #fp-ctx):has(> .menu-has-submenu:hover) > .menu-submenu-pinned:not(:hover) > .menu-submenu,
+:is(.context-menu, #fp-ctx):has(> .menu-has-submenu:hover:not(.menu-submenu-wait)) > .menu-submenu-pinned:not(:hover) > .menu-submenu,
 :is(.context-menu, #fp-ctx):has(> .menu-submenu-held) > .menu-submenu-pinned:not(.menu-submenu-held) > .menu-submenu {
     display: none;
 }
@@ -3281,6 +3297,10 @@ body.lrd-panel-dragging, body.lrd-panel-dragging * { cursor: grabbing !important
 #s3d-toolbar[hidden] { display: none; }
 #s3d-toolbar button { padding: 4px 6px; }
 #s3d-toolbar .s3d-bar-gap { width: 6px; }
+@media (max-width: 1799px) {
+    html:not(:lang(en)) #canvas-controls #s3d-toolbar { gap: 2px; }
+    html:not(:lang(en)) #canvas-controls #s3d-toolbar button { padding-left: 3px; padding-right: 3px; font-size: 12px; }
+}
 #s3d-hint { position: absolute; left: 8px; bottom: 6px; max-width: calc(100% - 16px); box-sizing: border-box;
     padding: 2px 6px; border-radius: 3px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
     font-size: 11px; line-height: 15px; color: var(--ps-faint, #969696); background: var(--ps-canvas, #1b1b1b); }
@@ -3497,6 +3517,10 @@ body.s3d-scrubbing .s3d-field { border-color: var(--ps-accent, #e22330); }
 .idm-side-bar .idm-seg { flex: 0 0 auto; margin: 0; }
 html:not(:lang(en)) .idm-side-bar,
 html:not(:lang(en)) .name-display-row > div { flex-wrap: wrap; }
+html:not(:lang(en)) .name-display-row .name-display-btn { padding-left: 3px !important; padding-right: 3px !important; white-space: nowrap; }
+html:not(:lang(en)) .idm-pad { gap: 5px; }
+html:not(:lang(en)) .idm-pad-arrows { gap: 1px; }
+html:not(:lang(en)) .idm-pad-side .btn { padding: 6px 1px !important; font-size: 11px !important; }
 .idm-side-bar .idm-seg .idm-seg-btn { padding: 4px 10px; }
 /* the tab's labels are capitals; the checkbox's word is not */
 .idm-row .idm-swap { text-transform: none; letter-spacing: 0; }
@@ -3568,6 +3592,7 @@ html:not(:lang(en)) .name-display-row > div { flex-wrap: wrap; }
 .idm-seg .idm-seg-btn { flex: 1 1 0; min-width: 0; padding: 4px 2px; border-radius: 0; }
 html:not(:lang(en)) .idm-seg { flex-wrap: wrap; }
 html:not(:lang(en)) .idm-seg .idm-seg-btn { flex: 1 1 auto; min-width: min-content; }
+html:not(:lang(en)) .idm-color-row .idm-color-label { white-space: normal; }
 .idm-seg .idm-seg-btn:first-child { border-radius: 4px 0 0 4px; }
 .idm-seg .idm-seg-btn:last-child { border-radius: 0 4px 4px 0; }
 .idm-seg .idm-seg-btn.active { background: linear-gradient(var(--ps-accent-hi, #ef3340), var(--ps-accent, #e22330)) !important;
@@ -3876,4 +3901,18 @@ body.strands-dragging, body.strands-dragging * { cursor: grabbing !important; }
 /* longer words in another language: the line under the Amperage folds, and
    the two pick lists are as wide as their longest choice */
 html:not([lang="en"]) #power-amperage-usable { white-space: normal !important; }
+html:not([lang="en"]) #power-panel-watts-idle { width: 124px !important; }
+html:not([lang="en"]) #export-pull-sheet-section .export-views > div > span:first-child { white-space: normal !important; }
+/* the closed list of formats shows its words whole in any computer's font */
+html:not([lang="en"]) #export-modal .modal-content { max-width: 530px !important; }
+html:not([lang="en"]) .export-canvas-sides { margin-left: 8px !important; gap: 6px !important; flex-wrap: wrap; }
+html:not([lang="en"]) .export-view-row:has(> .export-canvas-sides) { flex-wrap: wrap; row-gap: 4px; }
 html:not([lang="en"]) :is(#power-voltage-select, #power-amperage-select) { width: auto !important; max-width: 140px; }
+/* the supply harmonics lists: under their caption, as wide as the card */
+html:not([lang="en"]) :is(#power-harmonics-show, #power-harmonics-screen) { flex: 1 1 100% !important; }
+/* where a power in comes from, beside its caption and its length */
+html:not([lang="en"]) #hw-gear-popover .hw-pop-feeder { flex-wrap: wrap; }
+html:not([lang="en"]) #hw-gear-popover .hw-pop-feeder select { min-width: 120px !important; }
+/* a line breaks between words, not inside one */
+html:lang(ja) body { word-break: auto-phrase; overflow-wrap: break-word; }
+html:lang(ko) body { word-break: keep-all; overflow-wrap: break-word; }

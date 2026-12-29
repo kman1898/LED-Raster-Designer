@@ -3574,7 +3574,7 @@ class _Processors {
     // before today opens exactly as it was.
     _portShapeSplitLabel(card) {
         const word = (card && card.trunkWord || '').trim();
-        return word ? _t('{output} Split', { output: word }) : _t('Split');
+        return word ? _t('{output} Split', { output: word }) : _tc('Split', 'redundancy');
     }
 
     // The word a redundancy shape wears on its chip under the processor's

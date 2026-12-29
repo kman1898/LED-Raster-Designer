@@ -5790,7 +5790,8 @@ class _Binder {
         const ctxK = book.measureCtx;
         ctxK.font = this._bFont(SZ.cell, 700);
         const widest = pairs.reduce((m, [k]) => Math.max(m, ctxK.measureText(String(k)).width), 0);
-        const keyW = widest > 150 - 4 ? Math.ceil(widest) + 16 : 150;
+        // (outside English a key keeps 14 of air: more of them come close)
+        const keyW = widest > 150 - (lrdI18n.lang() === 'en' ? 4 : 14) ? Math.ceil(widest) + 16 : 150;
         // the width at which every value stands on one line (`naturalW`,
         // _bMapLayout): none where one wraps in COL_W
         ctxK.font = this._bFont(SZ.h4, 700);

@@ -433,6 +433,7 @@ class _ExportIo {
             // These dropdowns set/restore the canvas's perspective during
             // export only, they don't persist back to the project.
             const persp = document.createElement('div');
+            persp.className = 'export-canvas-sides';
             persp.style.cssText = 'display:flex;gap:8px;margin-left:22px;font-size:11px;color:#aaa;align-items:center;';
             const mkSel = (kind, current) => {
                 const wrap = document.createElement('span');

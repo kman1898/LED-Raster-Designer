@@ -998,6 +998,15 @@ def _readme_texts(ws):
     return out
 
 
+# The date as each language writes it, its month a word or marked as one; the
+# number in front names the language, so any Excel spells the month in it.
+DATE_FORMATS = {
+    'es': '[$-40A]d mmm yyyy', 'fr': '[$-40C]d mmm yyyy', 'de': '[$-407]d. mmm yyyy',
+    'pt-BR': '[$-416]d mmm yyyy', 'it': '[$-410]d mmm yyyy',
+    'ja': 'yyyy"年"m"月"d"日"', 'zh-CN': 'yyyy"年"m"月"d"日"', 'ko': 'yyyy"년" m"월" d"일"',
+}
+
+
 def _translate_workbook(wb, lang, placed):
     """The workbook's own words in LANG (WORKBOOK_TEXTS, HEADERS, POSITION),
     each in the cells this module or the template puts them in: the rows, the
@@ -1056,7 +1065,7 @@ def build_workbook(pull_list, meta=None, template_path=TEMPLATE_PATH):
     date_iso = str(meta.get('date_iso') or '').strip()
     try:
         ws['E2'].value = datetime.date.fromisoformat(date_iso)
-        ws['E2'].number_format = 'mmm d, yyyy'
+        ws['E2'].number_format = DATE_FORMATS.get(meta.get('lang'), 'mmm d, yyyy')
     except ValueError:
         ws['E2'].value = str(meta.get('date') or '').strip() or None
 

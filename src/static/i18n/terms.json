@@ -1118,7 +1118,7 @@
       "meaning": "The aluminum structure the wall hangs from.",
       "translations": {
         "es": "truss",
-        "fr": "structure",
+        "fr": "pont",
         "de": "Traverse",
         "pt-BR": "treliça",
         "it": "americana",
@@ -1131,10 +1131,10 @@
       ],
       "unsure": [
         "es",
+        "fr",
         "pt-BR"
       ],
       "seen_in": {
-        "fr": "novelty",
         "de": "steinigke"
       },
       "note": "Never travesaño or trave."
@@ -1221,7 +1221,7 @@
       "translations": {
         "es": "etiqueta de cable",
         "fr": "étiquette de câble",
-        "de": "Kabeletikett",
+        "de": "Kabelangabe",
         "pt-BR": "etiqueta de cabo",
         "it": "etichetta cavo",
         "ja": "ケーブルタグ",
@@ -1230,11 +1230,12 @@
       },
       "keep_english": [],
       "unsure": [
+        "de",
         "ja",
         "ko"
       ],
       "seen_in": {},
-      "note": ""
+      "note": "Not the printed stickers, which are cable labels (Kabeletiketten in German)."
     },
     {
       "term": "card",
@@ -1260,11 +1261,11 @@
       "group": "Data",
       "meaning": "Cabinets or boxes wired one after another.",
       "translations": {
-        "es": "cableado en cascada",
+        "es": "en cascada",
         "fr": "chaînage",
         "de": "Daisy-Chain",
-        "pt-BR": "ligação em cascata",
-        "it": "collegamento in cascata",
+        "pt-BR": "em cascata",
+        "it": "in cascata",
         "ja": "デイジーチェーン",
         "zh-CN": "级联",
         "ko": "데이지 체인"
@@ -1273,11 +1274,13 @@
         "de"
       ],
       "unsure": [
+        "es",
         "de",
+        "pt-BR",
+        "it",
         "ko"
       ],
       "seen_in": {
-        "es": "dahua",
         "fr": "samsung",
         "ja": "panasonic"
       },
@@ -1383,13 +1386,13 @@
       "meaning": "The first, long cable from the processor or distro to the wall.",
       "translations": {
         "es": "cable principal",
-        "fr": "câble principal",
+        "fr": "câble de départ",
         "de": "Zuleitung",
         "pt-BR": "cabo principal",
-        "it": "cavo principale",
+        "it": "cavo di partenza",
         "ja": "幹線ケーブル",
         "zh-CN": "主干线",
-        "ko": "메인 케이블"
+        "ko": "홈런 케이블"
       },
       "keep_english": [],
       "unsure": [
@@ -1403,7 +1406,7 @@
         "ko"
       ],
       "seen_in": {},
-      "note": "Nothing to do with baseball. It is a length of cable, not the primary of a primary and backup pair."
+      "note": "Nothing to do with baseball. It is a length of cable, not the primary of a primary and backup pair: where both meet in one sentence, Spanish and Portuguese add (home run)."
     },
     {
       "term": "IP address",
@@ -1727,11 +1730,11 @@
       "group": "Data",
       "meaning": "Several data cables run as one bundle, with one name and one length.",
       "translations": {
-        "es": "manguera de red",
+        "es": "manguera",
         "fr": "multi RJ45",
         "de": "Cat-Multicore",
         "pt-BR": "multicabo de rede",
-        "it": "multicavo di rete",
+        "it": "multicavo",
         "ja": "LANマルチケーブル",
         "zh-CN": "集束网线",
         "ko": "LAN 멀티케이블"
@@ -2012,7 +2015,7 @@
       "meaning": "The binder page that follows one run end to end.",
       "translations": {
         "es": "hoja de recorrido de fibra",
-        "fr": "fiche de parcours fibre",
+        "fr": "feuille des parcours de fibre",
         "de": "Faserstrecken-Blatt",
         "pt-BR": "folha de percurso da fibra",
         "it": "scheda percorso fibra",
@@ -2277,16 +2280,20 @@
       "group": "Power",
       "meaning": "One circuit split to two panel inputs.",
       "translations": {
-        "es": "splitter 1 a 2",
-        "fr": "doublette",
-        "de": "1-auf-2-Splitter",
+        "es": "2fer",
+        "fr": "2fer",
+        "de": "2er-Splitter",
         "pt-BR": "splitter 1 para 2",
         "it": "splitter 1 a 2",
-        "ja": "2分岐",
+        "ja": "2fer",
         "zh-CN": "一分二",
         "ko": "2분기"
       },
-      "keep_english": [],
+      "keep_english": [
+        "es",
+        "fr",
+        "ja"
+      ],
       "unsure": [
         "es",
         "fr",
@@ -2298,23 +2305,27 @@
         "ko"
       ],
       "seen_in": {},
-      "note": "On the map, where only a few letters fit, 2fer stays as it is in every language."
+      "note": "On the map, where only a few letters fit, 2fer stays as it is in every language. The Soca two-fer, one Socapex split to two, is another thing: doublette Soca in French, Soca 2分岐 in Japanese, splitter Soca 1 a 2 in Spanish and Italian."
     },
     {
       "term": "3fer",
       "group": "Power",
       "meaning": "One circuit split to three panel inputs.",
       "translations": {
-        "es": "splitter 1 a 3",
-        "fr": "triplette",
-        "de": "1-auf-3-Splitter",
+        "es": "3fer",
+        "fr": "3fer",
+        "de": "3er-Splitter",
         "pt-BR": "splitter 1 para 3",
         "it": "splitter 1 a 3",
-        "ja": "3分岐",
+        "ja": "3fer",
         "zh-CN": "一分三",
         "ko": "3분기"
       },
-      "keep_english": [],
+      "keep_english": [
+        "es",
+        "fr",
+        "ja"
+      ],
       "unsure": [
         "es",
         "fr",
@@ -2333,16 +2344,20 @@
       "group": "Power",
       "meaning": "One circuit split to four panel inputs.",
       "translations": {
-        "es": "splitter 1 a 4",
-        "fr": "quadruplette",
-        "de": "1-auf-4-Splitter",
+        "es": "4fer",
+        "fr": "4fer",
+        "de": "4er-Splitter",
         "pt-BR": "splitter 1 para 4",
         "it": "splitter 1 a 4",
-        "ja": "4分岐",
+        "ja": "4fer",
         "zh-CN": "一分四",
         "ko": "4분기"
       },
-      "keep_english": [],
+      "keep_english": [
+        "es",
+        "fr",
+        "ja"
+      ],
       "unsure": [
         "es",
         "fr",
@@ -2792,9 +2807,9 @@
       "translations": {
         "es": "EXCEDE",
         "fr": "DÉPASSÉ",
-        "de": "ZU HOCH",
+        "de": "ÜBERLAST",
         "pt-BR": "EXCEDE",
-        "it": "OLTRE",
+        "it": "SOVRACC.",
         "ja": "超過",
         "zh-CN": "超限",
         "ko": "초과"
@@ -2811,7 +2826,7 @@
         "ko"
       ],
       "seen_in": {},
-      "note": "Must stay short; it prints on tags and in table cells."
+      "note": "Must stay short; it prints on tags and in table cells. In sentences Italian writes sovraccarico in full."
     },
     {
       "term": "overload",
@@ -2904,8 +2919,8 @@
       "translations": {
         "es": "acometida",
         "fr": "branchement",
-        "de": "Hausanschluss",
-        "pt-BR": "fornecimento de energia",
+        "de": "Stromanschluss",
+        "pt-BR": "fornecimento",
         "it": "fornitura elettrica",
         "ja": "会場電源",
         "zh-CN": "场地电源",
@@ -3380,7 +3395,7 @@
       "meaning": "Extra gear sent along in case something breaks.",
       "translations": {
         "es": "repuesto",
-        "fr": "spare",
+        "fr": "réserve",
         "de": "Ersatz",
         "pt-BR": "reserva",
         "it": "scorta",
@@ -3388,9 +3403,7 @@
         "zh-CN": "备件",
         "ko": "예비"
       },
-      "keep_english": [
-        "fr"
-      ],
+      "keep_english": [],
       "unsure": [
         "fr",
         "pt-BR",
@@ -3432,7 +3445,7 @@
         "it": "venue",
         "ja": "会場",
         "zh-CN": "场馆",
-        "ko": "공연장"
+        "ko": "장소"
       },
       "keep_english": [
         "de",
@@ -3441,7 +3454,8 @@
       "unsure": [
         "es",
         "de",
-        "it"
+        "it",
+        "ko"
       ],
       "seen_in": {},
       "note": "Latin America also says lugar or venue. Keep apart from location."
@@ -3622,19 +3636,25 @@
       "group": "Binder",
       "meaning": "The box of figures for a screen or group.",
       "translations": {
-        "es": "datos",
+        "es": "datos clave",
         "fr": "données",
-        "de": "Daten",
-        "pt-BR": "dados",
-        "it": "dati",
-        "ja": "データ",
+        "de": "Eckdaten",
+        "pt-BR": "dados gerais",
+        "it": "dati tecnici",
+        "ja": "データ表",
         "zh-CN": "参数",
         "ko": "정보"
       },
       "keep_english": [],
-      "unsure": [],
+      "unsure": [
+        "es",
+        "de",
+        "pt-BR",
+        "it",
+        "ja"
+      ],
       "seen_in": {},
-      "note": "Not the data tab, although several languages use the same word."
+      "note": "Not the Data tab: a language that would use one word for both adds to this one."
     },
     {
       "term": "full",
@@ -4177,14 +4197,16 @@
         "es": "Ajustar a la vista",
         "fr": "Ajuster à la vue",
         "de": "Einpassen",
-        "pt-BR": "Ajustar à tela",
+        "pt-BR": "Ajustar à janela",
         "it": "Adatta alla vista",
         "ja": "全体表示",
         "zh-CN": "适合窗口",
         "ko": "화면에 맞춤"
       },
       "keep_english": [],
-      "unsure": [],
+      "unsure": [
+        "pt-BR"
+      ],
       "seen_in": {},
       "note": ""
     },
@@ -4296,15 +4318,15 @@
         "fr": "décalage",
         "de": "Versatz",
         "pt-BR": "deslocamento",
-        "it": "offset",
+        "it": "posizione",
         "ja": "オフセット",
         "zh-CN": "偏移",
         "ko": "오프셋"
       },
-      "keep_english": [
+      "keep_english": [],
+      "unsure": [
         "it"
       ],
-      "unsure": [],
       "seen_in": {},
       "note": ""
     },

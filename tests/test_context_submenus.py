@@ -230,7 +230,8 @@ def test_the_pointer_can_go_straight_to_an_entry_further_down(page):
     """On the way from the row to an entry lower in its list the pointer
     crosses the rows below, and that closed the list (owner, 2026-12-22).
     It stays a moment, closes when the pointer stays off it, and gives way
-    at once to another row's list."""
+    at once to another row's list, unless that row is only crossed on the
+    way to the open one."""
     pg, errors = page
     pg.locator('[data-menu="help"]').first.click()
     row = pg.locator('#menu-help [data-action="guides"]')
@@ -252,6 +253,21 @@ def test_the_pointer_can_go_straight_to_an_entry_further_down(page):
     pg.locator('#menu-help > .menu-option:not(.menu-has-submenu)').first.hover()
     pg.wait_for_timeout(500)
     assert not sub.is_visible()
+    # across a row with a list of its own on that way: it waits, and opens
+    # once the pointer stays on it
+    pg.mouse.move(x0, y0)
+    other = pg.evaluate_handle("""() => { const r = document.querySelector('#menu-help [data-action="guides"]');
+        const c = r.cloneNode(true); c.id = 'zz-other'; r.after(c); return c; }""")
+    try:
+        z = other.bounding_box()
+        pg.mouse.move(x0 + 8, z['y'] + z['height'] / 2)
+        lists = "(o) => [...document.querySelectorAll('#menu-help [data-action=\"guides\"] > .menu-submenu')]" \
+                ".map(e => getComputedStyle(e).display !== 'none')"
+        assert pg.evaluate(lists) == [True, False]
+        pg.wait_for_function("() => getComputedStyle(document.querySelector('#zz-other > .menu-submenu')).display !== 'none'")
+        assert pg.evaluate(lists) == [False, True]
+    finally:
+        pg.evaluate("() => document.getElementById('zz-other').remove()")
     # two rows with a list each, one right after the other: one list at a time
     pg.evaluate("""() => { const r = document.querySelector('#menu-help [data-action="guides"]'), c = r.cloneNode(true);
         c.id = 'zz-row'; c.querySelectorAll('[id]').forEach(e => e.removeAttribute('id')); r.after(c); }""")

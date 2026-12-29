@@ -31,7 +31,7 @@ const LOG_VIEW_KEY = 'lrd_logs_viewer';
 
 // A date as the page's language writes it: English keeps the computer's own
 // way of writing one.
-const dateLocale = () => (lrdI18n.lang() === 'en' ? undefined : lrdI18n.lang());
+const dateLocale = () => lrdI18n.dateLocale();
 
 class _LogsRecent {
     // ── Logs Viewer (Help → Show Logs…) ──

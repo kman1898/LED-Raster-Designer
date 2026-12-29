@@ -128,6 +128,9 @@
             .fp-sheet-scroll { padding-top: 10px; }
         }
         @media (prefers-reduced-motion: reduce) { .fp-bar i, .ph-toast { transition: none; } }
+        /* a line breaks between words, not inside one */
+        html:lang(ja) body { word-break: auto-phrase; overflow-wrap: break-word; }
+        html:lang(ko) body { word-break: keep-all; overflow-wrap: break-word; }
     </style>
 </head>
 <body>
@@ -185,7 +188,7 @@
                 <h2 id="fp-sheet-title" tabindex="-1"></h2>
                 <p class="fp-ask" id="fp-ask"></p>
                 <div id="fp-picks" class="fp-picks" role="radiogroup" aria-labelledby="fp-ask"></div>
-                <dl id="fp-plan" class="fp-plan" hidden><dt>Now</dt><dd id="fp-now"></dd><dt id="fp-new-label">New</dt><dd id="fp-new"></dd></dl>
+                <dl id="fp-plan" class="fp-plan" hidden><dt>Now</dt><dd id="fp-now"></dd><dt id="fp-new-label" data-context="after a change">New</dt><dd id="fp-new"></dd></dl>
                 <p id="fp-why" class="fp-why" aria-live="polite"></p>
             </div>
             <div class="fp-sheet-foot">

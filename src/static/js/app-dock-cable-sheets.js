@@ -1890,7 +1890,9 @@ class _DockCableSheets {
                 key, value, title, write, options: FIBER_EXTENSION_CONNECTORS,
                 className: 'hw-dock-fiber-text hw-dock-fiber-ext-end',
             });
-            into.appendChild(this._sheetRoomy(wrap, value || hint, 15, SHEET_FIELD_PX + 14));
+            // (outside English the blank's own word asks for its room too)
+            const blank = lrdI18n.lang() === 'en' ? '' : into === line ? _t('trunk end') : _t('box end');
+            into.appendChild(this._sheetRoomy(wrap, value || hint || blank, 15, SHEET_FIELD_PX + 14));
             return field;
         };
         const own = this.fiberCableEndText(l.cable);

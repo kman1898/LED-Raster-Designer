@@ -905,7 +905,7 @@ class _Presets {
             el.onclick = null;
             if (cachedAt) {
                 const d = new Date(cachedAt);
-                const when = isNaN(d) ? cachedAt : d.toLocaleDateString();
+                const when = isNaN(d) ? cachedAt : d.toLocaleDateString(lrdI18n.dateLocale());
                 el.textContent = _t('Updated {date}', { date: when });
                 el.title = _t('Catalog last refreshed from GitHub on {date}', { date: cachedAt });
             } else {
