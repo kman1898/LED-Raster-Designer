@@ -15,14 +15,16 @@ stands for several things ("XD A … J") has how many in the list's `counts`.
 Its words are in the paper's language already; "+N more" is put into it here
 (lay_out's `lang`).
 """
+import contextlib
+import contextvars
 import csv
 import functools
 import io
 import json
-import os
 import unicodedata
 
 import i18n
+import pdf_fonts
 
 INCH = 72.0
 
@@ -79,59 +81,15 @@ def slot_box(sheet, slot):
 
 # ---- the type ----------------------------------------------------------------
 #
-# Every measure and every draw asks font_for(): the one place a font is
-# picked. Helvetica (built into every PDF reader, never embedded) sets the
-# Western European letters, as it does on the binder. Text it lacks is set in
-# a font of the computer's own that has every letter of it, embedded in the
-# file: Polish, Czech, Turkish, Greek, Cyrillic. A letter no font here has
-# prints as "?", never as a box, and the window says which names have one.
+# Every measure and every draw goes through pdf_fonts.py, which picks the font
+# of each letter: Helvetica (built into every PDF reader, never embedded) for
+# the Western European ones, as on the binder, and the fonts the app ships for
+# the rest: Polish, Greek, Cyrillic, Japanese, Chinese, Korean. A letter no
+# font here has prints as "?", never as a box, and the window says which names
+# have one.
 
-SYSTEM_FONTS = [
-    ('C:/Windows/Fonts/arial.ttf', 'C:/Windows/Fonts/arialbd.ttf'),
-    ('/System/Library/Fonts/Supplemental/Arial.ttf', '/System/Library/Fonts/Supplemental/Arial Bold.ttf'),
-    ('/Library/Fonts/Arial.ttf', '/Library/Fonts/Arial Bold.ttf'),
-    ('/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf', '/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf'),
-    ('/usr/share/fonts/truetype/liberation/LiberationSans-Regular.ttf',
-     '/usr/share/fonts/truetype/liberation/LiberationSans-Bold.ttf'),
-]
-_registered = {}
-
-
-def _system_fonts():
-    """The computer's fonts that load, each (regular, bold) names, in order."""
-    from reportlab.pdfbase import pdfmetrics
-    from reportlab.pdfbase.ttfonts import TTFont
-    out = []
-    for pair in SYSTEM_FONTS:
-        if pair not in _registered:
-            _registered[pair] = None
-            if all(os.path.exists(p) for p in pair):
-                names = tuple(f'CableLabel{len(_registered)}{w}' for w in ('', 'Bold'))
-                try:
-                    for name, path in zip(names, pair):
-                        pdfmetrics.registerFont(TTFont(name, path))
-                    _registered[pair] = names
-                except Exception:       # a font this computer cannot read is no font
-                    pass
-        if _registered[pair]:
-            out.append(_registered[pair])
-    return out
-
-
-def _helvetica_has(ch):
-    try:
-        ch.encode('cp1252')
-        return ord(ch) >= 32
-    except UnicodeEncodeError:
-        return False
-
-
-def _font_has(name, ch):
-    from reportlab.pdfbase import pdfmetrics
-    # letters written right to left are joined and turned round by a text
-    # engine, which a PDF line drawn letter by letter does not have
-    return (unicodedata.bidirectional(ch) not in ('R', 'AL', 'AN')
-            and ord(ch) in pdfmetrics.getFont(name).face.charToGlyph)
+# The Asian faces of the labels being laid out, in order (pdf_fonts.order).
+_faces = contextvars.ContextVar('cable_label_faces', default=pdf_fonts.ASIAN)
 
 
 def clean(text):
@@ -140,36 +98,19 @@ def clean(text):
     return ' '.join(''.join(c for c in text if unicodedata.category(c) not in ('Cc', 'Cf') or c.isspace()).split())
 
 
-def font_for(text, bold):
-    """(font name, the text as that font prints it) for a line of text."""
-    odd = [c for c in text if not _helvetica_has(c)]
-    if not odd:
-        return ('Helvetica-Bold' if bold else 'Helvetica'), text
-    best, missing = None, None
-    for names in _system_fonts():
-        name = names[1] if bold else names[0]
-        lacks = {c for c in text if not _font_has(name, c)}
-        if missing is None or len(lacks) < len(missing):
-            best, missing = name, lacks
-        if not lacks:
-            break
-    if best is None:
-        best, missing = ('Helvetica-Bold' if bold else 'Helvetica'), set(odd)
-    return best, ''.join('?' if c in missing else c for c in text)
+def as_printed(text, bold):
+    """The text as its fonts print it, "?" for a letter none of them has."""
+    return ''.join(piece for _font, piece in pdf_fonts.runs(text, bold, _faces.get(), signs=False))
 
 
 def text_width(text, size, bold):
-    from reportlab.pdfbase import pdfmetrics
-    font, shown = font_for(text, bold)
-    return pdfmetrics.stringWidth(shown, font, size)
+    return pdf_fonts.width(text, size, bold, _faces.get(), signs=False)
 
 
 def draw_text(c, text, x, baseline, size, bold):
     """Set one line with its left end at x, its baseline at `baseline` (up
     from the bottom of the page)."""
-    font, shown = font_for(text, bold)
-    c.setFont(font, size)
-    c.drawString(x, baseline, shown)
+    pdf_fonts.draw(c, text, x, baseline, size, bold, _faces.get(), signs=False)
 
 
 # ---- fitting a label ----------------------------------------------------------
@@ -313,11 +254,11 @@ def fit_label(label, sheet):
     large as what is left allows. A list too long for the smallest type keeps
     its first names and says how many more."""
     what = json.dumps([label.get('name'), label.get('lines')], default=str)
-    return list(_fitted(what, sheet['id']))
+    return list(_fitted(what, sheet['id'], _faces.get()))
 
 
 @functools.lru_cache(maxsize=8192)
-def _fitted(what, sheet_id):
+def _fitted(what, sheet_id, _in_faces=None):
     name, lines = json.loads(what)
     sheet = sheet_by_id(sheet_id)
     width = sheet['width'] * INCH - 2 * sheet['pad_x']
@@ -355,7 +296,7 @@ def _place(fitted, box):
     top = y + (h - _tall(fitted)) / 2
     out = []
     for text, size, bold in fitted:
-        shown = font_for(text, bold)[1]
+        shown = as_printed(text, bold)
         wide = text_width(text, size, bold)
         out.append({'text': shown, 'x': round(x + (w - wide) / 2, 3), 'width': round(wide, 3),
                     'y': round(top + size * LEAD / 2 + size * 0.35, 3), 'size': size, 'bold': bold})
@@ -372,11 +313,28 @@ def start_slot(sheet, start):
     return min(max(n, 1), per_page(sheet)) - 1
 
 
-def lay_out(labels, sheet_id, start=1, lang=i18n.SOURCE):
+@contextlib.contextmanager
+def _in_faces(labels, lang, page):
+    """These labels' Asian faces in force: by the labels' language, the app's
+    own (`page`), then what the names are written in."""
+    was = _faces.set(pdf_fonts.order(lang, page, [clean(label.get('name')) for label in labels]
+                                     + [_line_text(line) for label in labels for line in label.get('lines') or []]))
+    try:
+        yield
+    finally:
+        _faces.reset(was)
+
+
+def lay_out(labels, sheet_id, start=1, lang=i18n.SOURCE, page=None):
     """Every sheet, each label where it prints: { sheet, start, pages: [[{
     cable, slot, x, y, width, height, texts }]], missing } - `cable` the
     label's place in `labels`, twice in a row; `missing` the names with a
-    letter no font here prints."""
+    letter no font here prints. `page` is the app's language."""
+    with _in_faces(labels, lang, page):
+        return _lay_out(labels, sheet_id, start, lang)
+
+
+def _lay_out(labels, sheet_id, start, lang):
     sheet = sheet_by_id(sheet_id)
     n, first = per_page(sheet), start_slot(sheet, start)
     pages, missing = [], []
@@ -384,7 +342,7 @@ def lay_out(labels, sheet_id, start=1, lang=i18n.SOURCE):
     for i, label in enumerate(labels):
         fitted = fit_label(label, sheet)
         whole = [clean(label.get('name'))] + [_line_text(line) for line in label.get('lines') or []]
-        if any(font_for(t, False)[1] != t for t in whole):
+        if any(as_printed(t, False) != t for t in whole):
             missing.append(clean(label.get('name')))
         for copy in range(PER_CABLE):
             at = first + i * PER_CABLE + copy
@@ -401,22 +359,22 @@ def lay_out(labels, sheet_id, start=1, lang=i18n.SOURCE):
     }
 
 
-def render_pdf(labels, sheet_id, start=1, title='Cable labels', lang=i18n.SOURCE):
+def render_pdf(labels, sheet_id, start=1, title='Cable labels', lang=i18n.SOURCE, page=None):
     """The sheets as a PDF: the labels' type and nothing else, no outline (a
     line printed on the cut shows every bit of drift). Its viewer is asked
     not to scale it."""
     from reportlab.pdfgen import canvas as pdf_canvas
-    laid = lay_out(labels, sheet_id, start, lang)
+    laid = lay_out(labels, sheet_id, start, lang, page)
     buf = io.BytesIO()
     c = pdf_canvas.Canvas(buf, pagesize=(PAGE_W, PAGE_H))
     c.setTitle(clean(title))
     c.setViewerPreference('PrintScaling', 'None')
-    for page in laid['pages']:
-        c.setFillColorRGB(0, 0, 0)
-        for cell in page:
-            for t in cell['texts']:
+    with _in_faces(labels, lang, page):
+        for cells in laid['pages']:
+            c.setFillColorRGB(0, 0, 0)
+            for t in (t for cell in cells for t in cell['texts']):
                 draw_text(c, t['text'], t['x'], PAGE_H - t['y'], t['size'], t['bold'])
-        c.showPage()
+            c.showPage()
     c.save()
     return buf.getvalue(), laid
 

@@ -600,6 +600,7 @@ class _Paperwork {
             if (typeof this._fpPreloadSprites === 'function') { try { await this._fpPreloadSprites(); } catch (_) {} }
             const opts = this.binderPageOptions();
             await this._paperLanguageReady(opts);
+            await this._paperFontsReady(opts);
             // the address its QR code carries (app-fiber-code.js)
             if (this.fiberCodePrints(opts)) await this._loadFiberCodeInfo();
             if (seq !== this._paperworkSeq) return;

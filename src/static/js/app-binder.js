@@ -161,8 +161,10 @@ const MAP_JPEG_QUALITY = 0.85;
 // Helvetica first: the PDF route draws the page's text in reportlab's
 // Helvetica, so the canvas measures with a Helvetica-metric face (Arial is
 // metric-compatible where Helvetica is missing) and the vector page lays
-// out as measured - a cell that fits here fits on paper.
-const FONT = 'Helvetica, Arial, sans-serif';
+// out as measured - a cell that fits here fits on paper. Japanese, Chinese
+// and Korean paper takes the app's own faces after them (paper-fonts.js),
+// the ones the route sets those characters in (pdf_fonts.py).
+const FONT = 'Helvetica, Arial';
 const INK = '#111111';
 const RULE = '#333333';
 const FAINT = '#cccccc';
@@ -1617,6 +1619,7 @@ class _Binder {
         }
         await this._ensureBinderLogo();
         await this._paperLanguageReady(opts);
+        await this._paperFontsReady(opts);
         // the Fiber Plan's gear drawings, for its run sheets (a bitmap each)
         if (opts.fiber === true && typeof this._fpPreloadSprites === 'function') {
             try { await this._fpPreloadSprites(); } catch (_) { /* drawn as boxes then */ }
@@ -2104,9 +2107,18 @@ class _Binder {
     // with that language in force and the page's own is back before anything
     // else on it runs (i18n.js lrdI18n.within, which refuses a build that
     // waits for something). exportBinder and Show Paperwork fetch the
-    // language's texts before they build (_paperLanguageReady).
+    // language's texts and fonts before they build (_paperLanguageReady,
+    // _paperFontsReady).
     _inPaperLanguage(opts, build) {
-        return lrdI18n.within((opts && opts.lang) || '', build);
+        const lang = (opts && opts.lang) || '';
+        return lrdI18n.within(lang, () => lrdPaperFonts.on(lang, build));
+    }
+
+    // The fonts of a paper in this language with this show's names on it,
+    // fetched where it needs any (paper-fonts.js).
+    _paperFontsReady(opts) {
+        return lrdPaperFonts.ready((opts && opts.lang) || '', this.project,
+            typeof this.getPreferences === 'function' ? this.getPreferences() : null);
     }
 
     async _paperLanguageReady(opts) {
@@ -3884,7 +3896,7 @@ class _Binder {
             let cur = '';
             const put = (piece) => {
                 if (!cur || width((cur + piece).trim(), size) <= maxWidth) { cur += piece; return; }
-                out.push({ text: cur.trim(), hard: false });
+                out.push({ text: cur.trim(), hard: !/\s$/.test(cur) });
                 cur = piece;
             };
             const letters = (word) => {
@@ -3899,7 +3911,7 @@ class _Binder {
             };
             for (const tok of tokenize(str)) {
                 if (width(tok.trim(), size) <= maxWidth) { put(tok); continue; }
-                for (const w of tok.split(/(?<= )/)) {
+                for (const w of tok.split(/(?<= )/).flatMap(lrdI18n.pieces)) {
                     if (hard && width(w.trim(), size) > maxWidth) letters(w);
                     else put(w);
                 }
@@ -4192,7 +4204,7 @@ class _Binder {
     // ---- text ---------------------------------------------------------------
 
     _bFont(size, weight) {
-        return `${weight || 400} ${size}px ${FONT}`;
+        return `${weight || 400} ${size}px ${FONT}${lrdPaperFonts.list()}, sans-serif`;
     }
 
     // Text in caps, as a heading prints it - every word but a cable
@@ -4357,7 +4369,8 @@ class _Binder {
     _bFit(ctx, text, maxWidth) {
         if (ctx.measureText(text).width <= maxWidth) return text;
         let t = text;
-        while (t.length > 1 && ctx.measureText(t + '…').width > maxWidth) t = t.slice(0, -1);
+        // (never through the middle of a character of two halves)
+        while (t.length > 1 && ctx.measureText(t + '…').width > maxWidth) t = t.slice(0, /[\udc00-\udfff]$/.test(t) ? -2 : -1);
         return t + '…';
     }
 
@@ -4399,6 +4412,13 @@ class _Binder {
         return word === 'card' ? _t('card') : word === 'processor' ? _t('processor') : word;
     }
 
+    // The word between an input and its box in the paper's language (" on "),
+    // and whether the box is said first.
+    _bOnWord() {
+        const m = /\{(input|box)\}(.+)\{(?:input|box)\}/.exec(_t('{input} on {box}'));
+        return m ? { word: m[2], boxFirst: m[1] === 'box' } : { word: '', boxFirst: false };
+    }
+
     // ---- tables: lines, the packer, the layout ------------------------------
 
     // A cell split at the separators it is written with - ", " between the
@@ -4410,10 +4430,13 @@ class _Binder {
     _bCellPieces(text, words) {
         const s = String(text == null ? '' : text);
         // 'on': "X1 on XD S1 A" breaks only after its " on " - a box's
-        // name is never split, and the column asks for the name whole
+        // name is never split, and the column asks for the name whole. A
+        // language that says the box first ("XD S1 Aの" / "X1") breaks at
+        // the last such word: the one before may be the name's own
         if (words === 'on') {
-            const on = /\{input\}(.+)\{box\}/.exec(_t('{input} on {box}'));
-            const at = on ? s.indexOf(on[1]) : -1, cut = at < 0 ? 0 : at + on[1].length;
+            const on = this._bOnWord();
+            const at = on.boxFirst ? s.lastIndexOf(on.word) : s.indexOf(on.word);
+            const cut = at < 0 || !on.word ? 0 : at + on.word.length;
             return cut && cut < s.length ? [s.slice(0, cut), s.slice(cut)] : [s];
         }
         // never break before a " · " - its dot stays with the word it
@@ -4576,7 +4599,7 @@ class _Binder {
     // cell stands on one line, or is one word.
     _bPlainLines(book, text, weight, maxWidth) {
         const s = String(text == null ? '' : text).trim();
-        if (!s || !/\s/.test(s)) return null;
+        if (!s || (!/\s/.test(s) && lrdI18n.pieces(s).length < 2)) return null;
         const ctxM = book.measureCtx;
         ctxM.font = this._bFont(SZ.cell, weight);
         if (ctxM.measureText(s).width <= maxWidth) return null;
@@ -4794,8 +4817,11 @@ class _Binder {
                     }
                 } else if (c.list && least) {
                     // a list member too wide for a line wraps at its words
-                    // (_bCellLines), a range "A … B" breaking after its "…"
-                    n = Math.max(n, widest(cell) + padX * 2);
+                    // (_bCellLines), a range "A … B" breaking after its "…";
+                    // a box said first, with its "の" or "의", stands whole
+                    const own = c.words === 'on' && this._bOnWord().boxFirst ? this._bCellPieces(cell, 'on') : null;
+                    n = Math.max(n, (own ? own.reduce((m, p) => Math.max(m, ctxM.measureText(p.trim()).width), 0)
+                        : widest(cell)) + padX * 2);
                 } else if (c.list && (whole || c.asksWhole)) {
                     // (`asksWhole`: a list column that asks for its cell on
                     // one line, the way a plain column does, and wraps only
@@ -5039,7 +5065,7 @@ class _Binder {
                 const hw = L[i].w - padX * 2;
                 // (wider than it was measured, it may need fewer lines)
                 let ls = Math.abs(hw - (W[i] - padX * 2)) < 0.5 ? heads[i] : headOf(c, hw);
-                if (ls.length > headN) ls = [...ls.slice(0, headN - 1), ls.slice(headN - 1).join(' ')];
+                if (ls.length > headN) ls = [...ls.slice(0, headN - 1), lrdI18n.joinLines(ls.slice(headN - 1))];
                 const o = { size: SZ.th, weight: 700, align: L[i].align, maxWidth: hw, shrink: true,
                             ...(c.borrow ? { minSize: 8 } : {}) };
                 const top = y + 28 + (headN - ls.length) * TH_LINE;
@@ -5233,7 +5259,7 @@ class _Binder {
                     // never past the row's measured height: in a column
                     // narrower than it was measured in, what would wrap
                     // below the last line joins it, shrunk to fit
-                    if (ls && ls.length > rowLines) ls = [...ls.slice(0, rowLines - 1), ls.slice(rowLines - 1).join(' ')];
+                    if (ls && ls.length > rowLines) ls = [...ls.slice(0, rowLines - 1), lrdI18n.joinLines(ls.slice(rowLines - 1))];
                     if (ls) {
                         const drawn = ls.map((t, k) => this._bText(book, t, ax, y + 27 + k * LIST_H,
                             { size: SZ.cell, weight, align: L[i].align, maxWidth,

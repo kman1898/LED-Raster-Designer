@@ -22,6 +22,7 @@ import numpy as np
 
 import app
 import i18n
+import pdf_fonts
 from app import log_event
 from resolume_geometry import _export_units, _export_unit_bounds, generate_resolume_xml
 
@@ -245,14 +246,14 @@ def _pdf_label_text(project_name, view_name):
 
 def _pdf_view_page(c, img_reader, width, height, label):
     """One view's page: the picture `width` x `height`, the label in the
-    band over it."""
+    band over it, a show's name in any of the languages (pdf_fonts.py)."""
     c.setPageSize((width, height + PDF_LABEL_BAND))
     c.drawImage(img_reader, 0, 0, width=width, height=height)
     c.setFillColorRGB(0, 0, 0)
     c.rect(0, height, width, PDF_LABEL_BAND, stroke=0, fill=1)
     c.setFillColorRGB(1, 1, 1)
-    c.setFont("Helvetica-Bold", PDF_LABEL_SIZE)
-    c.drawString(20, height + (PDF_LABEL_BAND - PDF_LABEL_SIZE * 0.7) / 2, label)
+    pdf_fonts.draw(c, label, 20, height + (PDF_LABEL_BAND - PDF_LABEL_SIZE * 0.7) / 2, PDF_LABEL_SIZE, bold=True,
+                   faces=pdf_fonts.order(page=i18n.page_language(), texts=[label]))
 
 
 def render_view_to_image(view_mode, include_borders=True):
@@ -841,41 +842,47 @@ _PHI_GLYPH = {
 }
 
 
-def _pdf_text_runs(text):
-    """The text in pieces: runs of plain text, and each φ on its own."""
+def _pdf_text_runs(text, font='Helvetica', faces=pdf_fonts.ASIAN):
+    """The text in pieces, [(font, piece)]: what one font sets (pdf_fonts.runs),
+    and each φ on its own."""
     out, cur = [], ''
     for ch in text:
         if ch == _PHI:
             if cur:
-                out.append(cur)
-            out.append(ch)
+                out.extend(pdf_fonts.runs(cur, font.endswith('Bold'), faces))
+            out.append((font, ch))
             cur = ''
         else:
             cur += ch
     if cur:
-        out.append(cur)
+        out.extend(pdf_fonts.runs(cur, font.endswith('Bold'), faces))
     return out
 
 
-def _pdf_text_width(text, font, size, pdfmetrics):
+def _pdf_text_width(text, font, size, pdfmetrics, faces=pdf_fonts.ASIAN):
     bold = font.endswith('Bold')
-    return sum(_PHI_GLYPH[bold]['adv'] * size if run == _PHI else pdfmetrics.stringWidth(run, font, size)
-               for run in _pdf_text_runs(text))
+    return sum(_PHI_GLYPH[bold]['adv'] * size if run == _PHI else pdfmetrics.stringWidth(run, face, size)
+               for face, run in _pdf_text_runs(text, font, faces))
 
 
-def _pdf_draw_text(c, text, x, y, font, size, pdfmetrics):
+def _pdf_draw_text(c, text, x, y, font, size, pdfmetrics, faces=pdf_fonts.ASIAN):
     """Set `text` with its baseline's start at (x, y) in the canvas's
-    current frame (y up): Helvetica runs, and each φ drawn (_PHI_GLYPH) in
-    the fill color, which the caller has set as the stroke color too."""
-    if _PHI not in text:
+    current frame (y up): Helvetica runs, those of another font (pdf_fonts.py),
+    and each φ drawn (_PHI_GLYPH) in the fill color, which the caller has
+    set as the stroke color too. `font` is the canvas's, before and after."""
+    if _PHI not in text and pdf_fonts.built_in(text):
         c.drawString(x, y, text)
         return
     bold = font.endswith('Bold')
     g = _PHI_GLYPH[bold]
-    for run in _pdf_text_runs(text):
+    for face, run in _pdf_text_runs(text, font, faces):
         if run != _PHI:
+            if face != font:
+                c.setFont(face, size)
             c.drawString(x, y, run)
-            x += pdfmetrics.stringWidth(run, font, size)
+            if face != font:
+                c.setFont(font, size)
+            x += pdfmetrics.stringWidth(run, face, size)
             continue
         sw = g['sw'] * size
         c.saveState()
@@ -901,17 +908,18 @@ def _pdf_draw_text(c, text, x, y, font, size, pdfmetrics):
 
 def _pdf_font(weight, lang):
     """The face a binder's text is set in, by the language the paper prints
-    in. The one place that picks it: every language is in Helvetica for now,
-    which has no Japanese, Chinese or Korean characters. (The page measures
-    the same text in the face of app-binder.js _bFont.)"""
+    in: Helvetica in every one of them, for the letters it has. The rest of a
+    text, Japanese, Chinese and Korean first of all, takes the faces of
+    pdf_fonts.py, run by run (_pdf_text_runs). (The page measures the same
+    text in the faces of app-binder.js _bFont.)"""
     bold = isinstance(weight, (int, float)) and weight >= 600
     return 'Helvetica-Bold' if bold else 'Helvetica'
 
 
-def _pdf_page_replay(c, page, ImageReader, pdfmetrics, HexColor, lang=i18n.SOURCE):
+def _pdf_page_replay(c, page, ImageReader, pdfmetrics, HexColor, lang=i18n.SOURCE, faces=pdf_fonts.ASIAN):
     """Replay one binder page - its display list (app-binder.js's _bRecCtx)
-    - onto the reportlab canvas `c`, sized to the page. Raises ValueError
-    on a malformed page."""
+    - onto the reportlab canvas `c`, sized to the page, its Asian text in
+    `faces` (pdf_fonts.order). Raises ValueError on a malformed page."""
     if not isinstance(page, dict):
         raise ValueError('a page must be an object')
     page_size = page.get('page_size')
@@ -988,7 +996,7 @@ def _pdf_page_replay(c, page, ImageReader, pdfmetrics, HexColor, lang=i18n.SOURC
                 align = op.get('align') or 'left'
                 baseline = op.get('baseline') or 'alphabetic'
                 rotate = num(op.get('rotate', 0), 'rotate')
-                tw = _pdf_text_width(text, font, size, pdfmetrics)
+                tw = _pdf_text_width(text, font, size, pdfmetrics, faces)
                 dx = -tw / 2 if align == 'center' else (-tw if align in ('right', 'end') else 0.0)
                 # the canvas baselines, as an offset from the alphabetic one
                 # (canvas y grows down; these are in page-down terms)
@@ -1004,10 +1012,10 @@ def _pdf_page_replay(c, page, ImageReader, pdfmetrics, HexColor, lang=i18n.SOURC
                     # a canvas rotation is clockwise in a y-down space: the
                     # same turn in PDF's y-up space is the negative angle
                     c.rotate(-rotate * 180.0 / math.pi)
-                    _pdf_draw_text(c, text, dx, -dy, font, size, pdfmetrics)
+                    _pdf_draw_text(c, text, dx, -dy, font, size, pdfmetrics, faces)
                     c.restoreState()
                 else:
-                    _pdf_draw_text(c, text, x + dx, ph - (y + dy), font, size, pdfmetrics)
+                    _pdf_draw_text(c, text, x + dx, ph - (y + dy), font, size, pdfmetrics, faces)
             elif kind == 'image':
                 iid = op.get('id')
                 data = images.get(iid) if isinstance(iid, str) else None
@@ -1051,7 +1059,7 @@ def export_pdf_from_pages():
     page_size, ops, images } - rects, lines and text as vector ops in page
     pixels, the bitmaps (the maps, the cover's raster) by id as PNG or
     JPEG data URLs (_PAGE_IMAGE_TYPES) - so the text in the PDF is real
-    text, set in Helvetica, and only the maps are images. pdf-from-images
+    text, set in Helvetica and the faces of pdf_fonts.py, and only the maps are images. pdf-from-images
     beside this keeps every other export."""
     try:
         from reportlab.pdfgen import canvas as pdf_canvas
@@ -1078,9 +1086,12 @@ def export_pdf_from_pages():
     c = pdf_canvas.Canvas(pdf_bytes, pagesize=(792, 612))
     c.setTitle(str(project_name))
     lang = i18n.known(data.get('lang')) or i18n.page_language()
+    faces = pdf_fonts.order(lang, i18n.page_language(),
+                            (op.get('text') for p in pages if isinstance(p, dict) and isinstance(p.get('ops'), list)
+                             for op in p['ops'] if isinstance(op, dict)))
     for i, page in enumerate(pages):
         try:
-            _pdf_page_replay(c, page, ImageReader, pdfmetrics, HexColor, lang)
+            _pdf_page_replay(c, page, ImageReader, pdfmetrics, HexColor, lang, faces)
         except ValueError as e:
             return jsonify({'error': i18n.say('page {n}: {why}', n=i + 1, why=str(e))}), 400
         c.showPage()

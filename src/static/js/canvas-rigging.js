@@ -357,7 +357,7 @@ Object.assign(CanvasRenderer.prototype, {
         const label = (span, x, w) => {
             const fontPx = this._riggingSizeFont(span, w, barH, style);
             ctx.fillStyle = style.textColor;
-            ctx.font = `bold ${fontPx}px sans-serif`;
+            ctx.font = `bold ${fontPx}px sans-serif${paperFontList()}`;
             ctx.textAlign = 'center';
             ctx.textBaseline = 'middle';
             this._fillText(String(span), x + w / 2, top + barH / 2);
@@ -533,7 +533,7 @@ Object.assign(CanvasRenderer.prototype, {
                 ctx.stroke();
             }
         }
-        ctx.font = `bold ${plan.font}px sans-serif`;
+        ctx.font = `bold ${plan.font}px sans-serif${paperFontList()}`;
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
         for (const t of mine) {
@@ -585,7 +585,7 @@ Object.assign(CanvasRenderer.prototype, {
         });
         const ctx = this.ctx;
         ctx.save();
-        ctx.font = 'bold 100px sans-serif';
+        ctx.font = `bold 100px sans-serif${paperFontList()}`;
         const list = angles.map((a, j) => ({ j, a })).filter(b => b.a).map(b => ({
             j: b.j, x: seam.get(b.j + 1), len: ctx.measureText(app.riggingBendTag(b.a, both)).width / 100,
         }));
@@ -702,7 +702,7 @@ Object.assign(CanvasRenderer.prototype, {
         if (text.length < 2) return fontPx;
         const ctx = this.ctx;
         ctx.save();
-        ctx.font = 'bold 100px sans-serif';
+        ctx.font = `bold 100px sans-serif${paperFontList()}`;
         const wide = ctx.measureText(text).width / 100;
         ctx.restore();
         return Math.min(fontPx, (w * 0.85) / wide);
@@ -713,7 +713,7 @@ Object.assign(CanvasRenderer.prototype, {
         const ctx = this.ctx;
         let fontPx = Math.max(style.minFont || 10, barH * 0.5);
         ctx.save();
-        ctx.font = `bold ${fontPx}px sans-serif`;
+        ctx.font = `bold ${fontPx}px sans-serif${paperFontList()}`;
         // never wider than the piece
         const fit = (w * 0.85) / Math.max(1, ctx.measureText(_tc('Corner', 'bar')).width) * fontPx;
         ctx.restore();
@@ -726,7 +726,7 @@ Object.assign(CanvasRenderer.prototype, {
         const text = _tc('Corner', 'bar');
         const fontPx = this._riggingCornerLabelSize(w, barH, style);
         ctx.fillStyle = color || style.textColor;
-        ctx.font = `bold ${fontPx}px sans-serif`;
+        ctx.font = `bold ${fontPx}px sans-serif${paperFontList()}`;
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
         this._fillText(text, x + w / 2, top + barH / 2);
@@ -768,7 +768,7 @@ Object.assign(CanvasRenderer.prototype, {
         }
         const fontPx = this._riggingSizeFont(g.size, w, barH, style);
         ctx.fillStyle = '#4A90E2';
-        ctx.font = `bold ${fontPx}px sans-serif`;
+        ctx.font = `bold ${fontPx}px sans-serif${paperFontList()}`;
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
         this._fillText(String(g.size), x + w / 2, top + barH / 2);
@@ -789,7 +789,7 @@ Object.assign(CanvasRenderer.prototype, {
         ctx.strokeRect(x0, top, width, barH);
         ctx.setLineDash([]);
         const fontPx = Math.max(minFont, Math.min(barH * 0.4, 28));
-        ctx.font = `bold ${fontPx}px sans-serif`;
+        ctx.font = `bold ${fontPx}px sans-serif${paperFontList()}`;
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
         ctx.fillStyle = ink;
