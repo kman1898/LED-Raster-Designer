@@ -1,0 +1,4938 @@
+{
+  "about": "The fixed word list for translating the app, its paperwork and its guides. One English term, one translation, used every time. The app does not read this file; translators do, and tests/test_i18n_terms.py keeps its shape. keep_english lists the languages whose crews say the English word, so the translation is the English word on purpose. seen_in names the source in which a translation was read. unsure lists the languages where no source was found or the sources disagree, for someone who works on walls there to check. A language in neither uses the ordinary word for the thing.",
+  "languages": [
+    {
+      "code": "es",
+      "name": "Spanish",
+      "native": "Español"
+    },
+    {
+      "code": "fr",
+      "name": "French",
+      "native": "Français"
+    },
+    {
+      "code": "de",
+      "name": "German",
+      "native": "Deutsch"
+    },
+    {
+      "code": "pt-BR",
+      "name": "Portuguese (Brazil)",
+      "native": "Português (Brasil)"
+    },
+    {
+      "code": "it",
+      "name": "Italian",
+      "native": "Italiano"
+    },
+    {
+      "code": "ja",
+      "name": "Japanese",
+      "native": "日本語"
+    },
+    {
+      "code": "zh-CN",
+      "name": "Chinese (Simplified)",
+      "native": "简体中文"
+    },
+    {
+      "code": "ko",
+      "name": "Korean",
+      "native": "한국어"
+    }
+  ],
+  "groups": [
+    "The wall",
+    "Curves and rigging",
+    "Data",
+    "Fiber",
+    "Power",
+    "Gear and lists",
+    "Binder",
+    "IDM Locator and output",
+    "Working in the app"
+  ],
+  "terms": [
+    {
+      "term": "beach",
+      "group": "The wall",
+      "meaning": "A position the show keeps, where gear and cables for some screens land. The pull sheet and binder are sorted by it.",
+      "translations": {
+        "es": "zona",
+        "fr": "zone",
+        "de": "Zone",
+        "pt-BR": "área",
+        "it": "zona",
+        "ja": "エリア",
+        "zh-CN": "区域",
+        "ko": "구역"
+      },
+      "keep_english": [],
+      "unsure": [
+        "es",
+        "fr",
+        "de",
+        "pt-BR",
+        "it",
+        "ja",
+        "zh-CN",
+        "ko"
+      ],
+      "seen_in": {},
+      "note": "Never the seaside word. No crew outside English was found to say beach."
+    },
+    {
+      "term": "blank",
+      "group": "The wall",
+      "meaning": "A place in the grid with no cabinet in it.",
+      "translations": {
+        "es": "hueco",
+        "fr": "vide",
+        "de": "Lücke",
+        "pt-BR": "vazio",
+        "it": "vuoto",
+        "ja": "欠け",
+        "zh-CN": "空位",
+        "ko": "빈 칸"
+      },
+      "keep_english": [],
+      "unsure": [
+        "es",
+        "fr",
+        "de",
+        "pt-BR",
+        "it",
+        "ja",
+        "zh-CN",
+        "ko"
+      ],
+      "seen_in": {},
+      "note": "Nothing hangs there. It is not a black picture and not an empty text field."
+    },
+    {
+      "term": "brightness",
+      "group": "The wall",
+      "meaning": "How bright the wall runs, in percent.",
+      "translations": {
+        "es": "brillo",
+        "fr": "luminosité",
+        "de": "Helligkeit",
+        "pt-BR": "brilho",
+        "it": "luminosità",
+        "ja": "輝度",
+        "zh-CN": "亮度",
+        "ko": "밝기"
+      },
+      "keep_english": [],
+      "unsure": [],
+      "seen_in": {
+        "es": "dahua",
+        "pt-BR": "intelbras",
+        "it": "screenlight",
+        "ja": "panasonic",
+        "zh-CN": "v1160",
+        "ko": "reiss"
+      },
+      "note": ""
+    },
+    {
+      "term": "cabinet",
+      "group": "The wall",
+      "meaning": "The same LED unit, said this way for its size and its ID.",
+      "translations": {
+        "es": "gabinete",
+        "fr": "dalle",
+        "de": "Cabinet",
+        "pt-BR": "gabinete",
+        "it": "cabinet",
+        "ja": "キャビネット",
+        "zh-CN": "箱体",
+        "ko": "캐비닛"
+      },
+      "keep_english": [
+        "de",
+        "it"
+      ],
+      "unsure": [
+        "de"
+      ],
+      "seen_in": {
+        "es": "dahua",
+        "fr": "helios",
+        "pt-BR": "intelbras",
+        "it": "screenlight",
+        "ja": "panasonic",
+        "zh-CN": "v1160",
+        "ko": "reiss"
+      },
+      "note": "French install manuals also say cabinet; crews say dalle."
+    },
+    {
+      "term": "Cabinet ID",
+      "group": "The wall",
+      "meaning": "The number or letter code printed on every cabinet, and the tab that shows it.",
+      "translations": {
+        "es": "ID de gabinete",
+        "fr": "ID de dalle",
+        "de": "Cabinet-ID",
+        "pt-BR": "ID do gabinete",
+        "it": "ID cabinet",
+        "ja": "キャビネットID",
+        "zh-CN": "箱体编号",
+        "ko": "캐비닛 ID"
+      },
+      "keep_english": [
+        "de"
+      ],
+      "unsure": [],
+      "seen_in": {},
+      "note": ""
+    },
+    {
+      "term": "canvas",
+      "group": "The wall",
+      "meaning": "One output picture that holds screens; a show can have several.",
+      "translations": {
+        "es": "lienzo",
+        "fr": "canvas",
+        "de": "Canvas",
+        "pt-BR": "canvas",
+        "it": "canvas",
+        "ja": "キャンバス",
+        "zh-CN": "画布",
+        "ko": "캔버스"
+      },
+      "keep_english": [
+        "fr",
+        "de",
+        "pt-BR",
+        "it"
+      ],
+      "unsure": [
+        "es"
+      ],
+      "seen_in": {},
+      "note": "Never Leinwand, toile, tela or telo: those are cloth or projection screens."
+    },
+    {
+      "term": "column",
+      "group": "The wall",
+      "meaning": "Cabinets one above another.",
+      "translations": {
+        "es": "columna",
+        "fr": "colonne",
+        "de": "Spalte",
+        "pt-BR": "coluna",
+        "it": "colonna",
+        "ja": "列",
+        "zh-CN": "列",
+        "ko": "열"
+      },
+      "keep_english": [],
+      "unsure": [],
+      "seen_in": {
+        "es": "helios",
+        "fr": "helios",
+        "zh-CN": "helios"
+      },
+      "note": ""
+    },
+    {
+      "term": "dead pixel",
+      "group": "The wall",
+      "meaning": "A pixel that does not light.",
+      "translations": {
+        "es": "píxel muerto",
+        "fr": "pixel mort",
+        "de": "toter Pixel",
+        "pt-BR": "pixel morto",
+        "it": "pixel morto",
+        "ja": "ドット抜け",
+        "zh-CN": "死灯",
+        "ko": "데드 픽셀"
+      },
+      "keep_english": [],
+      "unsure": [
+        "pt-BR",
+        "ko"
+      ],
+      "seen_in": {
+        "zh-CN": "zhihu"
+      },
+      "note": "Brazilian crews also say pixel queimado. Chinese crews say dead lamp for LED; 坏点 is for LCD."
+    },
+    {
+      "term": "front view",
+      "group": "The wall",
+      "meaning": "The wall as the audience sees it.",
+      "translations": {
+        "es": "vista frontal",
+        "fr": "vue de face",
+        "de": "Vorderansicht",
+        "pt-BR": "vista frontal",
+        "it": "vista frontale",
+        "ja": "正面",
+        "zh-CN": "正面视图",
+        "ko": "정면 보기"
+      },
+      "keep_english": [],
+      "unsure": [],
+      "seen_in": {},
+      "note": ""
+    },
+    {
+      "term": "group",
+      "group": "The wall",
+      "meaning": "Screens tied together so they move and wire as one.",
+      "translations": {
+        "es": "grupo",
+        "fr": "groupe",
+        "de": "Gruppe",
+        "pt-BR": "grupo",
+        "it": "gruppo",
+        "ja": "グループ",
+        "zh-CN": "组",
+        "ko": "그룹"
+      },
+      "keep_english": [],
+      "unsure": [],
+      "seen_in": {},
+      "note": ""
+    },
+    {
+      "term": "half panel",
+      "group": "The wall",
+      "meaning": "A cabinet of half width or half height at the edge of a wall.",
+      "translations": {
+        "es": "medio panel",
+        "fr": "demi-dalle",
+        "de": "halbes Panel",
+        "pt-BR": "meio gabinete",
+        "it": "mezzo pannello",
+        "ja": "ハーフパネル",
+        "zh-CN": "半箱",
+        "ko": "하프 패널"
+      },
+      "keep_english": [],
+      "unsure": [
+        "es",
+        "it",
+        "ja",
+        "zh-CN",
+        "ko"
+      ],
+      "seen_in": {},
+      "note": ""
+    },
+    {
+      "term": "LED wall",
+      "group": "The wall",
+      "meaning": "The real wall on site, all screens or one.",
+      "translations": {
+        "es": "pantalla LED",
+        "fr": "mur LED",
+        "de": "LED-Wand",
+        "pt-BR": "painel de LED",
+        "it": "ledwall",
+        "ja": "LEDビジョン",
+        "zh-CN": "LED屏",
+        "ko": "LED 스크린"
+      },
+      "keep_english": [
+        "it"
+      ],
+      "unsure": [],
+      "seen_in": {
+        "es": "dahua",
+        "fr": "novelty",
+        "pt-BR": "intelbras",
+        "it": "screenlight",
+        "ja": "canare",
+        "zh-CN": "v1160",
+        "ko": "reiss"
+      },
+      "note": ""
+    },
+    {
+      "term": "module",
+      "group": "The wall",
+      "meaning": "The small LED board a cabinet is built from; what a crew swaps for dead pixels.",
+      "translations": {
+        "es": "módulo",
+        "fr": "module",
+        "de": "Modul",
+        "pt-BR": "módulo",
+        "it": "modulo",
+        "ja": "モジュール",
+        "zh-CN": "模组",
+        "ko": "모듈"
+      },
+      "keep_english": [
+        "fr"
+      ],
+      "unsure": [],
+      "seen_in": {
+        "es": "dahua",
+        "fr": "samsung",
+        "pt-BR": "intelbras",
+        "ja": "panasonic",
+        "zh-CN": "zhihu",
+        "ko": "reiss"
+      },
+      "note": "Some Spanish and Italian crews call the whole cabinet a módulo or modulo. In the app it is only the small board."
+    },
+    {
+      "term": "panel",
+      "group": "The wall",
+      "meaning": "One LED unit that hangs in the wall. The app uses panel, cabinet and tile for the same thing.",
+      "translations": {
+        "es": "panel",
+        "fr": "dalle",
+        "de": "Panel",
+        "pt-BR": "gabinete",
+        "it": "pannello",
+        "ja": "パネル",
+        "zh-CN": "箱体",
+        "ko": "패널"
+      },
+      "keep_english": [
+        "es",
+        "de"
+      ],
+      "unsure": [
+        "it",
+        "ko"
+      ],
+      "seen_in": {
+        "fr": "helios",
+        "pt-BR": "intelbras",
+        "ja": "panasonic",
+        "zh-CN": "v1160"
+      },
+      "note": "Where one English line says panel and another says cabinet, French, Brazilian Portuguese and Chinese use the one word."
+    },
+    {
+      "term": "pixel",
+      "group": "The wall",
+      "meaning": "One dot of the wall.",
+      "translations": {
+        "es": "píxel",
+        "fr": "pixel",
+        "de": "Pixel",
+        "pt-BR": "pixel",
+        "it": "pixel",
+        "ja": "ピクセル",
+        "zh-CN": "像素",
+        "ko": "픽셀"
+      },
+      "keep_english": [
+        "fr",
+        "de",
+        "pt-BR",
+        "it"
+      ],
+      "unsure": [],
+      "seen_in": {
+        "es": "dahua",
+        "de": "steinigke",
+        "pt-BR": "intelbras",
+        "it": "barcelonaled",
+        "zh-CN": "v1160"
+      },
+      "note": ""
+    },
+    {
+      "term": "pixel map",
+      "group": "The wall",
+      "meaning": "The drawing that shows where each cabinet sits in the raster.",
+      "translations": {
+        "es": "mapa de píxeles",
+        "fr": "pixel map",
+        "de": "Pixel Map",
+        "pt-BR": "pixel map",
+        "it": "pixel map",
+        "ja": "ピクセルマップ",
+        "zh-CN": "点阵图",
+        "ko": "픽셀 맵"
+      },
+      "keep_english": [
+        "fr",
+        "de",
+        "pt-BR",
+        "it"
+      ],
+      "unsure": [
+        "es",
+        "zh-CN"
+      ],
+      "seen_in": {},
+      "note": "Crews everywhere also say pixel map."
+    },
+    {
+      "term": "pixel pitch",
+      "group": "The wall",
+      "meaning": "The distance between two pixels, in mm.",
+      "translations": {
+        "es": "pixel pitch",
+        "fr": "pitch",
+        "de": "Pixel Pitch",
+        "pt-BR": "pixel pitch",
+        "it": "pixel pitch",
+        "ja": "ピクセルピッチ",
+        "zh-CN": "点间距",
+        "ko": "픽셀 피치"
+      },
+      "keep_english": [
+        "es",
+        "de",
+        "pt-BR",
+        "it"
+      ],
+      "unsure": [],
+      "seen_in": {
+        "pt-BR": "intelbras",
+        "ko": "reiss"
+      },
+      "note": ""
+    },
+    {
+      "term": "position",
+      "group": "The wall",
+      "meaning": "Where something stands on site: stage right, stage left, upstage.",
+      "translations": {
+        "es": "posición",
+        "fr": "position",
+        "de": "Position",
+        "pt-BR": "posição",
+        "it": "posizione",
+        "ja": "ポジション",
+        "zh-CN": "位置",
+        "ko": "위치"
+      },
+      "keep_english": [
+        "fr",
+        "de"
+      ],
+      "unsure": [
+        "ja"
+      ],
+      "seen_in": {},
+      "note": ""
+    },
+    {
+      "term": "raster",
+      "group": "The wall",
+      "meaning": "The full pixel size a processor sends, with every screen in its place.",
+      "translations": {
+        "es": "ráster",
+        "fr": "raster",
+        "de": "Raster",
+        "pt-BR": "raster",
+        "it": "raster",
+        "ja": "ラスター",
+        "zh-CN": "点阵",
+        "ko": "래스터"
+      },
+      "keep_english": [
+        "fr",
+        "de",
+        "pt-BR",
+        "it"
+      ],
+      "unsure": [
+        "es",
+        "ja",
+        "zh-CN",
+        "ko"
+      ],
+      "seen_in": {},
+      "note": "In the product name it is never translated."
+    },
+    {
+      "term": "rear view",
+      "group": "The wall",
+      "meaning": "The wall from behind, mirrored left to right, as the crew plugs it.",
+      "translations": {
+        "es": "vista trasera",
+        "fr": "vue arrière",
+        "de": "Rückansicht",
+        "pt-BR": "vista traseira",
+        "it": "vista posteriore",
+        "ja": "背面",
+        "zh-CN": "背面视图",
+        "ko": "후면 보기"
+      },
+      "keep_english": [],
+      "unsure": [],
+      "seen_in": {},
+      "note": ""
+    },
+    {
+      "term": "resolution",
+      "group": "The wall",
+      "meaning": "Width and height in pixels.",
+      "translations": {
+        "es": "resolución",
+        "fr": "résolution",
+        "de": "Auflösung",
+        "pt-BR": "resolução",
+        "it": "risoluzione",
+        "ja": "解像度",
+        "zh-CN": "分辨率",
+        "ko": "해상도"
+      },
+      "keep_english": [],
+      "unsure": [],
+      "seen_in": {
+        "ja": "panasonic",
+        "zh-CN": "v1160"
+      },
+      "note": ""
+    },
+    {
+      "term": "row",
+      "group": "The wall",
+      "meaning": "Cabinets side by side.",
+      "translations": {
+        "es": "fila",
+        "fr": "rangée",
+        "de": "Reihe",
+        "pt-BR": "fileira",
+        "it": "riga",
+        "ja": "段",
+        "zh-CN": "行",
+        "ko": "행"
+      },
+      "keep_english": [],
+      "unsure": [
+        "ja"
+      ],
+      "seen_in": {},
+      "note": "In a table the Japanese word is 行; for cabinets stacked in a wall crews count 段."
+    },
+    {
+      "term": "screen",
+      "group": "The wall",
+      "meaning": "One LED wall in the show: a grid of cabinets with its own name, size and wiring.",
+      "translations": {
+        "es": "pantalla",
+        "fr": "écran",
+        "de": "Screen",
+        "pt-BR": "tela",
+        "it": "schermo",
+        "ja": "スクリーン",
+        "zh-CN": "屏体",
+        "ko": "스크린"
+      },
+      "keep_english": [
+        "de"
+      ],
+      "unsure": [
+        "ja"
+      ],
+      "seen_in": {
+        "es": "dahua",
+        "fr": "novelty",
+        "it": "barcelonaled",
+        "zh-CN": "v1160",
+        "ko": "reiss"
+      },
+      "note": "Not a computer display; see display. In Brazil the whole wall is also called painel de LED, so painel is never used for one cabinet."
+    },
+    {
+      "term": "show",
+      "group": "The wall",
+      "meaning": "The job or event a project file belongs to.",
+      "translations": {
+        "es": "show",
+        "fr": "show",
+        "de": "Show",
+        "pt-BR": "show",
+        "it": "show",
+        "ja": "ショー",
+        "zh-CN": "演出",
+        "ko": "쇼"
+      },
+      "keep_english": [
+        "es",
+        "fr",
+        "de",
+        "pt-BR",
+        "it"
+      ],
+      "unsure": [
+        "ja"
+      ],
+      "seen_in": {},
+      "note": "Never the verb to show."
+    },
+    {
+      "term": "Show Look",
+      "group": "The wall",
+      "meaning": "The tab with the screens placed as they stand on stage, not as they sit in the raster.",
+      "translations": {
+        "es": "Vista del show",
+        "fr": "Vue du show",
+        "de": "Show-Ansicht",
+        "pt-BR": "Visual do show",
+        "it": "Vista show",
+        "ja": "ショー配置",
+        "zh-CN": "演出布局",
+        "ko": "쇼 배치"
+      },
+      "keep_english": [],
+      "unsure": [
+        "es",
+        "fr",
+        "de",
+        "pt-BR",
+        "it",
+        "ja",
+        "zh-CN",
+        "ko"
+      ],
+      "seen_in": {},
+      "note": ""
+    },
+    {
+      "term": "test pattern",
+      "group": "The wall",
+      "meaning": "The checkerboard or gradient drawn on a screen.",
+      "translations": {
+        "es": "patrón de prueba",
+        "fr": "mire",
+        "de": "Testbild",
+        "pt-BR": "padrão de teste",
+        "it": "immagine di test",
+        "ja": "テストパターン",
+        "zh-CN": "测试画面",
+        "ko": "테스트 패턴"
+      },
+      "keep_english": [],
+      "unsure": [],
+      "seen_in": {
+        "zh-CN": "v1160"
+      },
+      "note": ""
+    },
+    {
+      "term": "tile",
+      "group": "The wall",
+      "meaning": "The same LED unit; the word in the panel catalog.",
+      "translations": {
+        "es": "panel",
+        "fr": "dalle",
+        "de": "Panel",
+        "pt-BR": "gabinete",
+        "it": "pannello",
+        "ja": "パネル",
+        "zh-CN": "箱体",
+        "ko": "패널"
+      },
+      "keep_english": [],
+      "unsure": [
+        "es",
+        "it"
+      ],
+      "seen_in": {
+        "fr": "helios",
+        "pt-BR": "intelbras",
+        "zh-CN": "v1160"
+      },
+      "note": "One Spanish manual says mosaico, which crews do not. German crews also say Kachel."
+    },
+    {
+      "term": "wall",
+      "group": "The wall",
+      "meaning": "Screens grouped as one wall, or the wall itself.",
+      "translations": {
+        "es": "pared",
+        "fr": "mur",
+        "de": "Wand",
+        "pt-BR": "parede",
+        "it": "parete",
+        "ja": "ウォール",
+        "zh-CN": "墙体",
+        "ko": "월"
+      },
+      "keep_english": [],
+      "unsure": [
+        "es",
+        "pt-BR",
+        "ja",
+        "zh-CN",
+        "ko"
+      ],
+      "seen_in": {
+        "fr": "novelty"
+      },
+      "note": ""
+    },
+    {
+      "term": "weight",
+      "group": "The wall",
+      "meaning": "What a cabinet, screen or bar weighs.",
+      "translations": {
+        "es": "peso",
+        "fr": "poids",
+        "de": "Gewicht",
+        "pt-BR": "peso",
+        "it": "peso",
+        "ja": "重量",
+        "zh-CN": "重量",
+        "ko": "무게"
+      },
+      "keep_english": [],
+      "unsure": [],
+      "seen_in": {},
+      "note": ""
+    },
+    {
+      "term": "bar",
+      "group": "Curves and rigging",
+      "meaning": "One header or footer piece, one or more cabinets wide.",
+      "translations": {
+        "es": "barra",
+        "fr": "barre",
+        "de": "Bar",
+        "pt-BR": "barra",
+        "it": "barra",
+        "ja": "バー",
+        "zh-CN": "横梁",
+        "ko": "바"
+      },
+      "keep_english": [
+        "de"
+      ],
+      "unsure": [
+        "de",
+        "zh-CN"
+      ],
+      "seen_in": {},
+      "note": ""
+    },
+    {
+      "term": "bend",
+      "group": "Curves and rigging",
+      "meaning": "The angle between two columns or bars.",
+      "translations": {
+        "es": "ángulo",
+        "fr": "angle",
+        "de": "Winkel",
+        "pt-BR": "ângulo",
+        "it": "angolo",
+        "ja": "角度",
+        "zh-CN": "折角",
+        "ko": "각도"
+      },
+      "keep_english": [],
+      "unsure": [
+        "zh-CN"
+      ],
+      "seen_in": {},
+      "note": "In a few languages this is the word for corner too; add the degrees where both are near each other."
+    },
+    {
+      "term": "concave",
+      "group": "Curves and rigging",
+      "meaning": "Bends toward the audience at both ends.",
+      "translations": {
+        "es": "cóncavo",
+        "fr": "concave",
+        "de": "konkav",
+        "pt-BR": "côncavo",
+        "it": "concavo",
+        "ja": "凹型",
+        "zh-CN": "内弧",
+        "ko": "오목"
+      },
+      "keep_english": [
+        "fr"
+      ],
+      "unsure": [],
+      "seen_in": {},
+      "note": ""
+    },
+    {
+      "term": "convex",
+      "group": "Curves and rigging",
+      "meaning": "Bends away from the audience at both ends.",
+      "translations": {
+        "es": "convexo",
+        "fr": "convexe",
+        "de": "konvex",
+        "pt-BR": "convexo",
+        "it": "convesso",
+        "ja": "凸型",
+        "zh-CN": "外弧",
+        "ko": "볼록"
+      },
+      "keep_english": [],
+      "unsure": [],
+      "seen_in": {},
+      "note": ""
+    },
+    {
+      "term": "corner",
+      "group": "Curves and rigging",
+      "meaning": "A 90 degree turn in a wall.",
+      "translations": {
+        "es": "esquina",
+        "fr": "angle",
+        "de": "Ecke",
+        "pt-BR": "canto",
+        "it": "angolo",
+        "ja": "コーナー",
+        "zh-CN": "转角",
+        "ko": "코너"
+      },
+      "keep_english": [],
+      "unsure": [],
+      "seen_in": {},
+      "note": ""
+    },
+    {
+      "term": "curve",
+      "group": "Curves and rigging",
+      "meaning": "A wall built as an arc from small bends.",
+      "translations": {
+        "es": "curva",
+        "fr": "courbe",
+        "de": "Kurve",
+        "pt-BR": "curva",
+        "it": "curva",
+        "ja": "カーブ",
+        "zh-CN": "弧形",
+        "ko": "커브"
+      },
+      "keep_english": [],
+      "unsure": [],
+      "seen_in": {},
+      "note": ""
+    },
+    {
+      "term": "exterior corner",
+      "group": "Curves and rigging",
+      "meaning": "A corner that folds away from the audience.",
+      "translations": {
+        "es": "esquina exterior",
+        "fr": "angle sortant",
+        "de": "Außenecke",
+        "pt-BR": "canto externo",
+        "it": "angolo esterno",
+        "ja": "出隅",
+        "zh-CN": "外角",
+        "ko": "바깥쪽 코너"
+      },
+      "keep_english": [],
+      "unsure": [
+        "ko"
+      ],
+      "seen_in": {},
+      "note": ""
+    },
+    {
+      "term": "flown",
+      "group": "Curves and rigging",
+      "meaning": "Hung from above.",
+      "translations": {
+        "es": "colgado",
+        "fr": "accroché",
+        "de": "geflogen",
+        "pt-BR": "suspenso",
+        "it": "appeso",
+        "ja": "吊り",
+        "zh-CN": "吊装",
+        "ko": "행잉"
+      },
+      "keep_english": [],
+      "unsure": [
+        "it",
+        "ko"
+      ],
+      "seen_in": {},
+      "note": ""
+    },
+    {
+      "term": "footer",
+      "group": "Curves and rigging",
+      "meaning": "The bars under a wall that it stands on.",
+      "translations": {
+        "es": "barra inferior",
+        "fr": "barre basse",
+        "de": "Bodenschiene",
+        "pt-BR": "bumper inferior",
+        "it": "barra inferiore",
+        "ja": "下部バー",
+        "zh-CN": "底梁",
+        "ko": "하부 바"
+      },
+      "keep_english": [],
+      "unsure": [
+        "es",
+        "fr",
+        "de",
+        "pt-BR",
+        "it",
+        "ja",
+        "zh-CN",
+        "ko"
+      ],
+      "seen_in": {},
+      "note": "Not a page footer."
+    },
+    {
+      "term": "ground stacked",
+      "group": "Curves and rigging",
+      "meaning": "Standing on the floor, built upward.",
+      "translations": {
+        "es": "apilado en suelo",
+        "fr": "posé au sol",
+        "de": "Groundstack",
+        "pt-BR": "apoiado no chão",
+        "it": "a terra",
+        "ja": "置き",
+        "zh-CN": "落地安装",
+        "ko": "지상 스태킹"
+      },
+      "keep_english": [],
+      "unsure": [
+        "es",
+        "de",
+        "pt-BR",
+        "it",
+        "ja",
+        "zh-CN"
+      ],
+      "seen_in": {
+        "ko": "reiss"
+      },
+      "note": ""
+    },
+    {
+      "term": "header",
+      "group": "Curves and rigging",
+      "meaning": "The bars above a wall that it hangs from.",
+      "translations": {
+        "es": "barra superior",
+        "fr": "barre haute",
+        "de": "Hanging Bar",
+        "pt-BR": "bumper superior",
+        "it": "barra superiore",
+        "ja": "上部バー",
+        "zh-CN": "吊梁",
+        "ko": "상부 바"
+      },
+      "keep_english": [],
+      "unsure": [
+        "es",
+        "fr",
+        "de",
+        "pt-BR",
+        "it",
+        "ja",
+        "zh-CN",
+        "ko"
+      ],
+      "seen_in": {},
+      "note": "Not a page header. German crews say Hanging Bar or Bumper, Brazilian crews say bumper."
+    },
+    {
+      "term": "interior corner",
+      "group": "Curves and rigging",
+      "meaning": "A corner that folds toward the audience.",
+      "translations": {
+        "es": "esquina interior",
+        "fr": "angle rentrant",
+        "de": "Innenecke",
+        "pt-BR": "canto interno",
+        "it": "angolo interno",
+        "ja": "入隅",
+        "zh-CN": "内角",
+        "ko": "안쪽 코너"
+      },
+      "keep_english": [],
+      "unsure": [
+        "ko"
+      ],
+      "seen_in": {},
+      "note": ""
+    },
+    {
+      "term": "rigging",
+      "group": "Curves and rigging",
+      "meaning": "The hardware and points that hold the wall up.",
+      "translations": {
+        "es": "rigging",
+        "fr": "accroche",
+        "de": "Rigging",
+        "pt-BR": "rigging",
+        "it": "rigging",
+        "ja": "吊り込み",
+        "zh-CN": "吊挂",
+        "ko": "리깅"
+      },
+      "keep_english": [
+        "es",
+        "de",
+        "pt-BR",
+        "it"
+      ],
+      "unsure": [
+        "zh-CN",
+        "ko"
+      ],
+      "seen_in": {},
+      "note": ""
+    },
+    {
+      "term": "seam",
+      "group": "Curves and rigging",
+      "meaning": "The joint between two columns, where a curved wall bends.",
+      "translations": {
+        "es": "unión",
+        "fr": "jonction",
+        "de": "Stoß",
+        "pt-BR": "emenda",
+        "it": "giunzione",
+        "ja": "継ぎ目",
+        "zh-CN": "拼缝",
+        "ko": "이음매"
+      },
+      "keep_english": [],
+      "unsure": [
+        "es",
+        "fr",
+        "de",
+        "pt-BR",
+        "it",
+        "ko"
+      ],
+      "seen_in": {},
+      "note": ""
+    },
+    {
+      "term": "truss",
+      "group": "Curves and rigging",
+      "meaning": "The aluminum structure the wall hangs from.",
+      "translations": {
+        "es": "truss",
+        "fr": "pont",
+        "de": "Traverse",
+        "pt-BR": "treliça",
+        "it": "americana",
+        "ja": "トラス",
+        "zh-CN": "桁架",
+        "ko": "트러스"
+      },
+      "keep_english": [
+        "es"
+      ],
+      "unsure": [
+        "es",
+        "fr",
+        "pt-BR"
+      ],
+      "seen_in": {
+        "de": "steinigke"
+      },
+      "note": "Never travesaño or trave."
+    },
+    {
+      "term": "backup",
+      "group": "Data",
+      "meaning": "The second path that takes over when the primary fails.",
+      "translations": {
+        "es": "respaldo",
+        "fr": "secours",
+        "de": "Backup",
+        "pt-BR": "backup",
+        "it": "backup",
+        "ja": "バックアップ",
+        "zh-CN": "备份",
+        "ko": "백업"
+      },
+      "keep_english": [
+        "de",
+        "pt-BR",
+        "it"
+      ],
+      "unsure": [],
+      "seen_in": {
+        "zh-CN": "v1160"
+      },
+      "note": "Never say loop. Spanish and French crews also say backup. Not a safety copy of a file."
+    },
+    {
+      "term": "bit depth",
+      "group": "Data",
+      "meaning": "Bits per color: 8, 10 or 12.",
+      "translations": {
+        "es": "profundidad de bits",
+        "fr": "profondeur de bits",
+        "de": "Bittiefe",
+        "pt-BR": "profundidade de bits",
+        "it": "profondità di bit",
+        "ja": "ビット深度",
+        "zh-CN": "位深",
+        "ko": "비트 심도"
+      },
+      "keep_english": [],
+      "unsure": [],
+      "seen_in": {
+        "zh-CN": "v1160"
+      },
+      "note": ""
+    },
+    {
+      "term": "breakout box",
+      "group": "Data",
+      "meaning": "The box at the wall that turns one fiber into many copper ports.",
+      "translations": {
+        "es": "caja breakout",
+        "fr": "boîtier breakout",
+        "de": "Breakout-Box",
+        "pt-BR": "caixa breakout",
+        "it": "box breakout",
+        "ja": "ブレイクアウトボックス",
+        "zh-CN": "分线盒",
+        "ko": "브레이크아웃 박스"
+      },
+      "keep_english": [
+        "de"
+      ],
+      "unsure": [
+        "es",
+        "fr",
+        "pt-BR",
+        "it",
+        "ja",
+        "zh-CN",
+        "ko"
+      ],
+      "seen_in": {},
+      "note": "Crews nearly everywhere say breakout box."
+    },
+    {
+      "term": "cable tag",
+      "group": "Data",
+      "meaning": "The small label on the map that says which cable goes there and how long it is.",
+      "translations": {
+        "es": "etiqueta de cable",
+        "fr": "étiquette de câble",
+        "de": "Kabelangabe",
+        "pt-BR": "etiqueta de cabo",
+        "it": "etichetta cavo",
+        "ja": "ケーブルタグ",
+        "zh-CN": "线缆标签",
+        "ko": "케이블 태그"
+      },
+      "keep_english": [],
+      "unsure": [
+        "de",
+        "ja",
+        "ko"
+      ],
+      "seen_in": {},
+      "note": "Not the printed stickers, which are cable labels (Kabeletiketten in German)."
+    },
+    {
+      "term": "card",
+      "group": "Data",
+      "meaning": "An input or output card that slides into a processor frame.",
+      "translations": {
+        "es": "tarjeta",
+        "fr": "carte",
+        "de": "Karte",
+        "pt-BR": "placa",
+        "it": "scheda",
+        "ja": "カード",
+        "zh-CN": "板卡",
+        "ko": "카드"
+      },
+      "keep_english": [],
+      "unsure": [],
+      "seen_in": {},
+      "note": ""
+    },
+    {
+      "term": "daisy chain",
+      "group": "Data",
+      "meaning": "Cabinets or boxes wired one after another.",
+      "translations": {
+        "es": "en cascada",
+        "fr": "chaînage",
+        "de": "Daisy-Chain",
+        "pt-BR": "em cascata",
+        "it": "in cascata",
+        "ja": "デイジーチェーン",
+        "zh-CN": "级联",
+        "ko": "데이지 체인"
+      },
+      "keep_english": [
+        "de"
+      ],
+      "unsure": [
+        "es",
+        "de",
+        "pt-BR",
+        "it",
+        "ko"
+      ],
+      "seen_in": {
+        "fr": "samsung",
+        "ja": "panasonic"
+      },
+      "note": ""
+    },
+    {
+      "term": "data cable",
+      "group": "Data",
+      "meaning": "A network cable that carries signal to or between cabinets.",
+      "translations": {
+        "es": "cable de datos",
+        "fr": "câble data",
+        "de": "Datenkabel",
+        "pt-BR": "cabo de dados",
+        "it": "cavo dati",
+        "ja": "データケーブル",
+        "zh-CN": "网线",
+        "ko": "데이터 케이블"
+      },
+      "keep_english": [],
+      "unsure": [],
+      "seen_in": {
+        "pt-BR": "intelbras"
+      },
+      "note": ""
+    },
+    {
+      "term": "fiber converter",
+      "group": "Data",
+      "meaning": "A box that turns fiber into copper or back.",
+      "translations": {
+        "es": "convertidor de fibra",
+        "fr": "convertisseur fibre",
+        "de": "Glasfaserkonverter",
+        "pt-BR": "conversor de fibra",
+        "it": "convertitore fibra",
+        "ja": "光コンバーター",
+        "zh-CN": "光纤转换器",
+        "ko": "광 컨버터"
+      },
+      "keep_english": [],
+      "unsure": [
+        "ja",
+        "ko"
+      ],
+      "seen_in": {
+        "fr": "novelty",
+        "pt-BR": "visual"
+      },
+      "note": ""
+    },
+    {
+      "term": "flow pattern",
+      "group": "Data",
+      "meaning": "The order the cable goes through the cabinets, such as up and down each column.",
+      "translations": {
+        "es": "patrón de cableado",
+        "fr": "sens de câblage",
+        "de": "Verkabelungsmuster",
+        "pt-BR": "padrão de cabeamento",
+        "it": "schema di cablaggio",
+        "ja": "配線パターン",
+        "zh-CN": "走线方式",
+        "ko": "배선 패턴"
+      },
+      "keep_english": [],
+      "unsure": [
+        "es",
+        "de",
+        "ko"
+      ],
+      "seen_in": {
+        "zh-CN": "v1160"
+      },
+      "note": ""
+    },
+    {
+      "term": "frame rate",
+      "group": "Data",
+      "meaning": "Pictures per second, in Hz.",
+      "translations": {
+        "es": "frecuencia de imagen",
+        "fr": "fréquence d'images",
+        "de": "Bildrate",
+        "pt-BR": "taxa de quadros",
+        "it": "frame rate",
+        "ja": "フレームレート",
+        "zh-CN": "帧频",
+        "ko": "프레임 레이트"
+      },
+      "keep_english": [
+        "it"
+      ],
+      "unsure": [],
+      "seen_in": {
+        "zh-CN": "v1160"
+      },
+      "note": "Spain says fotogramas and Latin America says cuadros, so the Spanish term uses neither."
+    },
+    {
+      "term": "home run",
+      "group": "Data",
+      "meaning": "The first, long cable from the processor or distro to the wall.",
+      "translations": {
+        "es": "cable principal",
+        "fr": "câble de départ",
+        "de": "Zuleitung",
+        "pt-BR": "cabo principal",
+        "it": "cavo di partenza",
+        "ja": "幹線ケーブル",
+        "zh-CN": "主干线",
+        "ko": "홈런 케이블"
+      },
+      "keep_english": [],
+      "unsure": [
+        "es",
+        "fr",
+        "de",
+        "pt-BR",
+        "it",
+        "ja",
+        "zh-CN",
+        "ko"
+      ],
+      "seen_in": {},
+      "note": "Nothing to do with baseball. It is a length of cable, not the primary of a primary and backup pair: where both meet in one sentence, Spanish and Portuguese add (home run)."
+    },
+    {
+      "term": "IP address",
+      "group": "Data",
+      "meaning": "A device's network address.",
+      "translations": {
+        "es": "dirección IP",
+        "fr": "adresse IP",
+        "de": "IP-Adresse",
+        "pt-BR": "endereço IP",
+        "it": "indirizzo IP",
+        "ja": "IPアドレス",
+        "zh-CN": "IP 地址",
+        "ko": "IP 주소"
+      },
+      "keep_english": [],
+      "unsure": [],
+      "seen_in": {
+        "fr": "helios"
+      },
+      "note": ""
+    },
+    {
+      "term": "jumper",
+      "group": "Data",
+      "meaning": "The short cable from one cabinet to the next.",
+      "translations": {
+        "es": "puente",
+        "fr": "câble de chaînage",
+        "de": "Verbindungskabel",
+        "pt-BR": "jumper",
+        "it": "cavo di rilancio",
+        "ja": "渡りケーブル",
+        "zh-CN": "级联线",
+        "ko": "점퍼 케이블"
+      },
+      "keep_english": [
+        "pt-BR"
+      ],
+      "unsure": [
+        "es",
+        "fr",
+        "de",
+        "pt-BR",
+        "it",
+        "ja",
+        "zh-CN",
+        "ko"
+      ],
+      "seen_in": {},
+      "note": "English jumper is widely understood. Never a sweater or a jump lead."
+    },
+    {
+      "term": "low latency",
+      "group": "Data",
+      "meaning": "A processor mode with less delay and less capacity.",
+      "translations": {
+        "es": "baja latencia",
+        "fr": "faible latence",
+        "de": "Geringe Latenz",
+        "pt-BR": "baixa latência",
+        "it": "bassa latenza",
+        "ja": "低遅延",
+        "zh-CN": "低延迟",
+        "ko": "저지연"
+      },
+      "keep_english": [],
+      "unsure": [],
+      "seen_in": {
+        "zh-CN": "v1160"
+      },
+      "note": ""
+    },
+    {
+      "term": "mirror",
+      "group": "Data",
+      "meaning": "A second screen or box that repeats the first.",
+      "translations": {
+        "es": "espejo",
+        "fr": "miroir",
+        "de": "Spiegelung",
+        "pt-BR": "espelho",
+        "it": "specchio",
+        "ja": "ミラー",
+        "zh-CN": "镜像",
+        "ko": "미러"
+      },
+      "keep_english": [],
+      "unsure": [],
+      "seen_in": {},
+      "note": ""
+    },
+    {
+      "term": "port",
+      "group": "Data",
+      "meaning": "One output that feeds a chain of cabinets with data.",
+      "translations": {
+        "es": "puerto",
+        "fr": "port",
+        "de": "Port",
+        "pt-BR": "porta",
+        "it": "porta",
+        "ja": "ポート",
+        "zh-CN": "网口",
+        "ko": "포트"
+      },
+      "keep_english": [
+        "fr",
+        "de"
+      ],
+      "unsure": [],
+      "seen_in": {
+        "es": "dahua",
+        "fr": "novelty",
+        "pt-BR": "intelbras",
+        "ja": "panasonic",
+        "zh-CN": "v1160"
+      },
+      "note": "The Chinese word means a network port; use 端口 where the port is fiber."
+    },
+    {
+      "term": "port capacity",
+      "group": "Data",
+      "meaning": "The most pixels one port can carry at the set bit depth and frame rate.",
+      "translations": {
+        "es": "capacidad del puerto",
+        "fr": "capacité du port",
+        "de": "Portkapazität",
+        "pt-BR": "capacidade da porta",
+        "it": "capacità della porta",
+        "ja": "ポート容量",
+        "zh-CN": "网口最大带载",
+        "ko": "포트 용량"
+      },
+      "keep_english": [],
+      "unsure": [
+        "ko"
+      ],
+      "seen_in": {},
+      "note": "NovaStar's Chinese manuals say 最大带载 for the limit."
+    },
+    {
+      "term": "port load",
+      "group": "Data",
+      "meaning": "How much of that a port uses, in percent.",
+      "translations": {
+        "es": "carga del puerto",
+        "fr": "charge du port",
+        "de": "Portauslastung",
+        "pt-BR": "carga da porta",
+        "it": "carico della porta",
+        "ja": "ポート負荷",
+        "zh-CN": "网口带载率",
+        "ko": "포트 부하"
+      },
+      "keep_english": [],
+      "unsure": [
+        "zh-CN"
+      ],
+      "seen_in": {},
+      "note": ""
+    },
+    {
+      "term": "primary",
+      "group": "Data",
+      "meaning": "The path that carries the picture in normal use.",
+      "translations": {
+        "es": "principal",
+        "fr": "principal",
+        "de": "Primär",
+        "pt-BR": "principal",
+        "it": "principale",
+        "ja": "メイン",
+        "zh-CN": "主用",
+        "ko": "메인"
+      },
+      "keep_english": [],
+      "unsure": [
+        "zh-CN"
+      ],
+      "seen_in": {},
+      "note": ""
+    },
+    {
+      "term": "processor",
+      "group": "Data",
+      "meaning": "The unit that sends the picture to the wall.",
+      "translations": {
+        "es": "procesador",
+        "fr": "processeur",
+        "de": "Prozessor",
+        "pt-BR": "processadora",
+        "it": "processore",
+        "ja": "プロセッサー",
+        "zh-CN": "处理器",
+        "ko": "프로세서"
+      },
+      "keep_english": [],
+      "unsure": [
+        "pt-BR"
+      ],
+      "seen_in": {
+        "es": "helios",
+        "fr": "helios",
+        "it": "screenlight",
+        "zh-CN": "helios",
+        "ko": "reiss"
+      },
+      "note": "Brazilian catalogs print processador; processadora is what crews were expected to say and needs a check."
+    },
+    {
+      "term": "receiving card",
+      "group": "Data",
+      "meaning": "The card in every cabinet that takes the signal.",
+      "translations": {
+        "es": "tarjeta receptora",
+        "fr": "carte réceptrice",
+        "de": "Empfängerkarte",
+        "pt-BR": "placa receptora",
+        "it": "scheda ricevente",
+        "ja": "受信カード",
+        "zh-CN": "接收卡",
+        "ko": "리시빙 카드"
+      },
+      "keep_english": [],
+      "unsure": [
+        "pt-BR",
+        "it",
+        "ja",
+        "ko"
+      ],
+      "seen_in": {
+        "es": "dahua",
+        "fr": "prozic",
+        "de": "steinigke",
+        "zh-CN": "v1160"
+      },
+      "note": "Crews in most countries also say receiving card. The Brazilian manual read says placa de recepção."
+    },
+    {
+      "term": "redundancy",
+      "group": "Data",
+      "meaning": "Having a backup path, and how the ports or boxes pair up for it.",
+      "translations": {
+        "es": "redundancia",
+        "fr": "redondance",
+        "de": "Redundanz",
+        "pt-BR": "redundância",
+        "it": "ridondanza",
+        "ja": "冗長化",
+        "zh-CN": "冗余",
+        "ko": "이중화"
+      },
+      "keep_english": [],
+      "unsure": [],
+      "seen_in": {
+        "zh-CN": "v1160"
+      },
+      "note": ""
+    },
+    {
+      "term": "run",
+      "group": "Data",
+      "meaning": "The cabinets one port or circuit feeds, in order.",
+      "translations": {
+        "es": "recorrido",
+        "fr": "ligne",
+        "de": "Linie",
+        "pt-BR": "linha",
+        "it": "linea",
+        "ja": "系統",
+        "zh-CN": "走线",
+        "ko": "라인"
+      },
+      "keep_english": [],
+      "unsure": [
+        "es",
+        "fr",
+        "de",
+        "pt-BR",
+        "it",
+        "ja",
+        "ko"
+      ],
+      "seen_in": {
+        "zh-CN": "v1160"
+      },
+      "note": "A noun. Not the verb to run."
+    },
+    {
+      "term": "sending card",
+      "group": "Data",
+      "meaning": "The card in a processor whose ports feed cabinets.",
+      "translations": {
+        "es": "tarjeta emisora",
+        "fr": "carte d'envoi",
+        "de": "Senderkarte",
+        "pt-BR": "placa de envio",
+        "it": "scheda di invio",
+        "ja": "送信カード",
+        "zh-CN": "发送卡",
+        "ko": "센딩 카드"
+      },
+      "keep_english": [],
+      "unsure": [
+        "fr",
+        "pt-BR",
+        "it",
+        "ja",
+        "ko"
+      ],
+      "seen_in": {
+        "es": "dahua",
+        "de": "steinigke",
+        "zh-CN": "v1160"
+      },
+      "note": "Crews in most countries also say sending card."
+    },
+    {
+      "term": "snake",
+      "group": "Data",
+      "meaning": "Several data cables run as one bundle, with one name and one length.",
+      "translations": {
+        "es": "manguera",
+        "fr": "multi RJ45",
+        "de": "Cat-Multicore",
+        "pt-BR": "multicabo de rede",
+        "it": "multicavo",
+        "ja": "LANマルチケーブル",
+        "zh-CN": "集束网线",
+        "ko": "LAN 멀티케이블"
+      },
+      "keep_english": [],
+      "unsure": [
+        "es",
+        "fr",
+        "de",
+        "pt-BR",
+        "it",
+        "zh-CN",
+        "ko"
+      ],
+      "seen_in": {
+        "ja": "canare"
+      },
+      "note": "Never the animal."
+    },
+    {
+      "term": "socket",
+      "group": "Data",
+      "meaning": "A numbered connector on a processor, card or box.",
+      "translations": {
+        "es": "conector",
+        "fr": "embase",
+        "de": "Buchse",
+        "pt-BR": "conector",
+        "it": "presa",
+        "ja": "ソケット",
+        "zh-CN": "插口",
+        "ko": "소켓"
+      },
+      "keep_english": [],
+      "unsure": [
+        "es",
+        "fr",
+        "pt-BR",
+        "zh-CN"
+      ],
+      "seen_in": {},
+      "note": ""
+    },
+    {
+      "term": "wiring",
+      "group": "Data",
+      "meaning": "How a wall is cabled, and the binder sheets that show it.",
+      "translations": {
+        "es": "cableado",
+        "fr": "câblage",
+        "de": "Verkabelung",
+        "pt-BR": "cabeamento",
+        "it": "cablaggio",
+        "ja": "配線",
+        "zh-CN": "布线",
+        "ko": "배선"
+      },
+      "keep_english": [],
+      "unsure": [],
+      "seen_in": {
+        "es": "dahua",
+        "fr": "novelty",
+        "de": "steinigke"
+      },
+      "note": ""
+    },
+    {
+      "term": "bad strand",
+      "group": "Fiber",
+      "meaning": "A strand marked as not working. Prints BAD.",
+      "translations": {
+        "es": "hilo dañado",
+        "fr": "brin HS",
+        "de": "defekte Faser",
+        "pt-BR": "via com defeito",
+        "it": "fibra guasta",
+        "ja": "不良芯",
+        "zh-CN": "坏芯",
+        "ko": "불량 코어"
+      },
+      "keep_english": [],
+      "unsure": [
+        "es",
+        "fr",
+        "pt-BR",
+        "ja",
+        "zh-CN",
+        "ko"
+      ],
+      "seen_in": {},
+      "note": ""
+    },
+    {
+      "term": "barrel",
+      "group": "Fiber",
+      "meaning": "A small coupler that joins two fiber ends.",
+      "translations": {
+        "es": "acoplador",
+        "fr": "coupleur",
+        "de": "Kupplung",
+        "pt-BR": "acoplador",
+        "it": "accoppiatore",
+        "ja": "中継アダプター",
+        "zh-CN": "对接头",
+        "ko": "커플러"
+      },
+      "keep_english": [],
+      "unsure": [
+        "es",
+        "it",
+        "ja",
+        "zh-CN",
+        "ko"
+      ],
+      "seen_in": {
+        "fr": "rosenberger",
+        "de": "rosenberger"
+      },
+      "note": "Never a wine or oil barrel."
+    },
+    {
+      "term": "breakout cable",
+      "group": "Fiber",
+      "meaning": "A cable with one MTP on one end and separate connectors on the other.",
+      "translations": {
+        "es": "cable breakout",
+        "fr": "câble breakout",
+        "de": "Breakout-Kabel",
+        "pt-BR": "cabo breakout",
+        "it": "cavo breakout",
+        "ja": "ブレイクアウトケーブル",
+        "zh-CN": "分线线缆",
+        "ko": "브레이크아웃 케이블"
+      },
+      "keep_english": [],
+      "unsure": [],
+      "seen_in": {
+        "de": "neutrik",
+        "zh-CN": "neutrik"
+      },
+      "note": ""
+    },
+    {
+      "term": "coupler",
+      "group": "Fiber",
+      "meaning": "The same part for an MTP or opticalCON.",
+      "translations": {
+        "es": "acoplador",
+        "fr": "coupleur",
+        "de": "Kupplung",
+        "pt-BR": "acoplador",
+        "it": "accoppiatore",
+        "ja": "中継アダプター",
+        "zh-CN": "对接头",
+        "ko": "커플러"
+      },
+      "keep_english": [],
+      "unsure": [
+        "es",
+        "it",
+        "ja",
+        "zh-CN",
+        "ko"
+      ],
+      "seen_in": {
+        "fr": "rosenberger",
+        "de": "rosenberger"
+      },
+      "note": "Same word as barrel in every language on purpose."
+    },
+    {
+      "term": "duplex",
+      "group": "Fiber",
+      "meaning": "Two strands per link, one each way.",
+      "translations": {
+        "es": "dúplex",
+        "fr": "duplex",
+        "de": "Duplex",
+        "pt-BR": "duplex",
+        "it": "duplex",
+        "ja": "デュプレックス",
+        "zh-CN": "双工",
+        "ko": "듀플렉스"
+      },
+      "keep_english": [
+        "fr",
+        "de",
+        "pt-BR",
+        "it"
+      ],
+      "unsure": [],
+      "seen_in": {
+        "fr": "rosenberger"
+      },
+      "note": ""
+    },
+    {
+      "term": "fan-out",
+      "group": "Fiber",
+      "meaning": "The loose ends of a fiber cable where the strands split, and how long they are.",
+      "translations": {
+        "es": "fan-out",
+        "fr": "épanouisseur",
+        "de": "Fan-out",
+        "pt-BR": "fan-out",
+        "it": "fan-out",
+        "ja": "ファンアウト",
+        "zh-CN": "扇出",
+        "ko": "팬아웃"
+      },
+      "keep_english": [
+        "es",
+        "de",
+        "pt-BR",
+        "it"
+      ],
+      "unsure": [
+        "es",
+        "de",
+        "pt-BR",
+        "it",
+        "ko"
+      ],
+      "seen_in": {
+        "fr": "rosenberger"
+      },
+      "note": ""
+    },
+    {
+      "term": "fiber",
+      "group": "Fiber",
+      "meaning": "Optical cable, or the whole subject.",
+      "translations": {
+        "es": "fibra",
+        "fr": "fibre",
+        "de": "Glasfaser",
+        "pt-BR": "fibra",
+        "it": "fibra",
+        "ja": "光ファイバー",
+        "zh-CN": "光纤",
+        "ko": "광케이블"
+      },
+      "keep_english": [],
+      "unsure": [],
+      "seen_in": {
+        "es": "helios",
+        "fr": "helios",
+        "zh-CN": "helios"
+      },
+      "note": ""
+    },
+    {
+      "term": "Fiber Plan",
+      "group": "Fiber",
+      "meaning": "The tab that draws every fiber of the show from processor to box.",
+      "translations": {
+        "es": "Plan de fibra",
+        "fr": "Plan de fibre",
+        "de": "Glasfaserplan",
+        "pt-BR": "Plano de fibra",
+        "it": "Piano fibra",
+        "ja": "光配線図",
+        "zh-CN": "光纤规划图",
+        "ko": "광케이블 배선도"
+      },
+      "keep_english": [],
+      "unsure": [
+        "ja",
+        "zh-CN",
+        "ko"
+      ],
+      "seen_in": {},
+      "note": ""
+    },
+    {
+      "term": "fiber run sheet",
+      "group": "Fiber",
+      "meaning": "The binder page that follows one run end to end.",
+      "translations": {
+        "es": "hoja de recorrido de fibra",
+        "fr": "feuille des parcours de fibre",
+        "de": "Faserstrecken-Blatt",
+        "pt-BR": "folha de percurso da fibra",
+        "it": "scheda percorso fibra",
+        "ja": "光配線経路表",
+        "zh-CN": "光纤路径表",
+        "ko": "광케이블 경로표"
+      },
+      "keep_english": [],
+      "unsure": [
+        "es",
+        "fr",
+        "de",
+        "pt-BR",
+        "it",
+        "ja",
+        "zh-CN",
+        "ko"
+      ],
+      "seen_in": {},
+      "note": ""
+    },
+    {
+      "term": "link",
+      "group": "Fiber",
+      "meaning": "One connection from an output to an input over one or two strands.",
+      "translations": {
+        "es": "enlace",
+        "fr": "liaison",
+        "de": "Verbindung",
+        "pt-BR": "enlace",
+        "it": "collegamento",
+        "ja": "リンク",
+        "zh-CN": "链路",
+        "ko": "링크"
+      },
+      "keep_english": [],
+      "unsure": [],
+      "seen_in": {
+        "fr": "novelty"
+      },
+      "note": ""
+    },
+    {
+      "term": "location",
+      "group": "Fiber",
+      "meaning": "A place on the Fiber Plan where cables meet, such as FOH or dimmer beach.",
+      "translations": {
+        "es": "ubicación",
+        "fr": "emplacement",
+        "de": "Standort",
+        "pt-BR": "local",
+        "it": "punto",
+        "ja": "場所",
+        "zh-CN": "地点",
+        "ko": "장소"
+      },
+      "keep_english": [],
+      "unsure": [],
+      "seen_in": {},
+      "note": ""
+    },
+    {
+      "term": "multimode",
+      "group": "Fiber",
+      "meaning": "Fiber for short distance, 50 micron core.",
+      "translations": {
+        "es": "multimodo",
+        "fr": "multimode",
+        "de": "Multimode",
+        "pt-BR": "multimodo",
+        "it": "multimodale",
+        "ja": "マルチモード",
+        "zh-CN": "多模",
+        "ko": "멀티모드"
+      },
+      "keep_english": [
+        "fr",
+        "de"
+      ],
+      "unsure": [],
+      "seen_in": {
+        "es": "naddod",
+        "fr": "rosenberger",
+        "de": "neutrik",
+        "pt-BR": "naddod",
+        "it": "naddod",
+        "zh-CN": "neutrik"
+      },
+      "note": ""
+    },
+    {
+      "term": "patch (action)",
+      "group": "Fiber",
+      "meaning": "To connect an output to an input over a strand.",
+      "translations": {
+        "es": "conectar",
+        "fr": "patcher",
+        "de": "patchen",
+        "pt-BR": "conectar",
+        "it": "collegare",
+        "ja": "パッチする",
+        "zh-CN": "跳接",
+        "ko": "패치"
+      },
+      "keep_english": [],
+      "unsure": [
+        "es",
+        "pt-BR",
+        "ja",
+        "zh-CN",
+        "ko"
+      ],
+      "seen_in": {},
+      "note": ""
+    },
+    {
+      "term": "patch cable",
+      "group": "Fiber",
+      "meaning": "A short fiber cable from a breakout to a device.",
+      "translations": {
+        "es": "latiguillo",
+        "fr": "cordon de brassage",
+        "de": "Patchkabel",
+        "pt-BR": "cordão óptico",
+        "it": "patch cord",
+        "ja": "パッチコード",
+        "zh-CN": "跳线",
+        "ko": "패치 코드"
+      },
+      "keep_english": [],
+      "unsure": [
+        "es"
+      ],
+      "seen_in": {
+        "fr": "rosenberger",
+        "de": "rosenberger",
+        "zh-CN": "corning"
+      },
+      "note": "Latin America says patch cord, Spain says latiguillo."
+    },
+    {
+      "term": "polarity",
+      "group": "Fiber",
+      "meaning": "Which MTP pin comes out where at the far end.",
+      "translations": {
+        "es": "polaridad",
+        "fr": "polarité",
+        "de": "Polarität",
+        "pt-BR": "polaridade",
+        "it": "polarità",
+        "ja": "極性",
+        "zh-CN": "极性",
+        "ko": "극성"
+      },
+      "keep_english": [],
+      "unsure": [],
+      "seen_in": {
+        "fr": "rosenberger",
+        "de": "rosenberger",
+        "zh-CN": "corning"
+      },
+      "note": ""
+    },
+    {
+      "term": "single mode",
+      "group": "Fiber",
+      "meaning": "Fiber for long distance, 9 micron core.",
+      "translations": {
+        "es": "monomodo",
+        "fr": "monomode",
+        "de": "Singlemode",
+        "pt-BR": "monomodo",
+        "it": "monomodale",
+        "ja": "シングルモード",
+        "zh-CN": "单模",
+        "ko": "싱글모드"
+      },
+      "keep_english": [
+        "de"
+      ],
+      "unsure": [],
+      "seen_in": {
+        "fr": "rosenberger",
+        "de": "neutrik",
+        "zh-CN": "helios"
+      },
+      "note": ""
+    },
+    {
+      "term": "spare (strand)",
+      "group": "Fiber",
+      "meaning": "A strand nothing uses yet.",
+      "translations": {
+        "es": "libre",
+        "fr": "libre",
+        "de": "frei",
+        "pt-BR": "livre",
+        "it": "libera",
+        "ja": "空き",
+        "zh-CN": "空闲",
+        "ko": "미사용"
+      },
+      "keep_english": [],
+      "unsure": [],
+      "seen_in": {},
+      "note": "Not a spare part; see spare (gear)."
+    },
+    {
+      "term": "strand",
+      "group": "Fiber",
+      "meaning": "One single glass fiber inside a cable, with its own color and number.",
+      "translations": {
+        "es": "hilo",
+        "fr": "brin",
+        "de": "Faser",
+        "pt-BR": "via",
+        "it": "fibra",
+        "ja": "芯線",
+        "zh-CN": "纤芯",
+        "ko": "코어"
+      },
+      "keep_english": [],
+      "unsure": [
+        "es",
+        "fr",
+        "pt-BR",
+        "it",
+        "ja"
+      ],
+      "seen_in": {},
+      "note": "In a tight space zh-CN uses 芯 and ja uses 芯."
+    },
+    {
+      "term": "strand map",
+      "group": "Fiber",
+      "meaning": "The binder table with one row for every strand.",
+      "translations": {
+        "es": "mapa de hilos",
+        "fr": "plan des brins",
+        "de": "Faserplan",
+        "pt-BR": "mapa de vias",
+        "it": "mappa delle fibre",
+        "ja": "芯線対応表",
+        "zh-CN": "纤芯对照表",
+        "ko": "코어 배치표"
+      },
+      "keep_english": [],
+      "unsure": [
+        "es",
+        "fr",
+        "pt-BR",
+        "it",
+        "ja",
+        "zh-CN",
+        "ko"
+      ],
+      "seen_in": {},
+      "note": ""
+    },
+    {
+      "term": "2fer",
+      "group": "Power",
+      "meaning": "One circuit split to two panel inputs.",
+      "translations": {
+        "es": "2fer",
+        "fr": "2fer",
+        "de": "2er-Splitter",
+        "pt-BR": "splitter 1 para 2",
+        "it": "splitter 1 a 2",
+        "ja": "2fer",
+        "zh-CN": "一分二",
+        "ko": "2분기"
+      },
+      "keep_english": [
+        "es",
+        "fr",
+        "ja"
+      ],
+      "unsure": [
+        "es",
+        "fr",
+        "de",
+        "pt-BR",
+        "it",
+        "ja",
+        "zh-CN",
+        "ko"
+      ],
+      "seen_in": {},
+      "note": "On the map, where only a few letters fit, 2fer stays as it is in every language. The Soca two-fer, one Socapex split to two, is another thing: doublette Soca in French, Soca 2分岐 in Japanese, splitter Soca 1 a 2 in Spanish and Italian."
+    },
+    {
+      "term": "3fer",
+      "group": "Power",
+      "meaning": "One circuit split to three panel inputs.",
+      "translations": {
+        "es": "3fer",
+        "fr": "3fer",
+        "de": "3er-Splitter",
+        "pt-BR": "splitter 1 para 3",
+        "it": "splitter 1 a 3",
+        "ja": "3fer",
+        "zh-CN": "一分三",
+        "ko": "3분기"
+      },
+      "keep_english": [
+        "es",
+        "fr",
+        "ja"
+      ],
+      "unsure": [
+        "es",
+        "fr",
+        "de",
+        "pt-BR",
+        "it",
+        "ja",
+        "zh-CN",
+        "ko"
+      ],
+      "seen_in": {},
+      "note": "On the map 3fer stays as it is in every language."
+    },
+    {
+      "term": "4fer",
+      "group": "Power",
+      "meaning": "One circuit split to four panel inputs.",
+      "translations": {
+        "es": "4fer",
+        "fr": "4fer",
+        "de": "4er-Splitter",
+        "pt-BR": "splitter 1 para 4",
+        "it": "splitter 1 a 4",
+        "ja": "4fer",
+        "zh-CN": "一分四",
+        "ko": "4분기"
+      },
+      "keep_english": [
+        "es",
+        "fr",
+        "ja"
+      ],
+      "unsure": [
+        "es",
+        "fr",
+        "de",
+        "pt-BR",
+        "it",
+        "ja",
+        "zh-CN",
+        "ko"
+      ],
+      "seen_in": {},
+      "note": "On the map 4fer stays as it is in every language."
+    },
+    {
+      "term": "80% rule",
+      "group": "Power",
+      "meaning": "US practice of loading a standard breaker to 80 percent of its rating.",
+      "translations": {
+        "es": "regla del 80 %",
+        "fr": "règle des 80 %",
+        "de": "80-%-Regel",
+        "pt-BR": "regra dos 80%",
+        "it": "regola dell'80%",
+        "ja": "80%ルール",
+        "zh-CN": "80% 规则",
+        "ko": "80% 규칙"
+      },
+      "keep_english": [],
+      "unsure": [],
+      "seen_in": {},
+      "note": ""
+    },
+    {
+      "term": "Amperage",
+      "group": "Power",
+      "meaning": "The amps each circuit may carry, set on the screen.",
+      "translations": {
+        "es": "Amperaje",
+        "fr": "Ampérage",
+        "de": "Stromstärke",
+        "pt-BR": "Amperagem",
+        "it": "Amperaggio",
+        "ja": "電流値",
+        "zh-CN": "电流",
+        "ko": "전류(A)"
+      },
+      "keep_english": [],
+      "unsure": [
+        "fr",
+        "pt-BR",
+        "it"
+      ],
+      "seen_in": {},
+      "note": ""
+    },
+    {
+      "term": "amps",
+      "group": "Power",
+      "meaning": "The current a circuit or leg draws.",
+      "translations": {
+        "es": "amperios",
+        "fr": "ampères",
+        "de": "Ampere",
+        "pt-BR": "amperes",
+        "it": "ampere",
+        "ja": "アンペア",
+        "zh-CN": "安培",
+        "ko": "암페어"
+      },
+      "keep_english": [],
+      "unsure": [],
+      "seen_in": {
+        "ko": "sxpower"
+      },
+      "note": "Next to a number always the unit A."
+    },
+    {
+      "term": "average power",
+      "group": "Power",
+      "meaning": "What the panels draw on normal content.",
+      "translations": {
+        "es": "consumo medio",
+        "fr": "puissance moyenne",
+        "de": "mittlere Leistung",
+        "pt-BR": "consumo médio",
+        "it": "consumo medio",
+        "ja": "平均消費電力",
+        "zh-CN": "平均功耗",
+        "ko": "평균 소비 전력"
+      },
+      "keep_english": [],
+      "unsure": [],
+      "seen_in": {
+        "zh-CN": "gxgov"
+      },
+      "note": ""
+    },
+    {
+      "term": "breaker",
+      "group": "Power",
+      "meaning": "The switch that trips when a circuit draws too much.",
+      "translations": {
+        "es": "disyuntor",
+        "fr": "disjoncteur",
+        "de": "LS-Schalter",
+        "pt-BR": "disjuntor",
+        "it": "magnetotermico",
+        "ja": "ブレーカー",
+        "zh-CN": "断路器",
+        "ko": "차단기"
+      },
+      "keep_english": [],
+      "unsure": [],
+      "seen_in": {
+        "it": "west",
+        "ja": "panastage",
+        "ko": "sxpower"
+      },
+      "note": "Spain also says magnetotérmico and Mexico pastilla. Chinese crews say 空开."
+    },
+    {
+      "term": "breakout",
+      "group": "Power",
+      "meaning": "The end of a multi that splits it into six plugs.",
+      "translations": {
+        "es": "breakout",
+        "fr": "fouet",
+        "de": "Breakout",
+        "pt-BR": "breakout",
+        "it": "breakout",
+        "ja": "ブレイクアウト",
+        "zh-CN": "分线头",
+        "ko": "브레이크아웃"
+      },
+      "keep_english": [
+        "es",
+        "de",
+        "pt-BR",
+        "it"
+      ],
+      "unsure": [
+        "es",
+        "pt-BR",
+        "it",
+        "ja",
+        "zh-CN",
+        "ko"
+      ],
+      "seen_in": {
+        "fr": "esl"
+      },
+      "note": "French crews also say éclaté. Italian crews also say frusta."
+    },
+    {
+      "term": "circuit",
+      "group": "Power",
+      "meaning": "One breaker's worth of cabinets, fed by one cable.",
+      "translations": {
+        "es": "circuito",
+        "fr": "circuit",
+        "de": "Stromkreis",
+        "pt-BR": "circuito",
+        "it": "circuito",
+        "ja": "回路",
+        "zh-CN": "回路",
+        "ko": "회로"
+      },
+      "keep_english": [
+        "fr"
+      ],
+      "unsure": [],
+      "seen_in": {
+        "ja": "panastage"
+      },
+      "note": "Never say tail. Italian crews also say linea."
+    },
+    {
+      "term": "distro",
+      "group": "Power",
+      "meaning": "The power rack the circuits plug into.",
+      "translations": {
+        "es": "distro",
+        "fr": "armoire",
+        "de": "Stromverteiler",
+        "pt-BR": "main power",
+        "it": "quadro",
+        "ja": "分電盤",
+        "zh-CN": "配电箱",
+        "ko": "분전반"
+      },
+      "keep_english": [
+        "es"
+      ],
+      "unsure": [
+        "es",
+        "pt-BR",
+        "ko"
+      ],
+      "seen_in": {
+        "fr": "novelty",
+        "de": "walther",
+        "it": "west",
+        "ja": "ipros",
+        "zh-CN": "zhihu"
+      },
+      "note": "Spain says cuadro, Latin America centro de carga or distro. Main power is the crew name in Brazil and needs a check; the formal words are quadro de distribuição."
+    },
+    {
+      "term": "Edison",
+      "group": "Power",
+      "meaning": "The US household plug, NEMA 5-15 or 5-20.",
+      "translations": {
+        "es": "Edison",
+        "fr": "Edison",
+        "de": "Edison",
+        "pt-BR": "Edison",
+        "it": "Edison",
+        "ja": "Edison",
+        "zh-CN": "Edison",
+        "ko": "Edison"
+      },
+      "keep_english": [
+        "es",
+        "fr",
+        "de",
+        "pt-BR",
+        "it",
+        "ja",
+        "zh-CN",
+        "ko"
+      ],
+      "unsure": [],
+      "seen_in": {},
+      "note": ""
+    },
+    {
+      "term": "input",
+      "group": "Power",
+      "meaning": "A connector on a box, panel or processor that takes power or signal.",
+      "translations": {
+        "es": "entrada",
+        "fr": "entrée",
+        "de": "Eingang",
+        "pt-BR": "entrada",
+        "it": "ingresso",
+        "ja": "入力",
+        "zh-CN": "输入",
+        "ko": "입력"
+      },
+      "keep_english": [],
+      "unsure": [],
+      "seen_in": {
+        "fr": "helios",
+        "zh-CN": "v1160"
+      },
+      "note": ""
+    },
+    {
+      "term": "leg (phase)",
+      "group": "Power",
+      "meaning": "One of the hot wires of a service or distro: X, Y, Z or L1, L2, L3.",
+      "translations": {
+        "es": "fase",
+        "fr": "phase",
+        "de": "Phase",
+        "pt-BR": "fase",
+        "it": "fase",
+        "ja": "相",
+        "zh-CN": "相",
+        "ko": "상"
+      },
+      "keep_english": [],
+      "unsure": [],
+      "seen_in": {},
+      "note": ""
+    },
+    {
+      "term": "leg (splitter)",
+      "group": "Power",
+      "meaning": "One of the outputs of a 2fer or 3fer.",
+      "translations": {
+        "es": "ramal",
+        "fr": "branche",
+        "de": "Abgang",
+        "pt-BR": "ramo",
+        "it": "ramo",
+        "ja": "分岐",
+        "zh-CN": "支路",
+        "ko": "분기"
+      },
+      "keep_english": [],
+      "unsure": [
+        "es",
+        "fr",
+        "de",
+        "pt-BR",
+        "it",
+        "ko"
+      ],
+      "seen_in": {},
+      "note": ""
+    },
+    {
+      "term": "load",
+      "group": "Power",
+      "meaning": "The amps or watts on a circuit, leg or service.",
+      "translations": {
+        "es": "carga",
+        "fr": "charge",
+        "de": "Last",
+        "pt-BR": "carga",
+        "it": "carico",
+        "ja": "負荷",
+        "zh-CN": "负载",
+        "ko": "부하"
+      },
+      "keep_english": [],
+      "unsure": [],
+      "seen_in": {
+        "ja": "panastage"
+      },
+      "note": ""
+    },
+    {
+      "term": "main breaker",
+      "group": "Power",
+      "meaning": "The breaker in front of a whole distro.",
+      "translations": {
+        "es": "disyuntor general",
+        "fr": "disjoncteur général",
+        "de": "Hauptschalter",
+        "pt-BR": "disjuntor geral",
+        "it": "generale",
+        "ja": "主幹ブレーカー",
+        "zh-CN": "总开关",
+        "ko": "메인 차단기"
+      },
+      "keep_english": [],
+      "unsure": [
+        "de",
+        "zh-CN"
+      ],
+      "seen_in": {
+        "it": "west",
+        "ko": "sxpower"
+      },
+      "note": ""
+    },
+    {
+      "term": "max power",
+      "group": "Power",
+      "meaning": "What the panels draw on full white.",
+      "translations": {
+        "es": "consumo máximo",
+        "fr": "puissance max.",
+        "de": "maximale Leistung",
+        "pt-BR": "consumo máximo",
+        "it": "consumo massimo",
+        "ja": "最大消費電力",
+        "zh-CN": "最大功耗",
+        "ko": "최대 소비 전력"
+      },
+      "keep_english": [],
+      "unsure": [],
+      "seen_in": {
+        "zh-CN": "gxgov"
+      },
+      "note": ""
+    },
+    {
+      "term": "multi",
+      "group": "Power",
+      "meaning": "One cable that carries six circuits, such as a Socapex.",
+      "translations": {
+        "es": "multi",
+        "fr": "multipaire",
+        "de": "Multicore",
+        "pt-BR": "multicabo",
+        "it": "multipolare",
+        "ja": "マルチ",
+        "zh-CN": "多芯电缆",
+        "ko": "멀티"
+      },
+      "keep_english": [
+        "es"
+      ],
+      "unsure": [
+        "es",
+        "pt-BR",
+        "it",
+        "ja",
+        "zh-CN",
+        "ko"
+      ],
+      "seen_in": {
+        "fr": "esl",
+        "de": "conrad"
+      },
+      "note": "Many crews just say Socapex or Soca, but the app's multis can also be Harting. Spanish crews also say manguera."
+    },
+    {
+      "term": "neutral",
+      "group": "Power",
+      "meaning": "The return wire, and the amps on it.",
+      "translations": {
+        "es": "neutro",
+        "fr": "neutre",
+        "de": "Neutralleiter",
+        "pt-BR": "neutro",
+        "it": "neutro",
+        "ja": "中性線",
+        "zh-CN": "零线",
+        "ko": "중성선"
+      },
+      "keep_english": [],
+      "unsure": [],
+      "seen_in": {},
+      "note": ""
+    },
+    {
+      "term": "output",
+      "group": "Power",
+      "meaning": "A connector on a distro or processor that something plugs into.",
+      "translations": {
+        "es": "salida",
+        "fr": "sortie",
+        "de": "Ausgang",
+        "pt-BR": "saída",
+        "it": "uscita",
+        "ja": "出力",
+        "zh-CN": "输出",
+        "ko": "출력"
+      },
+      "keep_english": [],
+      "unsure": [],
+      "seen_in": {
+        "fr": "novelty",
+        "zh-CN": "v1160",
+        "ko": "sxpower"
+      },
+      "note": ""
+    },
+    {
+      "term": "OVER",
+      "group": "Power",
+      "meaning": "The red tag on anything past its limit.",
+      "translations": {
+        "es": "EXCEDE",
+        "fr": "DÉPASSÉ",
+        "de": "ÜBERLAST",
+        "pt-BR": "EXCEDE",
+        "it": "SOVRACC.",
+        "ja": "超過",
+        "zh-CN": "超限",
+        "ko": "초과"
+      },
+      "keep_english": [],
+      "unsure": [
+        "es",
+        "fr",
+        "de",
+        "pt-BR",
+        "it",
+        "ja",
+        "zh-CN",
+        "ko"
+      ],
+      "seen_in": {},
+      "note": "Must stay short; it prints on tags and in table cells. In sentences Italian writes sovraccarico in full."
+    },
+    {
+      "term": "overload",
+      "group": "Power",
+      "meaning": "More load than the breaker or service allows.",
+      "translations": {
+        "es": "sobrecarga",
+        "fr": "surcharge",
+        "de": "Überlast",
+        "pt-BR": "sobrecarga",
+        "it": "sovraccarico",
+        "ja": "過負荷",
+        "zh-CN": "过载",
+        "ko": "과부하"
+      },
+      "keep_english": [],
+      "unsure": [],
+      "seen_in": {},
+      "note": ""
+    },
+    {
+      "term": "phase balance",
+      "group": "Power",
+      "meaning": "How evenly the load sits on the legs.",
+      "translations": {
+        "es": "equilibrio de fases",
+        "fr": "équilibrage des phases",
+        "de": "Phasenverteilung",
+        "pt-BR": "balanceamento de fases",
+        "it": "bilanciamento delle fasi",
+        "ja": "相バランス",
+        "zh-CN": "三相平衡",
+        "ko": "상 평형"
+      },
+      "keep_english": [],
+      "unsure": [],
+      "seen_in": {},
+      "note": "The Chinese words say three phase, so use 相平衡 on a single phase service."
+    },
+    {
+      "term": "power cable",
+      "group": "Power",
+      "meaning": "A cable that carries mains to or between cabinets.",
+      "translations": {
+        "es": "cable de corriente",
+        "fr": "câble d'alimentation",
+        "de": "Stromkabel",
+        "pt-BR": "cabo de energia",
+        "it": "cavo di alimentazione",
+        "ja": "電源ケーブル",
+        "zh-CN": "电源线",
+        "ko": "전원 케이블"
+      },
+      "keep_english": [],
+      "unsure": [],
+      "seen_in": {
+        "pt-BR": "intelbras",
+        "it": "barcelonaled",
+        "ja": "event21",
+        "zh-CN": "zhihu"
+      },
+      "note": ""
+    },
+    {
+      "term": "power in",
+      "group": "Power",
+      "meaning": "The cable and connector that feed a distro.",
+      "translations": {
+        "es": "entrada de corriente",
+        "fr": "arrivée électrique",
+        "de": "Einspeisung",
+        "pt-BR": "entrada de energia",
+        "it": "ingresso alimentazione",
+        "ja": "電源入力",
+        "zh-CN": "电源输入",
+        "ko": "전원 입력"
+      },
+      "keep_english": [],
+      "unsure": [
+        "es",
+        "fr"
+      ],
+      "seen_in": {},
+      "note": "English never says feed or feeder here."
+    },
+    {
+      "term": "service",
+      "group": "Power",
+      "meaning": "The venue power a distro is fed from, with its own amp limit.",
+      "translations": {
+        "es": "acometida",
+        "fr": "branchement",
+        "de": "Stromanschluss",
+        "pt-BR": "fornecimento",
+        "it": "fornitura elettrica",
+        "ja": "会場電源",
+        "zh-CN": "场地电源",
+        "ko": "현장 전원"
+      },
+      "keep_english": [],
+      "unsure": [
+        "fr",
+        "de",
+        "pt-BR",
+        "it",
+        "ja",
+        "zh-CN",
+        "ko"
+      ],
+      "seen_in": {},
+      "note": "Never customer service or repair."
+    },
+    {
+      "term": "single phase",
+      "group": "Power",
+      "meaning": "Power on one leg, or between two.",
+      "translations": {
+        "es": "monofásico",
+        "fr": "monophasé",
+        "de": "einphasig",
+        "pt-BR": "monofásico",
+        "it": "monofase",
+        "ja": "単相",
+        "zh-CN": "单相",
+        "ko": "단상"
+      },
+      "keep_english": [],
+      "unsure": [],
+      "seen_in": {
+        "it": "west",
+        "ja": "ipros"
+      },
+      "note": ""
+    },
+    {
+      "term": "splitter",
+      "group": "Power",
+      "meaning": "A cable that turns one plug into two or more. Covers 2fer, 3fer and 4fer.",
+      "translations": {
+        "es": "splitter",
+        "fr": "répartiteur",
+        "de": "Splitter",
+        "pt-BR": "splitter",
+        "it": "splitter",
+        "ja": "分岐ケーブル",
+        "zh-CN": "分线器",
+        "ko": "분기 케이블"
+      },
+      "keep_english": [
+        "es",
+        "de",
+        "pt-BR",
+        "it"
+      ],
+      "unsure": [
+        "es",
+        "fr",
+        "pt-BR",
+        "it",
+        "ja",
+        "zh-CN",
+        "ko"
+      ],
+      "seen_in": {
+        "de": "walther"
+      },
+      "note": ""
+    },
+    {
+      "term": "three phase",
+      "group": "Power",
+      "meaning": "Power on three legs.",
+      "translations": {
+        "es": "trifásico",
+        "fr": "triphasé",
+        "de": "dreiphasig",
+        "pt-BR": "trifásico",
+        "it": "trifase",
+        "ja": "三相",
+        "zh-CN": "三相",
+        "ko": "삼상"
+      },
+      "keep_english": [],
+      "unsure": [],
+      "seen_in": {},
+      "note": ""
+    },
+    {
+      "term": "unplug",
+      "group": "Power",
+      "meaning": "To take a circuit or multi off its distro in the plan.",
+      "translations": {
+        "es": "desconectar",
+        "fr": "débrancher",
+        "de": "trennen",
+        "pt-BR": "desconectar",
+        "it": "scollegare",
+        "ja": "外す",
+        "zh-CN": "断开",
+        "ko": "연결 해제"
+      },
+      "keep_english": [],
+      "unsure": [],
+      "seen_in": {},
+      "note": ""
+    },
+    {
+      "term": "voltage",
+      "group": "Power",
+      "meaning": "The volts a screen or distro runs on.",
+      "translations": {
+        "es": "voltaje",
+        "fr": "tension",
+        "de": "Spannung",
+        "pt-BR": "tensão",
+        "it": "tensione",
+        "ja": "電圧",
+        "zh-CN": "电压",
+        "ko": "전압"
+      },
+      "keep_english": [],
+      "unsure": [],
+      "seen_in": {
+        "it": "west"
+      },
+      "note": "Spain also says tensión."
+    },
+    {
+      "term": "watts",
+      "group": "Power",
+      "meaning": "Power drawn.",
+      "translations": {
+        "es": "vatios",
+        "fr": "watts",
+        "de": "Watt",
+        "pt-BR": "watts",
+        "it": "watt",
+        "ja": "ワット",
+        "zh-CN": "瓦",
+        "ko": "와트"
+      },
+      "keep_english": [
+        "fr",
+        "pt-BR"
+      ],
+      "unsure": [],
+      "seen_in": {},
+      "note": "Next to a number always the unit W."
+    },
+    {
+      "term": "cable",
+      "group": "Gear and lists",
+      "meaning": "Any cable on a list.",
+      "translations": {
+        "es": "cable",
+        "fr": "câble",
+        "de": "Kabel",
+        "pt-BR": "cabo",
+        "it": "cavo",
+        "ja": "ケーブル",
+        "zh-CN": "线缆",
+        "ko": "케이블"
+      },
+      "keep_english": [
+        "es"
+      ],
+      "unsure": [],
+      "seen_in": {
+        "es": "dahua",
+        "de": "steinigke",
+        "pt-BR": "intelbras",
+        "it": "barcelonaled",
+        "ja": "panasonic"
+      },
+      "note": ""
+    },
+    {
+      "term": "cable stock",
+      "group": "Gear and lists",
+      "meaning": "The lengths the shop has on hand.",
+      "translations": {
+        "es": "stock de cables",
+        "fr": "stock de câbles",
+        "de": "Kabelbestand",
+        "pt-BR": "estoque de cabos",
+        "it": "scorta cavi",
+        "ja": "ケーブル在庫",
+        "zh-CN": "线缆库存",
+        "ko": "케이블 재고"
+      },
+      "keep_english": [],
+      "unsure": [],
+      "seen_in": {},
+      "note": ""
+    },
+    {
+      "term": "checklist",
+      "group": "Gear and lists",
+      "meaning": "The list of jobs to check off.",
+      "translations": {
+        "es": "lista de tareas",
+        "fr": "liste de contrôle",
+        "de": "Checkliste",
+        "pt-BR": "checklist",
+        "it": "checklist",
+        "ja": "チェックリスト",
+        "zh-CN": "检查清单",
+        "ko": "체크리스트"
+      },
+      "keep_english": [
+        "pt-BR",
+        "it"
+      ],
+      "unsure": [],
+      "seen_in": {},
+      "note": ""
+    },
+    {
+      "term": "hardware",
+      "group": "Gear and lists",
+      "meaning": "The processors, boxes and distros of a show.",
+      "translations": {
+        "es": "hardware",
+        "fr": "matériel",
+        "de": "Hardware",
+        "pt-BR": "hardware",
+        "it": "hardware",
+        "ja": "機材",
+        "zh-CN": "设备",
+        "ko": "장비"
+      },
+      "keep_english": [
+        "es",
+        "de",
+        "pt-BR",
+        "it"
+      ],
+      "unsure": [],
+      "seen_in": {},
+      "note": ""
+    },
+    {
+      "term": "hardware tray",
+      "group": "Gear and lists",
+      "meaning": "The strip along the bottom with the show's processors or distros on it.",
+      "translations": {
+        "es": "bandeja de hardware",
+        "fr": "bandeau matériel",
+        "de": "Hardware-Leiste",
+        "pt-BR": "bandeja de hardware",
+        "it": "barra hardware",
+        "ja": "機材トレイ",
+        "zh-CN": "设备栏",
+        "ko": "장비 트레이"
+      },
+      "keep_english": [],
+      "unsure": [
+        "es",
+        "fr",
+        "pt-BR",
+        "it",
+        "ja",
+        "ko"
+      ],
+      "seen_in": {},
+      "note": ""
+    },
+    {
+      "term": "label",
+      "group": "Gear and lists",
+      "meaning": "A name or number drawn on a map or printed to stick on a cable.",
+      "translations": {
+        "es": "etiqueta",
+        "fr": "étiquette",
+        "de": "Etikett",
+        "pt-BR": "etiqueta",
+        "it": "etichetta",
+        "ja": "ラベル",
+        "zh-CN": "标签",
+        "ko": "라벨"
+      },
+      "keep_english": [],
+      "unsure": [],
+      "seen_in": {},
+      "note": ""
+    },
+    {
+      "term": "label sheet",
+      "group": "Gear and lists",
+      "meaning": "A page of stickers for cables.",
+      "translations": {
+        "es": "hoja de etiquetas",
+        "fr": "planche d'étiquettes",
+        "de": "Etikettenbogen",
+        "pt-BR": "folha de etiquetas",
+        "it": "foglio di etichette",
+        "ja": "ラベルシート",
+        "zh-CN": "标签纸",
+        "ko": "라벨지"
+      },
+      "keep_english": [],
+      "unsure": [],
+      "seen_in": {},
+      "note": ""
+    },
+    {
+      "term": "length",
+      "group": "Gear and lists",
+      "meaning": "How long a cable is.",
+      "translations": {
+        "es": "longitud",
+        "fr": "longueur",
+        "de": "Länge",
+        "pt-BR": "comprimento",
+        "it": "lunghezza",
+        "ja": "長さ",
+        "zh-CN": "长度",
+        "ko": "길이"
+      },
+      "keep_english": [],
+      "unsure": [],
+      "seen_in": {},
+      "note": ""
+    },
+    {
+      "term": "notes",
+      "group": "Gear and lists",
+      "meaning": "Free text kept with the show.",
+      "translations": {
+        "es": "notas",
+        "fr": "notes",
+        "de": "Notizen",
+        "pt-BR": "notas",
+        "it": "note",
+        "ja": "メモ",
+        "zh-CN": "备注",
+        "ko": "메모"
+      },
+      "keep_english": [
+        "fr"
+      ],
+      "unsure": [],
+      "seen_in": {},
+      "note": ""
+    },
+    {
+      "term": "panel catalog",
+      "group": "Gear and lists",
+      "meaning": "The app's list of LED panels with their figures.",
+      "translations": {
+        "es": "catálogo de paneles",
+        "fr": "catalogue de dalles",
+        "de": "Panel-Katalog",
+        "pt-BR": "catálogo de gabinetes",
+        "it": "catalogo pannelli",
+        "ja": "パネルカタログ",
+        "zh-CN": "箱体库",
+        "ko": "패널 카탈로그"
+      },
+      "keep_english": [],
+      "unsure": [],
+      "seen_in": {},
+      "note": "Follows the word picked for panel."
+    },
+    {
+      "term": "preset",
+      "group": "Gear and lists",
+      "meaning": "A saved set of settings.",
+      "translations": {
+        "es": "preset",
+        "fr": "preset",
+        "de": "Preset",
+        "pt-BR": "preset",
+        "it": "preset",
+        "ja": "プリセット",
+        "zh-CN": "预设",
+        "ko": "프리셋"
+      },
+      "keep_english": [
+        "es",
+        "fr",
+        "de",
+        "pt-BR",
+        "it"
+      ],
+      "unsure": [],
+      "seen_in": {},
+      "note": ""
+    },
+    {
+      "term": "pull list",
+      "group": "Gear and lists",
+      "meaning": "The same list inside the binder.",
+      "translations": {
+        "es": "lista de carga",
+        "fr": "liste de préparation",
+        "de": "Packliste",
+        "pt-BR": "lista de separação",
+        "it": "lista di carico",
+        "ja": "出庫リスト",
+        "zh-CN": "出库单",
+        "ko": "출고 목록"
+      },
+      "keep_english": [],
+      "unsure": [
+        "es",
+        "fr",
+        "pt-BR",
+        "it",
+        "ja",
+        "zh-CN",
+        "ko"
+      ],
+      "seen_in": {},
+      "note": "Same words as pull sheet on purpose."
+    },
+    {
+      "term": "pull sheet",
+      "group": "Gear and lists",
+      "meaning": "The list the shop pulls gear from, sorted by position.",
+      "translations": {
+        "es": "lista de carga",
+        "fr": "liste de préparation",
+        "de": "Packliste",
+        "pt-BR": "lista de separação",
+        "it": "lista di carico",
+        "ja": "出庫リスト",
+        "zh-CN": "出库单",
+        "ko": "출고 목록"
+      },
+      "keep_english": [],
+      "unsure": [
+        "es",
+        "fr",
+        "pt-BR",
+        "it",
+        "ja",
+        "zh-CN",
+        "ko"
+      ],
+      "seen_in": {},
+      "note": "Pull means take from the shelf."
+    },
+    {
+      "term": "quantity",
+      "group": "Gear and lists",
+      "meaning": "How many of a thing. Prints Qty.",
+      "translations": {
+        "es": "cantidad",
+        "fr": "quantité",
+        "de": "Menge",
+        "pt-BR": "quantidade",
+        "it": "quantità",
+        "ja": "数量",
+        "zh-CN": "数量",
+        "ko": "수량"
+      },
+      "keep_english": [],
+      "unsure": [],
+      "seen_in": {},
+      "note": ""
+    },
+    {
+      "term": "spare (gear)",
+      "group": "Gear and lists",
+      "meaning": "Extra gear sent along in case something breaks.",
+      "translations": {
+        "es": "repuesto",
+        "fr": "réserve",
+        "de": "Ersatz",
+        "pt-BR": "reserva",
+        "it": "scorta",
+        "ja": "予備",
+        "zh-CN": "备件",
+        "ko": "예비"
+      },
+      "keep_english": [],
+      "unsure": [
+        "fr",
+        "pt-BR",
+        "it"
+      ],
+      "seen_in": {
+        "ko": "reiss"
+      },
+      "note": "Never the word for an unused strand; see spare (strand). Not the word for backup either."
+    },
+    {
+      "term": "template",
+      "group": "Gear and lists",
+      "meaning": "A pattern the app fills in to make names.",
+      "translations": {
+        "es": "plantilla",
+        "fr": "modèle",
+        "de": "Vorlage",
+        "pt-BR": "modelo",
+        "it": "modello",
+        "ja": "テンプレート",
+        "zh-CN": "模板",
+        "ko": "템플릿"
+      },
+      "keep_english": [],
+      "unsure": [],
+      "seen_in": {},
+      "note": ""
+    },
+    {
+      "term": "venue",
+      "group": "Gear and lists",
+      "meaning": "The building the show is in.",
+      "translations": {
+        "es": "recinto",
+        "fr": "lieu",
+        "de": "Venue",
+        "pt-BR": "local do evento",
+        "it": "venue",
+        "ja": "会場",
+        "zh-CN": "场馆",
+        "ko": "장소"
+      },
+      "keep_english": [
+        "de",
+        "it"
+      ],
+      "unsure": [
+        "es",
+        "de",
+        "it",
+        "ko"
+      ],
+      "seen_in": {},
+      "note": "Latin America also says lugar or venue. Keep apart from location."
+    },
+    {
+      "term": "all positions",
+      "group": "Binder",
+      "meaning": "The pull list for the whole show.",
+      "translations": {
+        "es": "todas las posiciones",
+        "fr": "toutes les positions",
+        "de": "alle Positionen",
+        "pt-BR": "todas as posições",
+        "it": "tutte le posizioni",
+        "ja": "全ポジション",
+        "zh-CN": "所有位置",
+        "ko": "모든 위치"
+      },
+      "keep_english": [],
+      "unsure": [],
+      "seen_in": {},
+      "note": ""
+    },
+    {
+      "term": "binder",
+      "group": "Binder",
+      "meaning": "The PDF with every drawing and list of the show.",
+      "translations": {
+        "es": "dossier técnico",
+        "fr": "dossier technique",
+        "de": "Showmappe",
+        "pt-BR": "caderno técnico",
+        "it": "dossier tecnico",
+        "ja": "図面集",
+        "zh-CN": "技术图册",
+        "ko": "도면집"
+      },
+      "keep_english": [],
+      "unsure": [
+        "es",
+        "fr",
+        "de",
+        "pt-BR",
+        "it",
+        "ja",
+        "zh-CN",
+        "ko"
+      ],
+      "seen_in": {},
+      "note": "Never the word for a file folder on a disk."
+    },
+    {
+      "term": "border",
+      "group": "Binder",
+      "meaning": "The frame around a sheet or a cabinet.",
+      "translations": {
+        "es": "borde",
+        "fr": "bordure",
+        "de": "Rahmen",
+        "pt-BR": "borda",
+        "it": "bordo",
+        "ja": "枠線",
+        "zh-CN": "边框",
+        "ko": "테두리"
+      },
+      "keep_english": [],
+      "unsure": [],
+      "seen_in": {},
+      "note": ""
+    },
+    {
+      "term": "combine pages",
+      "group": "Binder",
+      "meaning": "To put several sheets on one page.",
+      "translations": {
+        "es": "combinar páginas",
+        "fr": "regrouper les pages",
+        "de": "Seiten zusammenlegen",
+        "pt-BR": "combinar páginas",
+        "it": "unire le pagine",
+        "ja": "ページをまとめる",
+        "zh-CN": "合并页面",
+        "ko": "페이지 합치기"
+      },
+      "keep_english": [],
+      "unsure": [],
+      "seen_in": {},
+      "note": ""
+    },
+    {
+      "term": "contents",
+      "group": "Binder",
+      "meaning": "The list of the binder's pages.",
+      "translations": {
+        "es": "contenido",
+        "fr": "sommaire",
+        "de": "Inhalt",
+        "pt-BR": "sumário",
+        "it": "indice",
+        "ja": "目次",
+        "zh-CN": "目录",
+        "ko": "목차"
+      },
+      "keep_english": [],
+      "unsure": [],
+      "seen_in": {},
+      "note": ""
+    },
+    {
+      "term": "designer",
+      "group": "Binder",
+      "meaning": "The person who designed the video.",
+      "translations": {
+        "es": "diseñador",
+        "fr": "concepteur",
+        "de": "Designer",
+        "pt-BR": "designer",
+        "it": "designer",
+        "ja": "デザイナー",
+        "zh-CN": "设计",
+        "ko": "디자이너"
+      },
+      "keep_english": [
+        "de",
+        "pt-BR",
+        "it"
+      ],
+      "unsure": [],
+      "seen_in": {},
+      "note": ""
+    },
+    {
+      "term": "drafter",
+      "group": "Binder",
+      "meaning": "The person who drew the paperwork.",
+      "translations": {
+        "es": "dibujante",
+        "fr": "dessinateur",
+        "de": "Zeichner",
+        "pt-BR": "desenhista",
+        "it": "disegnatore",
+        "ja": "作図者",
+        "zh-CN": "制图",
+        "ko": "작성자"
+      },
+      "keep_english": [],
+      "unsure": [],
+      "seen_in": {},
+      "note": ""
+    },
+    {
+      "term": "engineer",
+      "group": "Binder",
+      "meaning": "The LED engineer named on the paperwork.",
+      "translations": {
+        "es": "ingeniero",
+        "fr": "ingénieur",
+        "de": "Techniker",
+        "pt-BR": "engenheiro",
+        "it": "ingegnere",
+        "ja": "エンジニア",
+        "zh-CN": "工程师",
+        "ko": "엔지니어"
+      },
+      "keep_english": [],
+      "unsure": [
+        "es",
+        "fr",
+        "de",
+        "pt-BR",
+        "it"
+      ],
+      "seen_in": {},
+      "note": "A crew job, not a degree. Técnico, technicien and tecnico are also right."
+    },
+    {
+      "term": "facts",
+      "group": "Binder",
+      "meaning": "The box of figures for a screen or group.",
+      "translations": {
+        "es": "datos clave",
+        "fr": "données",
+        "de": "Eckdaten",
+        "pt-BR": "dados gerais",
+        "it": "dati tecnici",
+        "ja": "データ表",
+        "zh-CN": "参数",
+        "ko": "정보"
+      },
+      "keep_english": [],
+      "unsure": [
+        "es",
+        "de",
+        "pt-BR",
+        "it",
+        "ja"
+      ],
+      "seen_in": {},
+      "note": "Not the Data tab: a language that would use one word for both adds to this one."
+    },
+    {
+      "term": "full",
+      "group": "Binder",
+      "meaning": "The binder with every table and note.",
+      "translations": {
+        "es": "completo",
+        "fr": "complet",
+        "de": "Vollständig",
+        "pt-BR": "completo",
+        "it": "completo",
+        "ja": "詳細",
+        "zh-CN": "完整",
+        "ko": "전체"
+      },
+      "keep_english": [],
+      "unsure": [],
+      "seen_in": {},
+      "note": "The other choice is simple. Not full screen."
+    },
+    {
+      "term": "overview",
+      "group": "Binder",
+      "meaning": "The first sheet, the show on one page.",
+      "translations": {
+        "es": "resumen",
+        "fr": "vue d'ensemble",
+        "de": "Übersicht",
+        "pt-BR": "visão geral",
+        "it": "panoramica",
+        "ja": "概要",
+        "zh-CN": "总览",
+        "ko": "개요"
+      },
+      "keep_english": [],
+      "unsure": [],
+      "seen_in": {},
+      "note": ""
+    },
+    {
+      "term": "paperwork",
+      "group": "Binder",
+      "meaning": "Everything the app prints.",
+      "translations": {
+        "es": "documentación",
+        "fr": "documentation",
+        "de": "Unterlagen",
+        "pt-BR": "documentação",
+        "it": "documentazione",
+        "ja": "書類",
+        "zh-CN": "文档",
+        "ko": "문서"
+      },
+      "keep_english": [],
+      "unsure": [],
+      "seen_in": {},
+      "note": ""
+    },
+    {
+      "term": "project manager",
+      "group": "Binder",
+      "meaning": "The person who runs the job.",
+      "translations": {
+        "es": "jefe de proyecto",
+        "fr": "chef de projet",
+        "de": "Projektleiter",
+        "pt-BR": "gerente de projeto",
+        "it": "project manager",
+        "ja": "プロジェクトマネージャー",
+        "zh-CN": "项目经理",
+        "ko": "프로젝트 매니저"
+      },
+      "keep_english": [
+        "it"
+      ],
+      "unsure": [],
+      "seen_in": {},
+      "note": ""
+    },
+    {
+      "term": "revision",
+      "group": "Binder",
+      "meaning": "A numbered issue of the paperwork. Prints Rev.",
+      "translations": {
+        "es": "revisión",
+        "fr": "révision",
+        "de": "Revision",
+        "pt-BR": "revisão",
+        "it": "revisione",
+        "ja": "リビジョン",
+        "zh-CN": "版本",
+        "ko": "개정"
+      },
+      "keep_english": [
+        "de"
+      ],
+      "unsure": [],
+      "seen_in": {},
+      "note": ""
+    },
+    {
+      "term": "sheet",
+      "group": "Binder",
+      "meaning": "One drawing or list page in the binder.",
+      "translations": {
+        "es": "hoja",
+        "fr": "feuille",
+        "de": "Blatt",
+        "pt-BR": "folha",
+        "it": "foglio",
+        "ja": "シート",
+        "zh-CN": "图纸",
+        "ko": "시트"
+      },
+      "keep_english": [],
+      "unsure": [],
+      "seen_in": {},
+      "note": ""
+    },
+    {
+      "term": "simple",
+      "group": "Binder",
+      "meaning": "The binder with maps only and few words.",
+      "translations": {
+        "es": "simple",
+        "fr": "simple",
+        "de": "Einfach",
+        "pt-BR": "simples",
+        "it": "semplice",
+        "ja": "シンプル",
+        "zh-CN": "简洁",
+        "ko": "간단"
+      },
+      "keep_english": [
+        "es",
+        "fr"
+      ],
+      "unsure": [],
+      "seen_in": {},
+      "note": ""
+    },
+    {
+      "term": "title block",
+      "group": "Binder",
+      "meaning": "The box in the corner of a drawing with show, date and names.",
+      "translations": {
+        "es": "cajetín",
+        "fr": "cartouche",
+        "de": "Schriftfeld",
+        "pt-BR": "carimbo",
+        "it": "cartiglio",
+        "ja": "表題欄",
+        "zh-CN": "标题栏",
+        "ko": "표제란"
+      },
+      "keep_english": [],
+      "unsure": [],
+      "seen_in": {},
+      "note": ""
+    },
+    {
+      "term": "controller",
+      "group": "IDM Locator and output",
+      "meaning": "A game controller that moves the highlight.",
+      "translations": {
+        "es": "mando",
+        "fr": "manette",
+        "de": "Controller",
+        "pt-BR": "controle",
+        "it": "controller",
+        "ja": "コントローラー",
+        "zh-CN": "手柄",
+        "ko": "컨트롤러"
+      },
+      "keep_english": [
+        "de",
+        "it"
+      ],
+      "unsure": [],
+      "seen_in": {},
+      "note": "Not an LED controller; that is processor. Latin America also says control."
+    },
+    {
+      "term": "display",
+      "group": "IDM Locator and output",
+      "meaning": "A computer monitor or video output, not the LED wall.",
+      "translations": {
+        "es": "monitor",
+        "fr": "moniteur",
+        "de": "Monitor",
+        "pt-BR": "monitor",
+        "it": "monitor",
+        "ja": "ディスプレイ",
+        "zh-CN": "显示器",
+        "ko": "디스플레이"
+      },
+      "keep_english": [],
+      "unsure": [],
+      "seen_in": {},
+      "note": "Never the word used for screen."
+    },
+    {
+      "term": "highlight",
+      "group": "IDM Locator and output",
+      "meaning": "The lit module, and to light it.",
+      "translations": {
+        "es": "resaltado",
+        "fr": "surbrillance",
+        "de": "Markierung",
+        "pt-BR": "destaque",
+        "it": "evidenziazione",
+        "ja": "ハイライト",
+        "zh-CN": "高亮",
+        "ko": "하이라이트"
+      },
+      "keep_english": [],
+      "unsure": [],
+      "seen_in": {},
+      "note": ""
+    },
+    {
+      "term": "IDM Locator",
+      "group": "IDM Locator and output",
+      "meaning": "The tab that lights one module on the wall so a crew can find it.",
+      "translations": {
+        "es": "Localizador IDM",
+        "fr": "Localisateur IDM",
+        "de": "IDM-Finder",
+        "pt-BR": "Localizador IDM",
+        "it": "Localizzatore IDM",
+        "ja": "IDMロケーター",
+        "zh-CN": "IDM 定位",
+        "ko": "IDM 찾기"
+      },
+      "keep_english": [],
+      "unsure": [],
+      "seen_in": {},
+      "note": ""
+    },
+    {
+      "term": "mark",
+      "group": "IDM Locator and output",
+      "meaning": "To flag a module that needs work.",
+      "translations": {
+        "es": "marcar",
+        "fr": "marquer",
+        "de": "vormerken",
+        "pt-BR": "marcar",
+        "it": "segnare",
+        "ja": "マーク",
+        "zh-CN": "标记",
+        "ko": "표시"
+      },
+      "keep_english": [],
+      "unsure": [
+        "de"
+      ],
+      "seen_in": {},
+      "note": "In German Markierung is the highlight, so a marked module is vorgemerkt."
+    },
+    {
+      "term": "output to display",
+      "group": "IDM Locator and output",
+      "meaning": "To draw a canvas full screen on a connected display.",
+      "translations": {
+        "es": "salida a monitor",
+        "fr": "sortie vers un moniteur",
+        "de": "Ausgabe auf Monitor",
+        "pt-BR": "saída para monitor",
+        "it": "uscita su monitor",
+        "ja": "ディスプレイへ出力",
+        "zh-CN": "输出到显示器",
+        "ko": "디스플레이로 출력"
+      },
+      "keep_english": [],
+      "unsure": [],
+      "seen_in": {},
+      "note": ""
+    },
+    {
+      "term": "swap list",
+      "group": "IDM Locator and output",
+      "meaning": "The modules to change, in order.",
+      "translations": {
+        "es": "lista de cambios",
+        "fr": "liste de remplacement",
+        "de": "Tauschliste",
+        "pt-BR": "lista de troca",
+        "it": "lista sostituzioni",
+        "ja": "交換リスト",
+        "zh-CN": "更换清单",
+        "ko": "교체 목록"
+      },
+      "keep_english": [],
+      "unsure": [
+        "es"
+      ],
+      "seen_in": {},
+      "note": ""
+    },
+    {
+      "term": "swapped",
+      "group": "IDM Locator and output",
+      "meaning": "A module that has been changed.",
+      "translations": {
+        "es": "cambiado",
+        "fr": "remplacé",
+        "de": "getauscht",
+        "pt-BR": "trocado",
+        "it": "sostituito",
+        "ja": "交換済み",
+        "zh-CN": "已更换",
+        "ko": "교체됨"
+      },
+      "keep_english": [],
+      "unsure": [],
+      "seen_in": {},
+      "note": ""
+    },
+    {
+      "term": "apply",
+      "group": "Working in the app",
+      "meaning": "Put the settings on the picked screens.",
+      "translations": {
+        "es": "Aplicar",
+        "fr": "Appliquer",
+        "de": "Anwenden",
+        "pt-BR": "Aplicar",
+        "it": "Applica",
+        "ja": "適用",
+        "zh-CN": "应用",
+        "ko": "적용"
+      },
+      "keep_english": [],
+      "unsure": [],
+      "seen_in": {},
+      "note": ""
+    },
+    {
+      "term": "assign",
+      "group": "Working in the app",
+      "meaning": "Put a port or circuit on a screen.",
+      "translations": {
+        "es": "Asignar",
+        "fr": "Affecter",
+        "de": "Zuweisen",
+        "pt-BR": "Atribuir",
+        "it": "Assegna",
+        "ja": "割り当て",
+        "zh-CN": "分配",
+        "ko": "할당"
+      },
+      "keep_english": [],
+      "unsure": [],
+      "seen_in": {},
+      "note": ""
+    },
+    {
+      "term": "auto",
+      "group": "Working in the app",
+      "meaning": "The app picks the wiring or size.",
+      "translations": {
+        "es": "Auto",
+        "fr": "Auto",
+        "de": "Auto",
+        "pt-BR": "Auto",
+        "it": "Auto",
+        "ja": "自動",
+        "zh-CN": "自动",
+        "ko": "자동"
+      },
+      "keep_english": [
+        "es",
+        "fr",
+        "de",
+        "pt-BR",
+        "it"
+      ],
+      "unsure": [],
+      "seen_in": {},
+      "note": ""
+    },
+    {
+      "term": "background",
+      "group": "Working in the app",
+      "meaning": "The color or picture behind.",
+      "translations": {
+        "es": "fondo",
+        "fr": "fond",
+        "de": "Hintergrund",
+        "pt-BR": "fundo",
+        "it": "sfondo",
+        "ja": "背景",
+        "zh-CN": "背景",
+        "ko": "배경"
+      },
+      "keep_english": [],
+      "unsure": [],
+      "seen_in": {},
+      "note": ""
+    },
+    {
+      "term": "cancel",
+      "group": "Working in the app",
+      "meaning": "Leave without changing anything.",
+      "translations": {
+        "es": "Cancelar",
+        "fr": "Annuler",
+        "de": "Abbrechen",
+        "pt-BR": "Cancelar",
+        "it": "Annulla",
+        "ja": "キャンセル",
+        "zh-CN": "取消",
+        "ko": "취소"
+      },
+      "keep_english": [],
+      "unsure": [],
+      "seen_in": {},
+      "note": ""
+    },
+    {
+      "term": "clear",
+      "group": "Working in the app",
+      "meaning": "Take wiring or marks off and leave the screen.",
+      "translations": {
+        "es": "Borrar",
+        "fr": "Effacer",
+        "de": "Leeren",
+        "pt-BR": "Limpar",
+        "it": "Cancella",
+        "ja": "クリア",
+        "zh-CN": "清除",
+        "ko": "지우기"
+      },
+      "keep_english": [],
+      "unsure": [],
+      "seen_in": {},
+      "note": "Not delete: the screen stays."
+    },
+    {
+      "term": "copy",
+      "group": "Working in the app",
+      "meaning": "Copy the picked item.",
+      "translations": {
+        "es": "Copiar",
+        "fr": "Copier",
+        "de": "Kopieren",
+        "pt-BR": "Copiar",
+        "it": "Copia",
+        "ja": "コピー",
+        "zh-CN": "复制",
+        "ko": "복사"
+      },
+      "keep_english": [],
+      "unsure": [],
+      "seen_in": {},
+      "note": ""
+    },
+    {
+      "term": "custom",
+      "group": "Working in the app",
+      "meaning": "Drawn or typed by hand.",
+      "translations": {
+        "es": "Personalizado",
+        "fr": "Personnalisé",
+        "de": "Eigene",
+        "pt-BR": "Personalizado",
+        "it": "Personalizzato",
+        "ja": "カスタム",
+        "zh-CN": "自定义",
+        "ko": "사용자 지정"
+      },
+      "keep_english": [],
+      "unsure": [],
+      "seen_in": {},
+      "note": ""
+    },
+    {
+      "term": "delete",
+      "group": "Working in the app",
+      "meaning": "Remove it from the show.",
+      "translations": {
+        "es": "Eliminar",
+        "fr": "Supprimer",
+        "de": "Löschen",
+        "pt-BR": "Excluir",
+        "it": "Elimina",
+        "ja": "削除",
+        "zh-CN": "删除",
+        "ko": "삭제"
+      },
+      "keep_english": [],
+      "unsure": [],
+      "seen_in": {},
+      "note": ""
+    },
+    {
+      "term": "duplicate",
+      "group": "Working in the app",
+      "meaning": "Make a second one beside the first.",
+      "translations": {
+        "es": "Duplicar",
+        "fr": "Dupliquer",
+        "de": "Duplizieren",
+        "pt-BR": "Duplicar",
+        "it": "Duplica",
+        "ja": "複製",
+        "zh-CN": "创建副本",
+        "ko": "복제"
+      },
+      "keep_english": [],
+      "unsure": [],
+      "seen_in": {},
+      "note": "Chinese 复制 is copy, so duplicate has its own words."
+    },
+    {
+      "term": "export",
+      "group": "Working in the app",
+      "meaning": "Save a picture, PDF or list from the show.",
+      "translations": {
+        "es": "Exportar",
+        "fr": "Exporter",
+        "de": "Exportieren",
+        "pt-BR": "Exportar",
+        "it": "Esporta",
+        "ja": "書き出し",
+        "zh-CN": "导出",
+        "ko": "내보내기"
+      },
+      "keep_english": [],
+      "unsure": [],
+      "seen_in": {},
+      "note": ""
+    },
+    {
+      "term": "fit",
+      "group": "Working in the app",
+      "meaning": "Zoom so everything shows.",
+      "translations": {
+        "es": "Ajustar a la vista",
+        "fr": "Ajuster à la vue",
+        "de": "Einpassen",
+        "pt-BR": "Ajustar à janela",
+        "it": "Adatta alla vista",
+        "ja": "全体表示",
+        "zh-CN": "适合窗口",
+        "ko": "화면에 맞춤"
+      },
+      "keep_english": [],
+      "unsure": [
+        "pt-BR"
+      ],
+      "seen_in": {},
+      "note": ""
+    },
+    {
+      "term": "guide",
+      "group": "Working in the app",
+      "meaning": "Step by step help inside the app.",
+      "translations": {
+        "es": "guía",
+        "fr": "guide",
+        "de": "Anleitung",
+        "pt-BR": "guia",
+        "it": "guida",
+        "ja": "ガイド",
+        "zh-CN": "指南",
+        "ko": "가이드"
+      },
+      "keep_english": [
+        "fr"
+      ],
+      "unsure": [],
+      "seen_in": {},
+      "note": "Never the word for a tour."
+    },
+    {
+      "term": "hidden",
+      "group": "Working in the app",
+      "meaning": "A screen left off the drawings.",
+      "translations": {
+        "es": "Oculto",
+        "fr": "Masqué",
+        "de": "Ausgeblendet",
+        "pt-BR": "Oculto",
+        "it": "Nascosto",
+        "ja": "非表示",
+        "zh-CN": "隐藏",
+        "ko": "숨김"
+      },
+      "keep_english": [],
+      "unsure": [],
+      "seen_in": {},
+      "note": ""
+    },
+    {
+      "term": "layer",
+      "group": "Working in the app",
+      "meaning": "A screen, picture or text as an item in the list.",
+      "translations": {
+        "es": "capa",
+        "fr": "calque",
+        "de": "Ebene",
+        "pt-BR": "camada",
+        "it": "livello",
+        "ja": "レイヤー",
+        "zh-CN": "图层",
+        "ko": "레이어"
+      },
+      "keep_english": [],
+      "unsure": [],
+      "seen_in": {
+        "zh-CN": "v1160"
+      },
+      "note": ""
+    },
+    {
+      "term": "lock",
+      "group": "Working in the app",
+      "meaning": "Keep a screen from changing.",
+      "translations": {
+        "es": "Bloquear",
+        "fr": "Verrouiller",
+        "de": "Sperren",
+        "pt-BR": "Bloquear",
+        "it": "Blocca",
+        "ja": "ロック",
+        "zh-CN": "锁定",
+        "ko": "잠금"
+      },
+      "keep_english": [],
+      "unsure": [],
+      "seen_in": {},
+      "note": ""
+    },
+    {
+      "term": "new",
+      "group": "Working in the app",
+      "meaning": "Start a new show.",
+      "translations": {
+        "es": "Nuevo",
+        "fr": "Nouveau",
+        "de": "Neu",
+        "pt-BR": "Novo",
+        "it": "Nuovo",
+        "ja": "新規",
+        "zh-CN": "新建",
+        "ko": "새로 만들기"
+      },
+      "keep_english": [],
+      "unsure": [],
+      "seen_in": {},
+      "note": ""
+    },
+    {
+      "term": "offset",
+      "group": "Working in the app",
+      "meaning": "How far something is moved, in pixels.",
+      "translations": {
+        "es": "desplazamiento",
+        "fr": "décalage",
+        "de": "Versatz",
+        "pt-BR": "deslocamento",
+        "it": "posizione",
+        "ja": "オフセット",
+        "zh-CN": "偏移",
+        "ko": "오프셋"
+      },
+      "keep_english": [],
+      "unsure": [
+        "it"
+      ],
+      "seen_in": {},
+      "note": ""
+    },
+    {
+      "term": "open",
+      "group": "Working in the app",
+      "meaning": "Open a show file.",
+      "translations": {
+        "es": "Abrir",
+        "fr": "Ouvrir",
+        "de": "Öffnen",
+        "pt-BR": "Abrir",
+        "it": "Apri",
+        "ja": "開く",
+        "zh-CN": "打开",
+        "ko": "열기"
+      },
+      "keep_english": [],
+      "unsure": [],
+      "seen_in": {},
+      "note": ""
+    },
+    {
+      "term": "paste",
+      "group": "Working in the app",
+      "meaning": "Paste what was copied.",
+      "translations": {
+        "es": "Pegar",
+        "fr": "Coller",
+        "de": "Einfügen",
+        "pt-BR": "Colar",
+        "it": "Incolla",
+        "ja": "貼り付け",
+        "zh-CN": "粘贴",
+        "ko": "붙여넣기"
+      },
+      "keep_english": [],
+      "unsure": [],
+      "seen_in": {},
+      "note": ""
+    },
+    {
+      "term": "preferences",
+      "group": "Working in the app",
+      "meaning": "The app's own settings.",
+      "translations": {
+        "es": "Preferencias",
+        "fr": "Préférences",
+        "de": "Einstellungen",
+        "pt-BR": "Preferências",
+        "it": "Preferenze",
+        "ja": "環境設定",
+        "zh-CN": "偏好设置",
+        "ko": "환경설정"
+      },
+      "keep_english": [],
+      "unsure": [],
+      "seen_in": {},
+      "note": ""
+    },
+    {
+      "term": "project",
+      "group": "Working in the app",
+      "meaning": "The saved show file.",
+      "translations": {
+        "es": "proyecto",
+        "fr": "projet",
+        "de": "Projekt",
+        "pt-BR": "projeto",
+        "it": "progetto",
+        "ja": "プロジェクト",
+        "zh-CN": "项目",
+        "ko": "프로젝트"
+      },
+      "keep_english": [],
+      "unsure": [],
+      "seen_in": {},
+      "note": ""
+    },
+    {
+      "term": "redo",
+      "group": "Working in the app",
+      "meaning": "Put back what undo took.",
+      "translations": {
+        "es": "Rehacer",
+        "fr": "Rétablir",
+        "de": "Wiederholen",
+        "pt-BR": "Refazer",
+        "it": "Ripeti",
+        "ja": "やり直す",
+        "zh-CN": "重做",
+        "ko": "다시 실행"
+      },
+      "keep_english": [],
+      "unsure": [],
+      "seen_in": {},
+      "note": ""
+    },
+    {
+      "term": "redraw",
+      "group": "Working in the app",
+      "meaning": "Draw the path of a port or circuit again by hand.",
+      "translations": {
+        "es": "Redibujar",
+        "fr": "Redessiner",
+        "de": "Neu zeichnen",
+        "pt-BR": "Redesenhar",
+        "it": "Ridisegna",
+        "ja": "引き直す",
+        "zh-CN": "重新绘制",
+        "ko": "다시 그리기"
+      },
+      "keep_english": [],
+      "unsure": [],
+      "seen_in": {},
+      "note": ""
+    },
+    {
+      "term": "reset",
+      "group": "Working in the app",
+      "meaning": "Go back to how it was at the start.",
+      "translations": {
+        "es": "Restablecer",
+        "fr": "Réinitialiser",
+        "de": "Zurücksetzen",
+        "pt-BR": "Redefinir",
+        "it": "Ripristina",
+        "ja": "リセット",
+        "zh-CN": "重置",
+        "ko": "초기화"
+      },
+      "keep_english": [],
+      "unsure": [],
+      "seen_in": {},
+      "note": ""
+    },
+    {
+      "term": "rotation",
+      "group": "Working in the app",
+      "meaning": "How far something is turned, in degrees.",
+      "translations": {
+        "es": "rotación",
+        "fr": "rotation",
+        "de": "Drehung",
+        "pt-BR": "rotação",
+        "it": "rotazione",
+        "ja": "回転",
+        "zh-CN": "旋转",
+        "ko": "회전"
+      },
+      "keep_english": [
+        "fr"
+      ],
+      "unsure": [],
+      "seen_in": {},
+      "note": ""
+    },
+    {
+      "term": "save",
+      "group": "Working in the app",
+      "meaning": "Save the show file.",
+      "translations": {
+        "es": "Guardar",
+        "fr": "Enregistrer",
+        "de": "Speichern",
+        "pt-BR": "Salvar",
+        "it": "Salva",
+        "ja": "保存",
+        "zh-CN": "保存",
+        "ko": "저장"
+      },
+      "keep_english": [],
+      "unsure": [],
+      "seen_in": {},
+      "note": ""
+    },
+    {
+      "term": "settings",
+      "group": "Working in the app",
+      "meaning": "The choices for one screen or tab.",
+      "translations": {
+        "es": "Ajustes",
+        "fr": "Réglages",
+        "de": "Optionen",
+        "pt-BR": "Ajustes",
+        "it": "Impostazioni",
+        "ja": "設定",
+        "zh-CN": "设置",
+        "ko": "설정"
+      },
+      "keep_english": [],
+      "unsure": [],
+      "seen_in": {},
+      "note": "Kept apart from preferences."
+    },
+    {
+      "term": "snap",
+      "group": "Working in the app",
+      "meaning": "Things line up by themselves as they are dragged.",
+      "translations": {
+        "es": "Ajuste automático",
+        "fr": "Magnétisme",
+        "de": "Einrasten",
+        "pt-BR": "Encaixe",
+        "it": "Aggancio",
+        "ja": "スナップ",
+        "zh-CN": "吸附",
+        "ko": "스냅"
+      },
+      "keep_english": [],
+      "unsure": [],
+      "seen_in": {},
+      "note": ""
+    },
+    {
+      "term": "tab",
+      "group": "Working in the app",
+      "meaning": "One of the views along the top: Pixel Map, Data, Power and so on.",
+      "translations": {
+        "es": "pestaña",
+        "fr": "onglet",
+        "de": "Tab",
+        "pt-BR": "aba",
+        "it": "scheda",
+        "ja": "タブ",
+        "zh-CN": "选项卡",
+        "ko": "탭"
+      },
+      "keep_english": [
+        "de"
+      ],
+      "unsure": [],
+      "seen_in": {},
+      "note": "Italian scheda is also a card; say scheda video for a card where both are near."
+    },
+    {
+      "term": "undo",
+      "group": "Working in the app",
+      "meaning": "Take back the last change.",
+      "translations": {
+        "es": "Deshacer",
+        "fr": "Annuler l'action",
+        "de": "Rückgängig",
+        "pt-BR": "Desfazer",
+        "it": "Annulla azione",
+        "ja": "元に戻す",
+        "zh-CN": "撤销",
+        "ko": "실행 취소"
+      },
+      "keep_english": [],
+      "unsure": [],
+      "seen_in": {},
+      "note": "French and Italian use one word for undo and cancel, so undo says a little more."
+    },
+    {
+      "term": "unlock",
+      "group": "Working in the app",
+      "meaning": "Let a screen change again.",
+      "translations": {
+        "es": "Desbloquear",
+        "fr": "Déverrouiller",
+        "de": "Entsperren",
+        "pt-BR": "Desbloquear",
+        "it": "Sblocca",
+        "ja": "ロック解除",
+        "zh-CN": "解锁",
+        "ko": "잠금 해제"
+      },
+      "keep_english": [],
+      "unsure": [],
+      "seen_in": {},
+      "note": ""
+    }
+  ],
+  "never_translate": [
+    {
+      "kind": "The app and its maker",
+      "examples": [
+        "LED Raster Designer"
+      ],
+      "rule": "The name stays whole, raster included."
+    },
+    {
+      "kind": "Makers and models",
+      "examples": [
+        "NovaStar",
+        "Brompton",
+        "Megapixel HELIOS",
+        "MX40 Pro",
+        "CVT4K-S",
+        "A10s",
+        "RS12"
+      ],
+      "rule": "Every maker, processor, card, box and panel name, spelled and spaced as in English."
+    },
+    {
+      "kind": "Power connectors",
+      "examples": [
+        "Socapex",
+        "Soca",
+        "Harting 16E",
+        "TRUE1",
+        "powerCON 20A",
+        "L6-20",
+        "L21-30",
+        "Edison",
+        "Schuko",
+        "CEE 63 A",
+        "Powerlock",
+        "NEMA 5-15",
+        "Camlok"
+      ],
+      "rule": "The name printed on the connector."
+    },
+    {
+      "kind": "Data and fiber connectors",
+      "examples": [
+        "RJ45",
+        "etherCON",
+        "LC",
+        "ST",
+        "SC",
+        "MTP",
+        "MPO",
+        "opticalCON DUO",
+        "opticalCON QUAD",
+        "SFP",
+        "TAC 12",
+        "Cat6"
+      ],
+      "rule": "TAC stays TAC; it is how the cable is labeled."
+    },
+    {
+      "kind": "Fiber codes",
+      "examples": [
+        "BiDi",
+        "TX",
+        "RX",
+        "SM",
+        "MM",
+        "OM4",
+        "OS2",
+        "APC",
+        "UPC"
+      ],
+      "rule": "Codes stay. The words single mode and multimode are translated."
+    },
+    {
+      "kind": "File formats",
+      "examples": [
+        "PDF",
+        "PNG",
+        "SVG",
+        "PSD",
+        "OBJ",
+        "XML",
+        "XLSX",
+        "JSON",
+        "ZIP"
+      ],
+      "rule": "File endings and the format names in the Export window, with any program name beside them."
+    },
+    {
+      "kind": "Units and signs",
+      "examples": [
+        "px",
+        "mm",
+        "m",
+        "ft",
+        "in",
+        "kg",
+        "lb",
+        "V",
+        "A",
+        "W",
+        "kW",
+        "Hz",
+        "Mb/s",
+        "ms",
+        "%",
+        "1φ",
+        "3φ",
+        "°"
+      ],
+      "rule": "A unit beside a number stays. The word for a unit in a sentence is translated."
+    },
+    {
+      "kind": "Leg names and stage codes",
+      "examples": [
+        "X",
+        "Y",
+        "Z",
+        "L1",
+        "L2",
+        "L3",
+        "SR",
+        "SL",
+        "FOH",
+        "IDM",
+        "QR",
+        "USB",
+        "HDMI",
+        "DP",
+        "SDI",
+        "IP"
+      ],
+      "rule": "Codes stay as they are."
+    },
+    {
+      "kind": "Paper sizes",
+      "examples": [
+        "Letter",
+        "Tabloid",
+        "ARCH C",
+        "ARCH D",
+        "A4",
+        "A3"
+      ],
+      "rule": "Name and figures stay."
+    },
+    {
+      "kind": "Tags drawn on the map",
+      "examples": [
+        "2fer",
+        "3fer",
+        "4fer",
+        "P1",
+        "S1-1"
+      ],
+      "rule": "Short tags stay so a map reads the same in any language."
+    },
+    {
+      "kind": "Keys",
+      "examples": [
+        "Ctrl",
+        "Shift",
+        "Alt",
+        "Option",
+        "Command",
+        "Esc",
+        "Tab",
+        "F1"
+      ],
+      "rule": "As on the English keyboard. German keyboards print Strg for Ctrl and Umschalt for Shift; use those in German."
+    },
+    {
+      "kind": "Anything a person typed",
+      "examples": [
+        "screen names",
+        "port and circuit names",
+        "notes",
+        "venue"
+      ],
+      "rule": "Never translated, whatever language the app is in."
+    }
+  ],
+  "style": {
+    "es": {
+      "address": "Informal: tú. Never vosotros, never vos. Buttons and menus in the infinitive: Guardar, Exportar.",
+      "capitals": "Only the first word: Exportar dossier técnico. No title case.",
+      "numbers": "Decimal comma in Spain, decimal point in Mexico: figures follow the computer, not the language. Space before %.",
+      "abbreviations": {
+        "quantity": "Cant.",
+        "cabinet": "Gab.",
+        "circuit": "Circ.",
+        "port": "Pto.",
+        "backup": "Resp.",
+        "three phase": "3φ"
+      },
+      "length": "About 20 to 30 percent longer than English.",
+      "watch": "One Spanish for all: avoid words used on one side only, such as ordenador (use computadora only if a sentence cannot say equipo). Opening ¿ and ¡ always."
+    },
+    "fr": {
+      "address": "Formal: vous. Buttons and menus in the infinitive: Enregistrer, Exporter.",
+      "capitals": "Only the first word, accents kept on capitals: ÉTAT, DÉPASSÉ.",
+      "numbers": "Decimal comma. A fixed space before : ; ? ! and %.",
+      "abbreviations": {
+        "quantity": "Qté",
+        "cabinet": "D.",
+        "circuit": "Circ.",
+        "port": "P",
+        "backup": "Sec.",
+        "three phase": "3φ"
+      },
+      "length": "About 25 to 35 percent longer than English.",
+      "watch": "Guillemets « » for quotes. Canadian crews read this too: avoid slang from one side only."
+    },
+    "de": {
+      "address": "Formal: Sie, and better no address at all. Buttons and menus as infinitives: Speichern, Exportieren.",
+      "capitals": "Every noun, wherever it stands. No title case for the rest.",
+      "numbers": "Decimal comma. Space before % and before a unit.",
+      "abbreviations": {
+        "quantity": "Anz.",
+        "cabinet": "Cab.",
+        "circuit": "SK",
+        "port": "P",
+        "backup": "Bk.",
+        "three phase": "3φ"
+      },
+      "length": "About 20 to 35 percent longer, and in single words that cannot wrap: plan for 20 letters in a narrow column.",
+      "watch": "Join an English word to a German one with a hyphen: Breakout-Box, Panel-Katalog."
+    },
+    "pt-BR": {
+      "address": "você. Buttons and menus in the infinitive: Salvar, Exportar.",
+      "capitals": "Only the first word.",
+      "numbers": "Decimal comma. No space before %.",
+      "abbreviations": {
+        "quantity": "Qtd.",
+        "cabinet": "Gab.",
+        "circuit": "Circ.",
+        "port": "P",
+        "backup": "BKP",
+        "three phase": "3φ"
+      },
+      "length": "About 20 to 30 percent longer than English.",
+      "watch": "Brazilian words, not European: tela, salvar, arquivo, mouse. painel means the whole wall."
+    },
+    "it": {
+      "address": "Informal: tu. Buttons and menus in the imperative: Salva, Esporta.",
+      "capitals": "Only the first word.",
+      "numbers": "Decimal comma. No space before %.",
+      "abbreviations": {
+        "quantity": "Q.tà",
+        "cabinet": "Cab.",
+        "circuit": "Circ.",
+        "port": "P",
+        "backup": "Bkp",
+        "three phase": "3φ"
+      },
+      "length": "About 20 to 30 percent longer than English.",
+      "watch": "English trade words take no plural s: due breakout, tre cabinet."
+    },
+    "ja": {
+      "address": "Polite です and ます in sentences, no word for you. Buttons and menus as nouns: 保存, 書き出し.",
+      "capitals": "None. English words inside keep their own capitals.",
+      "numbers": "Decimal point. Half width digits and Latin letters, no space around them.",
+      "abbreviations": {
+        "quantity": "数",
+        "cabinet": "CAB",
+        "circuit": "回",
+        "port": "P",
+        "backup": "BU",
+        "three phase": "3φ"
+      },
+      "length": "About half the characters of English, each twice as wide: plan for the same width, and more for words in katakana.",
+      "watch": "No spaces, so a line breaks between any two characters except before 、 。 」 ） ー and small kana, or after 「 （. Keep the long mark: コンバーター."
+    },
+    "zh-CN": {
+      "address": "No word for you; if needed 你, never 您. Buttons and menus as verbs: 保存, 导出.",
+      "capitals": "None. English words inside keep their own capitals.",
+      "numbers": "Decimal point. Half width digits; a space between Chinese and Latin letters or digits: 端口 3.",
+      "abbreviations": {
+        "quantity": "数",
+        "cabinet": "箱",
+        "circuit": "回",
+        "port": "口",
+        "backup": "备",
+        "three phase": "3φ"
+      },
+      "length": "The shortest: about 60 to 70 percent of the English width.",
+      "watch": "Full width ， 。 ： （ ） in sentences. No spaces, so a line breaks between any two characters except before closing marks. Mainland words only."
+    },
+    "ko": {
+      "address": "Polite 하세요 in sentences, no word for you. Buttons and menus as nouns: 저장, 내보내기.",
+      "capitals": "None. English words inside keep their own capitals.",
+      "numbers": "Decimal point. No space before a unit written as a sign.",
+      "abbreviations": {
+        "quantity": "수",
+        "cabinet": "CAB",
+        "circuit": "회",
+        "port": "P",
+        "backup": "BU",
+        "three phase": "3φ"
+      },
+      "length": "About half the characters, close to the English width.",
+      "watch": "Has spaces: break lines at them, not inside a word. A particle after a typed name has two forms, such as 을(를); write sentences that avoid it."
+    }
+  },
+  "sources": {
+    "barcelonaled": "Barcelona LED, user manual DLED-E P2.5 (Italian): https://www.barcelonaled.com/cdn/shop/files/Manuale_per_l_uso_DLED-E-P2.5.pdf",
+    "canare": "Canare, multi LAN cable (Japanese): https://www.canare.co.jp/catalog/docs/lan_cable_multi.pdf",
+    "conrad": "Conrad, power multicore listing (German): https://www.conrad.at/de/p/contrik-1029177-power-multicore-kabel-1-st-3190098.html",
+    "corning": "Corning, AEN157 (Chinese): https://www.corning.com/catalog/coc/documents/application-engineering-notes/AEN157-ZH.pdf",
+    "dahua": "Dahua, LED display user manual (Spanish): https://cdn.tvc.mx/media/1272618/DAHUA-DHT2080032-TH-VIDEOWALL-LED-CON-MODULOS-MANUAL-DE-USUARIO-ESPAÑOL-TVC.pdf",
+    "esl": "ESL France, breakouts for multis (French): https://shop.esl-france.com/fouets-pour-multipaires/5083-fouet-6-1-5-metre-ho7rnf3g2-5-c41908lg-36-6x50445.html",
+    "event21": "Event 21, LED wall rental (Japanese): https://event21.co.jp/pro103_ledvision.htm",
+    "gxgov": "Guangxi public purchasing, stage video list (Chinese): https://obs.gcy.zfcg.gxzf.gov.cn/guangxi-xc-gov-open-doc/1072PT/450199/10008188413/20266/ac3729ac-caef-4568-aeb5-ae6dca39bdbf.doc",
+    "helios": "Megapixel, HELIOS Quickstart Guides 2024-10-18 (Chinese, French, Spanish): https://megapixelvr.com/support/helios/",
+    "intelbras": "Intelbras, LED 5000 FI installation manual (Portuguese): https://backend.intelbras.com/sites/default/files/2023-12/Manual_LED_5000_FI_01-23_site.pdf",
+    "ipros": "Ipros, rental power distribution (Japanese): https://mono.ipros.com/product/detail/2000730474",
+    "naddod": "Naddod, MTP to LC breakouts (Spanish, Italian, Portuguese): https://www.naddod.com/es/products/34327.html",
+    "neutrik": "Neutrik, MTP breakout cable (German, Chinese): https://www.neutrik.com/de/produkt/mtp-breakout-kabel.pdf",
+    "novelty": "Novelty, rental catalog (French): https://occitanie.novelty.fr/produits/video/mur-d-images-led/peripherique-mur-d-images-led/mctrl-4k/",
+    "panasonic": "Panasonic, LED Manager manual (Japanese): https://pim-api.connect.panasonic.com/mediaStream/187363",
+    "panastage": "Panasonic, stage dimmer cabinets (Japanese): https://www2.panasonic.biz/jp/lighting/control/stage/dimmer/egban/",
+    "prozic": "Prozic, LED panel sheet (French): https://www.prozic.com/www2/produits/pdf/AIRLED7BFTW",
+    "reiss": "Reiss Display, stage LED guide and 500K series (Korean): https://reissdisplay.com/ko/ultimate-guide-for-stage-led-screen",
+    "rosenberger": "Rosenberger OSI, MTP harness and breakout sheets (French, German): https://osi.rosenberger.com/fileadmin/content/osi/FR/Products_Services/FO-Components/FO_Harness/Produktinfo_MTP_Harnesse_of.pdf",
+    "samsung": "Samsung, LED start-up guide (French): https://images.samsung.com/is/content/samsung/assets/fr/guide_de_mise_en_route_LED.pdf",
+    "screenlight": "Screen Light, LED wall catalog (Italian): https://www.proel.com/catalog/view/theme/default/download/catalogues/SCREEN_LIGHT.pdf",
+    "steinigke": "Steinigke, LED display manual (German): https://www.steinigke.de/download/80503220-Anleitung-61809-2.100-eurolite-lsd-25-ip44-h16m-x-b12m-Displays-de.pdf",
+    "sxpower": "SX Powercase, stage power distribution (Korean): https://sxpowercase.com/ko/제품/스테이지-파워-분배-박스-24채널-제어",
+    "v1160": "NovaStar, V1160 user manual V1.6.0 (Chinese): https://zhujiang.tjufe.edu.cn/_upload/article/files/9b/de/5b72be514ec887a1ae21e0b7c42d/9bb8d1da-1c12-4b43-8067-a884b7d65495.pdf",
+    "visual": "Visual, LED panel catalog (Portuguese): https://visual.com.br/wp-content/uploads/2024/08/catalogo_led20.pdf",
+    "walther": "Walther Electric, event power distribution (German): https://www.walther-electric.de/downloads/pdf/BROEvent2026_web.pdf",
+    "west": "West Elettric, events and rental catalog (Italian): https://www.mirtechexpo.com/restricted-assets/digital-profiles/01_ATTACHMENTS/MUS26/Events-Rental-ITA-ENG-69c64d2adbeab.pdf.pdf",
+    "zhihu": "Zhihu, LED screen parts and repair answers (Chinese): https://www.zhihu.com/tardis/jm/ans/2073772694986932340"
+  }
+}

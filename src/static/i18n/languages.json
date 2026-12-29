@@ -1,10 +1,10 @@
 {
   "en": {"name": "English", "state": "checked"},
-  "es": {"name": "Español", "state": "draft"},
-  "fr": {"name": "Français", "state": "draft"},
-  "de": {"name": "Deutsch", "state": "draft"},
-  "pt-BR": {"name": "Português (Brasil)", "state": "draft"},
-  "it": {"name": "Italiano", "state": "draft"},
+  "es": {"name": "Español", "state": "new"},
+  "fr": {"name": "Français", "state": "new"},
+  "de": {"name": "Deutsch", "state": "new"},
+  "pt-BR": {"name": "Português (Brasil)", "state": "new"},
+  "it": {"name": "Italiano", "state": "new"},
   "ja": {"name": "日本語", "state": "draft"},
   "zh-CN": {"name": "简体中文", "state": "draft"},
   "ko": {"name": "한국어", "state": "draft"}
