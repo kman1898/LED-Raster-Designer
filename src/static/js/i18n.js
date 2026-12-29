@@ -233,9 +233,11 @@
     // LINES IN TEXT WITHOUT SPACES. Japanese and Chinese run on with none, so
     // what is wrapped by hand (the binder) breaks between their characters
     // too: never before a closing mark or a small kana, never after an
-    // opening one, never between a figure and what it counts. Latin words
-    // stay whole, and Korean wraps at its spaces. Text with none of these
-    // characters comes back as it went in.
+    // opening one, never between a figure and what it counts. A word of up
+    // to four characters (数量, 長さなし) stays whole, and a longer one never
+    // leaves one character alone. Latin words stay whole, and Korean wraps
+    // at its spaces. Text with none of these characters comes back as it
+    // went in.
     //   pieces('電源ケーブル')      one word as the parts a line may end at
     //   breaks(words)              a sentence's words, each in its parts
     //   join(line, word)           a word of breaks() put on a line
@@ -243,18 +245,30 @@
     const WIDE = /[\u2e80-\u312f\u3190-\u9fff\uf900-\ufaff\ufe30-\ufe4f\uff01-\uff9f\uffe0-\uffe6\u{20000}-\u{3ffff}]/u;
     const NO_START = new Set('、。，．・：；？！）」』】〕〉》］｝ー々…‥％゛゜ぁぃぅぇぉっゃゅょゎァィゥェォッャュョヮヵヶ,.;:!?)]}%·');
     const NO_END = new Set('（「『【〔〈《［｛([{');
+    const POINT = /[\u3000-\u3004\u3008-\u301f\u30fb\uff01-\uff0f\uff1a-\uff20\uff3b-\uff40\uff5b-\uff65]/;
     const TIGHT = '\u0001';       // no space before this part
     function pieces(word) {
         if (!WIDE.test(word)) return [word];
+        const chars = [...word], letter = chars.map(c => WIDE.test(c) && !POINT.test(c));
+        // inside a word: too short to end a line in, or one character left alone
+        const held = (i) => {
+            if (!letter[i - 1] || !letter[i]) return false;
+            let a = i, b = i;
+            while (a > 0 && letter[a - 1]) a--;
+            while (b < chars.length && letter[b]) b++;
+            return b - a <= 4 || i - a < 2 || b - i < 2;
+        };
+        // (the 1 of a name, TRUE1, counts nothing)
+        const figure = (i) => /(^|[^A-Za-z\d.,])[\d.,]*\d$/.test(chars.slice(0, i).join(''));
         const out = [];
         let last = '';
-        for (const ch of word) {
+        chars.forEach((ch, i) => {
             if (last && (WIDE.test(last) || WIDE.test(ch)) && !NO_START.has(ch) && !NO_END.has(last)
-                && !/\s/.test(ch) && !/\d/.test(last)) out.push(ch);
+                && !/\s/.test(ch) && !figure(i) && !held(i)) out.push(ch);
             else if (last) out[out.length - 1] += ch;
             else out.push(ch);
             last = ch;
-        }
+        });
         return out;
     }
     const breaks = (words) => (words.some(w => WIDE.test(w))

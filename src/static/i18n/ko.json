@@ -4099,6 +4099,7 @@
   "Sheet": "시트",
   "sheet": "시트",
   "Sheet 1.1: the show map with the positions and the show totals, and the CONTENTS of every sheet (on 1.2 of its own when it is too long to stand beside the map).": "시트 1.1: 위치와 쇼 합계가 있는 쇼 맵, 그리고 모든 시트의 목차입니다(맵 옆에 넣기에 너무 길면 목차가 1.2로 따로 들어갑니다).",
+  "Sheet @@ labels": "라벨지",
   "Sheet Number": "시트 번호",
   "Sheet {n} of {total}": "시트 {n}/{total}",
   "Sheets": "시트",
