@@ -204,22 +204,23 @@ def test_a_link_takes_one_channel_whatever_the_toolbar_says(page, signal):
     ports = outs(page)
     if signal != 'auto':
         mode(page, signal)
-    # an output onto the snake's box, that end only; then its box input
+    # an output onto the snake's box: its own box input goes along (an SX40's
+    # output feeds one box: test_fiber_plan_own_box.py)
     drag(page, dot(ports[0][0]), bubble(c))
-    assert ends(page) == {ports[0][0]: [c, [1]]} and links(page) == {}
-    drag(page, strand(c, 1, 'r'), dot(ports[0][1]))
-    assert links(page) == {ports[0][1]: [c, [1]]}
-    # the other way about: a channel to the output, the box input to a channel
-    drag(page, strand(c, 2), dot(ports[1][0]))
-    assert ends(page) == {ports[1][0]: [c, [2]]}
+    assert ends(page) == {} and links(page) == {ports[0][1]: [c, [1]]}
+    # the other way about: the box input to a channel
     drag(page, dot(ports[1][1]), strand(c, 2, 'r'))
     assert links(page) == {ports[0][1]: [c, [1]], ports[1][1]: [c, [2]]} and ends(page) == {}
-    assert steps(page) == 4
+    assert steps(page) == 2
     assert not toast(page).count('BiDi')
-    for _ in range(4):
+    # off again, and from a channel to the output
+    undo(page)
+    drag(page, strand(c, 2), dot(ports[1][0]))
+    assert links(page) == {ports[0][1]: [c, [1]], ports[1][1]: [c, [2]]} and ends(page) == {}
+    for _ in range(2):
         undo(page)
     assert links(page) == {} and ends(page) == {}
-    for _ in range(4):
+    for _ in range(2):
         redo(page)
     assert links(page) == {ports[0][1]: [c, [1]], ports[1][1]: [c, [2]]}
     assert page.errors == []
@@ -272,7 +273,7 @@ def test_several_ports_go_a_channel_each(page):
         page.mouse.click(*at(page, dot(o)))
         page.keyboard.up('Shift')
     drag(page, dot(ports[0][0]), bubble(c))
-    assert ends(page) == {ports[i][0]: [c, [i + 1]] for i in range(3)} and steps(page) == 1
+    assert links(page) == {ports[i][1]: [c, [i + 1]] for i in range(3)} and ends(page) == {} and steps(page) == 1
     assert page.errors == []
 
 

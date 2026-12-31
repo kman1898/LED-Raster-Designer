@@ -170,7 +170,8 @@ def test_a_cat_snakes_two_ends_on_different_channels(page):
                            'cables': [{'kind': 'cat-snake', 'copper': 'Cat6A', 'strands': 4, 'name': 'Cat6A A'}]})
     cat = ids['cables'][0]
     out, box_in = [p for p in outs(page) if p[1]][1]
-    drag(page, dot(out), strand(cat, 4))
+    page.evaluate("""([out, cable]) => fetch('/api/project/fiber-plan', {method: 'PUT', headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({ends: [{out, cable, strands: [4]}]})}).then(r => r.json()).then(d => { window.app.project.fiberPlan = d.fiberPlan; })""", [out, cat])
     assert ends(page) == {out: [cat, [4]]} and links(page) == {} and red(page) == NONE
     page.evaluate("""([link, cable]) => { const [b, k] = link.split(':'), a = window.app;
         return a.setFiberLink(a.fiberBoxById(b), k, { cable, strands: [2] }); }""", [box_in, cat])
@@ -231,7 +232,8 @@ def test_an_output_in_the_way_that_is_right_where_it_is(page):
 
 
 def test_a_pair_and_a_run_through_a_barrel(page):
-    ids = rig.build(page, {'beaches': ['Truss'], 'procs': [{'name': 'SX', 'device': SX40}],
+    # (an output of an SX40 takes its box along: test_fiber_plan_own_box.py)
+    ids = rig.build(page, {'beaches': ['Truss'], 'procs': [{'name': 'MAIN', 'device': H5, 'cards': [CARD]}],
                            'cables': [{'kind': 'tac', 'strands': 12, 'name': 'HOME'}, {'kind': 'tac', 'strands': 4, 'name': 'RUN'}]})
     home, run = ids['cables']
     out, box_in = outs(page)[0]

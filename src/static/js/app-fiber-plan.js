@@ -468,6 +468,8 @@ class _FiberPlan {
         // (the lower strand of a pair dragged: the pair, from its first)
         row = Math.max(0, Math.min(row, rows - need));
         if (rows < need) { this._toast(_t('{box} takes a pair of strands here, and one comes to this barrel.', { box: b.title }), true, 5000); return; }
+        if (this._fpNotItsBox(this._fpOutsAt(bar.from, Number(this._fpBarrelMap(bar)[row])), inId)) return;
+        const outs = this._fpOutsInto(bar);
         const sizes = [1, 2, 4, 8, 12, 24];
         const pick = `tac-${sizes.find(n => n >= need) || 24}`;
         const up = this.getFiberCable(bar.from);
@@ -485,7 +487,7 @@ class _FiberPlan {
                 return this._fpSplitBarrel(bar, row, made.id).then(() => {
                     const t = this._fpTakes(inId);
                     return this._fpPutLinks([{ t, cable: made, strands: this.fiberStrandPositions(made).slice(0, t.width), link: true }]);
-                }).then(() => { this._fpRender(); this._fpCenterFibers([made.id]); return this._fpAutoName(made.id); });
+                }).then(() => this._fpOwnFinish(outs)).then(() => { this._fpRender(); this._fpCenterFibers([made.id]); return this._fpAutoName(made.id); });
             });
         });
         this._fpSuggestName(modal);
@@ -505,6 +507,8 @@ class _FiberPlan {
         if (map.length < t.width) { this._toast(_t('{box} takes a pair of strands here, and one comes to this barrel.', { box: t.b.title }), true, 5000); return; }
         // (the lower strand of a pair dragged: the pair, from its first)
         row = Math.max(0, Math.min(row, map.length - t.width));
+        if (this._fpNotItsBox(this._fpOutsAt(bar.from, Number(map[row])), inId)) return;
+        const outs = this._fpOutsInto(bar);
         const open = new Set([...this._fpDownFree(cableId, bar.id), ...this._fpLinkedUnfed(cableId, bar, inId)]);
         const have = this._fpPositions(down);
         if (!have.some(s => this._fpPickRun(down, open, s, t.width))) { this._fpSayNoRoom(down, t.width, { free: open.size }); return; }
@@ -518,6 +522,7 @@ class _FiberPlan {
         const strands = lands.slice(at, at + t.width);
         if (strands.length < t.width) { this._fpSayNoRoom(down, t.width, { free: open.size }); return; }
         await this._fpPutLinks([{ t: this._fpTakes(inId), cable: down, strands, link: true }]);
+        await this._fpOwnFinish(outs);
         this._fpRender();
     }
 
@@ -530,7 +535,9 @@ class _FiberPlan {
         if (bar.from === cableId) { this._toast(_t('A barrel joins two different fibers.'), true, 4000); return; }
         if (this._fpSayNoBarrel(down)) return;
         sendClientLog('fiber_plan_close_barrel', { bar: barId, cable: cableId, row }, { area: 'fiber' });
-        const on = this.fiberPlanEnds().filter(e => { const r = this._fpBarrelMap(bar); return e.cable === bar.from && e.strands.some(s => r.includes(Number(s))); }).map(e => e.out);
+        const near = new Set(this.fiberPlanEnds().filter(e => { const r = this._fpBarrelMap(bar); return e.cable === bar.from && e.strands.some(s => r.includes(Number(s))); }).map(e => e.out));
+        // (an output on its own box only, from however many fibers back)
+        const on = this._fpOutsInto(bar).filter(o => near.has(o) || this._fpOwnBoxOnly(this._fpTakesOut(o)));
         return this._fpSplitBarrel(bar, row, cableId, land).then(() => this._fpAutoFinish(on));
     }
 
@@ -2911,12 +2918,13 @@ class _FiberPlan {
         // one request
         const via = plan.jobs.filter(j => j.leg && j.leg.via);
         if (via.length && await this._fpMoveFirstLegs(via, cable) === false) return false;
-        const auto = this.fiberPlanSettings().autoPatch.on;
+        // (a run whose box was still bare, its output on its own box only)
+        await this._fpOwnFinish(via.map(j => j.t.outId));
         const jobs = plan.jobs.filter(j => !via.includes(j)).map(({ t, leg, strands }) => ({
             t, cable, strands, end: !!(leg && leg.end),
             // an output let go on a fiber with nothing on its box yet stays
-            // that end only, unless Auto patch is on
-            link: !!t.b && (!leg || !!leg.link || auto),
+            // that end only, unless its box goes along (_fpAlong)
+            link: !!t.b && (!leg || !!leg.link || this._fpAlong(t)),
         }));
         if (jobs.length && !await this._fpPutLinks(jobs, 'Change Fiber')) return false;
         this._fpAct('Change Fiber');
@@ -3404,6 +3412,7 @@ class _FiberPlan {
         // whatever the box it ends on takes (owner, 2026-12-20)
         const width = Math.max(tt.width, tOut.width);
         if (inId && via.some(v => v.kind === 'cable' && this._fpIsSnake(this.getFiberCable(v.id)))) return this._fpThroughSnake(outId, via, inId);
+        if (inId && this._fpNotItsBox([outId], inId)) return;
         const why = bx && via[0].kind === 'cable' && via.length === 1 ? this.fiberLinkModeRefusal(bx.box, this.getFiberCable(via[0].id) || {}) : '';
         if (why) { this._toast(why, true, 6000); return; }
         sendClientLog('fiber_plan_drag_through', { out: outId, via: via.map(v => `${v.kind}:${v.id}`), box: bx ? bx.title : null, key, saw }, { area: 'fiber' });
@@ -3501,6 +3510,8 @@ class _FiberPlan {
             await this.setFiberLink(bx.box, key, { cable: fiber.id, strands: strands.slice(0, t.width) }, this._fpAct('Set Fiber Link'));
             this._fpSayPlain([t]);
         }
+        // (let go on a fiber short of the box: its own box comes along)
+        if (!bx) await this._fpOwnFinish([outId]);
         this._fpSayPick(missed);
         this._fpRender();
         if (madeIds.length) this._fpCenterFibers(madeIds);
@@ -3617,7 +3628,7 @@ class _FiberPlan {
                 const over = this._fpDeviceAt(this._fpStagePoint(e));
                 if (over && over.kind === 'box') {
                     const keys = [...st.layout.dots.keys()].filter(k => k.startsWith(`${over.id}:`));
-                    inId = keys.find(k => k === drag.partner) || keys.find(k => !st.layout.dots.get(k).input.cable) || keys[0] || null;
+                    inId = keys.find(k => k === drag.partner) || this._fpOwnInput(over.id, [from]) || keys.find(k => !st.layout.dots.get(k).input.cable) || keys[0] || null;
                 }
             }
             if (inId) return this._fpDragThrough(from, drag.via, inId, drag.saw);
@@ -3690,7 +3701,8 @@ class _FiberPlan {
             let inId = to && st.layout.dots.get(to) && st.layout.dots.get(to).input ? to : null;
             if (!inId && k) {
                 const over = this._fpDeviceAt(this._fpStagePoint(e));
-                if (over && over.kind === 'box') inId = [...st.layout.dots.keys()].find(x => x.startsWith(`${over.id}:`) && !st.layout.dots.get(x).input.cable) || null;
+                if (over && over.kind === 'box') inId = this._fpOwnInput(over.id, this._fpOutsAt(k.barrel.from, Number(this._fpBarrelMap(k.barrel)[k.row])))
+                    || [...st.layout.dots.keys()].find(x => x.startsWith(`${over.id}:`) && !st.layout.dots.get(x).input.cable) || null;
             }
             if (k && inId && drag.onto) return this._fpBarrelThrough(k.barrel, k.row, drag.onto.id, pick(drag.onto.id), inId);
             if (k && inId) return this._fpBarrelToBox(k.barrel, k.row, inId);
@@ -3709,7 +3721,9 @@ class _FiberPlan {
         if (!to && isCab(drag.from)) {
             // a fiber's dot let go over a processor or a box
             const over = this._fpDeviceAt(this._fpStagePoint(e));
-            if (over && over.kind === 'box') to = [...st.layout.dots.keys()].find(k => k.startsWith(`${over.id}:`) && !st.layout.dots.get(k).input.cable) || null;
+            const from = st.layout.cdots.get(drag.from);
+            if (over && over.kind === 'box') to = (from && from.cable && this._fpOwnInput(over.id, this._fpOutsAt(from.cable.id, from.slot + 1)))
+                || [...st.layout.dots.keys()].find(k => k.startsWith(`${over.id}:`) && !st.layout.dots.get(k).input.cable) || null;
             if (over && over.kind === 'proc') {
                 const blk = st.layout.procs.find(k => k.p.key === over.id);
                 const taken = new Set(this.fiberPlanEnds().map(x => x.out));
@@ -3853,7 +3867,7 @@ class _FiberPlan {
             }
             sendClientLog('fiber_plan_group_patch', { links: links.length, cable: cable ? cable.id : 'new' }, { area: 'fiber' });
             if (this._fpRefuseLocked(links.map(l => l.split(':')[0]))) return;
-            return this._fpPatchLinks(links, cable ? cable.id : 'new', null).then(() => this._fpRender());
+            return this._fpPatchLinks(links, cable ? cable.id : 'new', null, null, true).then(() => this._fpRender());
         }
         // strands of one fiber
         const cabs = picks.map(k => L.cdots.get(k)).filter(Boolean);
@@ -3872,6 +3886,7 @@ class _FiberPlan {
         let boxId = null, key = null;
         if (toDot && L.dots.get(toDot) && !L.dots.get(toDot).out) [boxId, key] = toDot.split(':');
         else if (over && over.kind === 'box') boxId = over.id;
+        if (boxId && !key) key = (this._fpOwnInput(boxId, this._fpOutsAt(target.id, strands[0])) || '').split(':')[1] || null;
         const b = boxId ? m.byBox.get(boxId) : null;
         if (!b) { this._toast(_t('Drop the strands on a box input.'), true, 4000); this._fpRender(); return; }
         const free = b.inputs.filter(i => !i.cable && !i.copper);
@@ -3893,8 +3908,10 @@ class _FiberPlan {
             jobs.push({ t, cable: target, strands: mine, link: true });
             s += t.width;
         }
+        const both = this._fpWithOutputs(jobs);
+        if (!both) { this._fpRender(); return; }
         sendClientLog('fiber_plan_group_strands', { cable: target.id, strands, box: b.title }, { area: 'fiber' });
-        return this._fpPutLinks(jobs).then(() => this._fpRender());
+        return this._fpPutLinks(both).then(() => this._fpRender());
     }
 
     // A fiber drawn from a port and let go on a location (owner,
@@ -5177,7 +5194,8 @@ class _FiberPlan {
 
     // A fiber's dot and a port: the port goes on that fiber, on that dot's
     // strands. An output's end only (owner, 2026-12-20: never on to the box
-    // by itself - reaching it is its own drag).
+    // by itself - reaching it is its own drag), unless its box goes along
+    // (_fpAlong).
     _fpCableConnect(cdotId, portId) {
         const L = this._fpState().layout;
         const c = L.cdots && L.cdots.get(cdotId);
@@ -5747,48 +5765,138 @@ class _FiberPlan {
         return this._fpPutLinks(this._fpWithInputs([{ t, cable, strands, end: true, link: !!with_ }]));
     }
 
-    // With Auto patch on, an output let go on a fiber takes its box input
-    // along (owner, 2026-12-21: the Data tab already says which box each
-    // OPT feeds): onto the same strands, or the strands they run on to past
-    // the barrels there. One that stops at an open barrel waits for its next
-    // fiber (_fpAutoFinish). With it off, that end only (owner, 2026-12-20:
-    // never on to the box by itself).
+    // ---- both ends of a link together --------------------------------------
+    //
+    // Whether link `t` (_fpTakes) runs between an output and the one box that
+    // output works with: the processor's catalog entry says so
+    // (outputsOwnBox: an SX40's output A feeds the box on A and no other).
+    // Such a link's two ends always go on a fiber together, Auto patch on or
+    // off.
+    _fpOwnBoxOnly(t) {
+        const from = t && t.b && t.inp && t.inp.from;
+        return !!(from && from.proc.proc && from.proc.proc.outputsOwnBox);
+    }
+
+    // Whether the other end of link `t` goes along with the one let go on a
+    // fiber.
+    _fpAlong(t) { return this.fiberPlanSettings().autoPatch.on || this._fpOwnBoxOnly(t); }
+
+    // The outputs whose signal comes in on a strand of a fiber, back through
+    // the barrels before it.
+    _fpOutsAt(cableId, strand) {
+        const at = this._fpFirstStrand(cableId, strand);
+        return this.fiberPlanEnds().filter(e => e.cable === at.cable && e.strands.some(s => Number(s) === at.strand)).map(e => e.out);
+    }
+
+    // The input of a box that one of `outIds` feeds, where that output works
+    // with this box only; else null.
+    _fpOwnInput(boxId, outIds) {
+        const t = outIds.map(o => this._fpTakesOut(o)).find(x => this._fpOwnBoxOnly(x) && x.b.id === boxId);
+        return t ? t.linkId : null;
+    }
+
+    // Outputs dragged on to a box input none of them feeds, where they or it
+    // work with their own only: said why, true where refused.
+    _fpNotItsBox(outIds, inId) {
+        if (!outIds.length || outIds.some(o => this._fpPartner(o) === inId)) return false;
+        const out = outIds.find(o => this._fpOwnBoxOnly(this._fpTakesOut(o))) || (this._fpOwnBoxOnly(this._fpTakes(inId)) ? outIds[0] : null);
+        if (!out) return false;
+        this._fpConnect(out, inId);
+        return true;
+    }
+
+    // An output let go on a fiber takes its box input along where the link's
+    // ends go together (_fpAlong; owner, 2026-12-21: the Data tab already
+    // says which box each OPT feeds): onto the same strands, or the strands
+    // they run on to past the barrels there. One that stops at an open
+    // barrel waits for its next fiber (_fpAutoFinish). Any other, that end
+    // only (owner, 2026-12-20: never on to the box by itself).
     _fpWithInputs(jobs) {
-        const auto = this.fiberPlanSettings().autoPatch.on;
         const out = [];
         for (const j of jobs) {
             out.push(j);
             const { t } = j;
-            if (j.link || !t.b || !(auto || this._fpLinkCat(t.inp))) continue;
+            if (j.link || !t.b || !(this._fpAlong(t) || this._fpLinkCat(t.inp))) continue;
             const on = this._fpRunOnFrom(j.cable.id, j.strands);
             if (!on) continue;
+            // (a barrel there takes on one strand of the pair)
+            if (on.strands.length < t.width) { this._toast(_t('{box} takes a pair of strands here, and one comes to this barrel.', { box: t.b.title }), true, 5000); continue; }
             if (on.cable === j.cable.id) j.link = true;
             else out.push({ t: { ...t, set: false, plain: false }, cable: this.getFiberCable(on.cable), strands: on.strands.slice(0, t.width), link: true });
         }
         return out;
     }
 
-    // Outputs whose run just reached another fiber (a barrel let go on it),
-    // Auto patch on: their bare box inputs go on it.
+    // The outputs of box inputs let go on a fiber, the same way back: each at
+    // the start of the run its box is on. `drop`: the inputs were let go
+    // there by hand, so every output that goes along (_fpAlong) is put
+    // there. Without it only one that works with its own box, and is saved
+    // on a fiber or off its run now (else the link alone says both ends).
+    // null where another output holds the strands such a run starts on:
+    // said, and nothing is patched.
+    _fpWithOutputs(jobs, drop = false) {
+        const index = this.fiberLegIndex(), ends = this.fiberPlanEnds();
+        const saved = new Set([...ends, ...this._fpLifted()].map(e => e.out)), going = new Set(jobs.map(j => j.t.outId));
+        const out = [];
+        for (const j of jobs) {
+            out.push(j);
+            const { t } = j, own = this._fpOwnBoxOnly(t);
+            if (!t.outId || !(drop ? this._fpAlong(t) : own)) continue;
+            const leg = fiberLinkLegs({ cable: j.cable.id, strands: j.strands }, index)[0];
+            const strands = leg.strands.map(Number), cable = this.getFiberCable(leg.cable);
+            if (ends.some(e => !going.has(e.out) && e.cable === leg.cable && e.strands.some(s => strands.includes(Number(s))))) {
+                if (!own) continue;
+                this._toast(_t('Strand {strand} of {fiber} has an output on it already.', { strand: strands.map(s => this._fpStrandShort(s, cable)).join(' + '), fiber: cable.name || _t('that fiber') }), true, 4500);
+                return null;
+            }
+            if (!drop && !saved.has(t.outId)) continue;
+            if (leg.cable === j.cable.id) j.end = true;
+            else out.push({ t: { ...t, set: false, plain: false }, cable, strands, end: true });
+        }
+        return out;
+    }
+
+    // Outputs whose run just reached another fiber (a barrel let go on it):
+    // the box inputs that go along (_fpAlong) go on it. A bare one, and the
+    // box an output works with alone wherever on fiber it was: it was on the
+    // fiber before the barrel.
     _fpAutoFinish(outIds) {
-        if (!this.fiberPlanSettings().autoPatch.on) return;
         const jobs = [];
         for (const id of outIds) {
             const t = this._fpTakesOut(id);
-            const on = t.b && !t.inp.cable && !t.inp.copper ? this._fpRunOut(id) : null;
-            if (on && on.strands.length >= t.width) jobs.push({ t, cable: this.getFiberCable(on.cable), strands: on.strands.slice(0, t.width), link: true });
+            if (!t.b || t.inp.copper || !this._fpAlong(t)) continue;
+            if (t.inp.cable && (!this._fpOwnBoxOnly(t) || this._fpIsSnake(t.inp.cable))) continue;
+            const on = this._fpRunOut(id);
+            if (!on || on.strands.length < t.width) continue;
+            const strands = on.strands.slice(0, t.width);
+            if (t.inp.cable && t.inp.cable.id === on.cable && strands.every(s => t.inp.link.strands.map(Number).includes(s))) continue;
+            jobs.push({ t, cable: this.getFiberCable(on.cable), strands, link: true });
         }
         if (jobs.length) return this._fpPutLinks(jobs);
     }
 
+    // The same, for the outputs that work with their own box only.
+    _fpOwnFinish(outIds) { return this._fpAutoFinish(outIds.filter(o => this._fpOwnBoxOnly(this._fpTakesOut(o)))); }
+
     // Where a box input goes on a fiber: { cable, strands }, or null. On a
     // home run it goes on through the barrel there, on the next fiber: a
     // strand of it that meets no barrel is refused, said by the caller.
+    // An input that works with its own output only goes on the strands that
+    // output runs on to, and never on another output's.
     _fpInputSpot(cable, t, at = null, depth = 0) {
         const bars = this.fiberPlanBarrels().filter(x => x.from === cable.id);
-        const opt = (c, over = {}) => ({ prefer: this._fpOwnStrands(c, t, 'end'), ...over });
+        const own = this._fpOwnBoxOnly(t), run = own ? this._fpRunOut(t.outId) : null;
+        const opt = (c, over = {}) => ({ prefer: run && run.cable === c.id ? run.strands : this._fpOwnStrands(c, t, 'end'), ...over });
+        const busy = (c) => {
+            const held = this._fpBusy(c, [t], true);
+            for (const e of own ? this.fiberPlanEnds() : []) {
+                const on = e.out === t.outId ? null : this._fpRunOnFrom(e.cable, e.strands.map(Number));
+                if (on && on.cable === c.id) on.strands.forEach(s => held.add(s));
+            }
+            return held;
+        };
         if (!bars.length || depth > 20) {
-            const strands = this._fpStrandsFor(cable, t.width, this._fpBusy(cable, [t], true), opt(cable, { at }));
+            const strands = this._fpStrandsFor(cable, t.width, busy(cable), opt(cable, { at }));
             return strands ? { cable, strands } : null;
         }
         const homes = at != null ? [at] : this._fpOwnStrands(cable, t, 'end');
@@ -5798,7 +5906,7 @@ class _FiberPlan {
         for (const bar of bars) {
             const down = this.getFiberCable(bar.to);
             const only = new Set(this._fpBarrelLands(bar));
-            const strands = this._fpStrandsFor(down, t.width, this._fpBusy(down, [t], true), opt(down, { only }));
+            const strands = this._fpStrandsFor(down, t.width, busy(down), opt(down, { only }));
             if (strands) return { cable: down, strands };
         }
         return null;
@@ -5819,15 +5927,10 @@ class _FiberPlan {
             } else this._fpSayNoRoom(cable, t.width, { at: homed ? null : at, free: this._fpFreeCount(cable, [t], true) });
             return;
         }
+        // its output goes along, at the start of the run (_fpAlong)
+        const jobs = this._fpWithOutputs([{ t, cable: spot.cable, strands: spot.strands, link: true }], true);
+        if (!jobs) return;
         sendClientLog('fiber_plan_cable_dot', { cable: spot.cable.id, strands: spot.strands, box: t.b.title, key: t.key, bidi: t.bidi }, { area: 'fiber' });
-        const jobs = [{ t, cable: spot.cable, strands: spot.strands, link: true }];
-        if (t.outId && this.fiberPlanSettings().autoPatch.on) {
-            // Auto patch on: its output goes along, at the start of the run
-            const leg = fiberLinkLegs({ cable: spot.cable.id, strands: spot.strands }, this.fiberLegIndex())[0];
-            const free = !this.fiberPlanEnds().some(e => e.out !== t.outId && e.cable === leg.cable && e.strands.some(s => leg.strands.includes(Number(s))));
-            if (free && leg.cable === spot.cable.id) jobs[0].end = true;
-            else if (free) jobs.push({ t: { ...t, set: false, plain: false }, cable: this.getFiberCable(leg.cable), strands: leg.strands.map(Number), end: true });
-        }
         return this._fpPutLinks(jobs);
     }
 
@@ -6490,7 +6593,8 @@ class _FiberPlan {
             const linkId = `${b.id}:${inp.key}`;
             return this._fpNewFiber(body, 'Add Fiber').then(c => {
                 const spot = c && this._fpInputSpot(c, this._fpTakes(linkId));
-                if (spot) return this._fpPutLinks([{ t: this._fpTakes(linkId), ...spot, link: true }]).then(() => this._fpAct('Add Fiber'));
+                const jobs = spot && this._fpWithOutputs([{ t: this._fpTakes(linkId), ...spot, link: true }]);
+                if (jobs) return this._fpPutLinks(jobs).then(() => this._fpAct('Add Fiber'));
                 if (c) this._fpSayNoRoom(c, this._fpTakes(linkId).width, { free: this._fpFreeCount(c, [], true) });
             }).then(afterExt).then(thenBarrel);
         } else if (cableId && cableId !== 'cat-now' && cableId !== current) {
@@ -6856,7 +6960,7 @@ class _FiberPlan {
             // (Cat runs straight to the box: no location on the way)
             const where = this._fpIsSnake(this.getFiberCable(cable)) ? '' : this._fpPick(mm, 'via') || '';
             const before = new Set(this.getFiberCables().map(c => c.id));
-            const done = this._fpPatchLinks(links, cable, signal, cable === 'new' ? this._fpNewName(mm) : null);
+            const done = this._fpPatchLinks(links, cable, signal, cable === 'new' ? this._fpNewName(mm) : null, !where);
             if (!where) return done;
             // a new location is named in a window of its own, once this one
             // has closed; canceling it leaves the run direct
@@ -6925,8 +7029,9 @@ class _FiberPlan {
 
     // Put links (box:key) on one fiber: an existing one's strands, or a new
     // TAC with room for all of them. `signal` null: the toolbar's. All of
-    // them or none; `end` puts each output there too.
-    async _fpPatchLinks(linkIds, cableId, signal = null, name = null) {
+    // them or none. `both`: an output that works with its own box only comes
+    // along from where it was (_fpWithOutputs).
+    async _fpPatchLinks(linkIds, cableId, signal = null, name = null, both = false) {
         const ts = linkIds.map(id => this._fpTakes(id, null, signal)).filter(t => t.b);
         if (!ts.length) return;
         if (this._fpRefuseLocked(ts.map(t => t.b.id))) return;
@@ -6942,7 +7047,9 @@ class _FiberPlan {
         }
         const jobs = this._fpAllot(cable, ts, { link: true });
         if (!jobs) { this._fpSayNoRoom(cable, 0, { free: this._fpFreeCount(cable, ts, true), links: ts.length, need }); return; }
-        await this._fpPutLinks(jobs);
+        const all = both ? this._fpWithOutputs(jobs) : jobs;
+        if (!all) return;
+        await this._fpPutLinks(all);
         this._fpAct('Patch LED Screen');
         this._fpRender();
     }

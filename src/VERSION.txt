@@ -45,7 +45,9 @@ FIBER
   input to patch it, drag through a location to put barrels on the way,
   or patch a whole screen at once. New links run Duplex or BiDi as you
   pick, or as each box is set. Turn on Auto patch and every output that
-  feeds a box runs to it by itself. Right-click a port, a processor, a
+  feeds a box runs to it by itself. An SX40's outputs A to D each feed only
+  the XD on that letter, so put one end of such a link on a fiber and the
+  other end goes on the same strands, with Auto patch on or off. Right-click a port, a processor, a
   box, a screen or its whole group and pick Change fiber to move its
   links to another fiber. Add a TAC, an MTP, an opticalCON or a Cat
   snake right on the plan. A link whose two ends are on different

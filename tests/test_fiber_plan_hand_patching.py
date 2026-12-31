@@ -331,7 +331,8 @@ def test_a_chain_let_go_on_its_last_fiber_goes_as_far_as_that(page, show):
     _patched(page, before)
     assert _outputs(page)[ids['out_b']] == [ids['home'], [3, 4]]
     assert {'from': ids['home'], 'to': ids['runB'], 'fromStrands': [3, 4]} in _bars(page)
-    assert 'p1' not in (_links(page).get(ids['procs'][1]['box']) or {})
+    # (and the box SX B's output feeds alone is on it: test_fiber_plan_own_box.py)
+    assert _links(page)[ids['procs'][1]['box']] == {'p1': {'cable': ids['runB'], 'strands': [1, 2]}}
 
 
 # ---- the leg that was clicked ----------------------------------------------
