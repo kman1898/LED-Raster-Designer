@@ -4001,11 +4001,9 @@ class _PullList {
     // path the PDF takes (saveBlobWithPicker), no window, no print dialog.
     async exportPullSheet(projectName) {
         const name = projectName || (this.project && this.project.name) || 'Project';
-        if (typeof this.refreshPortAssignment === 'function') {
-            // dataPortCableForScreen reads the resolved assignment; make
-            // sure it describes the screens as they stand now.
-            try { await this.refreshPortAssignment(); } catch (_) {}
-        }
+        // dataPortCableForScreen reads the resolved assignment; make
+        // sure it describes the screens as they stand now.
+        await this._hardwareReady();
         // (in the paper's language, where the Export dialog names one)
         const lang = this.paperLanguage() || '';
         await this._paperLanguageReady({ lang });

@@ -594,7 +594,7 @@ class _Paperwork {
         this._pwPics = new Map();
         await new Promise(r => setTimeout(r, 30));
         try {
-            if (typeof this.refreshPortAssignment === 'function') { try { await this.refreshPortAssignment(); } catch (_) {} }
+            await this._hardwareReady();
             if (typeof this._ensureBinderLogo === 'function') await this._ensureBinderLogo();
             // the Fiber Plan's gear drawings, for its run sheets
             if (typeof this._fpPreloadSprites === 'function') { try { await this._fpPreloadSprites(); } catch (_) {} }

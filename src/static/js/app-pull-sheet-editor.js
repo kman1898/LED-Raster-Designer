@@ -98,9 +98,7 @@ class _PullSheetEditor {
         this._pullSheetReturnToExport = !!(opts && opts.fromExport);
         modal.style.display = 'block';
         sendClientLog('pull_sheet_editor_open', { fromExport: this._pullSheetReturnToExport });
-        if (typeof this.refreshPortAssignment === 'function') {
-            try { await this.refreshPortAssignment(); } catch (_) {}
-        }
+        await this._hardwareReady();
         this._pullSheetLoadVocab();
         this.renderPullSheetEditor();
     }

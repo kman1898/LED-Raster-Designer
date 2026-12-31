@@ -489,7 +489,8 @@ class _LogsRecent {
                     b.type = 'button';
                     b.className = 'logs-chip';
                     b.dataset.area = a;
-                    b.textContent = _t(LOG_AREA_NAMES[a] || a);
+                    // (IDM reads the same in every language)
+                    b.textContent = a === 'idm' ? LOG_AREA_NAMES.idm : _t(LOG_AREA_NAMES[a] || a);
                     b.title = _t('Show only these areas (none picked: every area)');
                     b.addEventListener('click', () => {
                         const on = v.areas.includes(a);

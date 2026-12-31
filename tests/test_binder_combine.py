@@ -405,7 +405,7 @@ def test_saved_with_the_show_and_reopened(page):
     assert stored['combined'] == [{'id': 'c1', 'units': [f'data-wiring:s{T1}', f'power:s{T2}', f'data-wiring:s{T2}'],
                                    'shrink': False}], stored
     open_app(pg)
-    pg.evaluate("() => window.app.refreshPortAssignment()")
+    pg.evaluate("() => window.app._hardwareReady()")
     assert pg.evaluate("() => window.app.getBinderPageEdits()") == stored
     assert _plan(pg) == edited
     _reset(pg)
@@ -898,7 +898,7 @@ def test_a_real_show_combines_through_the_panel(page):
     # saved with the show and reopened
     pg.evaluate("() => window.app._binderPushQueue")
     open_app(pg)
-    pg.evaluate("() => window.app.refreshPortAssignment()")
+    pg.evaluate("() => window.app._hardwareReady()")
     pg.evaluate(LIVE_OPTS_JS, 'letter')
     assert _plan(pg) == kept
     # Full and back to Simple: nothing saved changes

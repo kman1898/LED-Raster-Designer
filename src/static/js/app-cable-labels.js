@@ -365,9 +365,7 @@ class _CableLabels {
         modal.dataset.busy = '1';
         modal.querySelector('.modal-content').focus();
         // the ports as the screens stand now, and the sheets there are
-        if (typeof this.refreshPortAssignment === 'function') {
-            try { await this.refreshPortAssignment(); } catch (_) { /* as last read */ }
-        }
+        await this._hardwareReady();
         if (!this._cableLabelSheets) {
             this._cableLabelSheets = await fetch('/api/cable-labels/sheets')
                 .then(r => (r.ok ? r.json() : null)).catch(() => null);

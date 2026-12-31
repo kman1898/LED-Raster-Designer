@@ -80,9 +80,15 @@ def test_the_keyboard_and_mouse_page(pretend):
 
 
 def test_the_log_window(pretend):
+    # (a line of every area: each one in the log has a button)
+    pretend.evaluate("""() => { for (const area of ['pixelmap', 'cabinet', 'data', 'power', 'rigging', '3d', 'idm', 'phone', 'pad',
+        'output', 'binder', 'export', 'processor', 'fiber', 'distro', 'history', 'sync', 'file', 'prefs', 'guide', 'render', 'app'])
+        sendClientLog('area_seen', {}, { area }); }""")
+    pretend.wait_for_timeout(600)
     pretend.evaluate("() => window.app.openLogsModal()")
     try:
-        pretend.wait_for_timeout(600)
+        pretend.wait_for_selector('#logs-areas .logs-chip[data-area="idm"]')
+        assert pretend.text_content('#logs-areas .logs-chip[data-area="idm"]') == 'IDM'
         # (the log's own lines are English)
         _look(pretend, '#logs-modal .modal-content', 'logs', known=_left(pretend, '#logs-readable'))
     finally:

@@ -138,6 +138,9 @@ PAPERWORK
   Power, Data, Wiring and Header/Footer sheets combine; table pages like
   the pull sheets already fill their own pages. Split, or Reset page
   order, puts them back on pages of their own.
+- FIX: A binder, pull sheet or cable labels made the moment a show opens
+  have every processor in them. On a busy computer they could leave the
+  processors out.
 
 FIBER IN THE BINDER
 

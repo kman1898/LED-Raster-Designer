@@ -79,6 +79,17 @@ class _Processors {
                                         { error: String(err) }));
     }
 
+    // Everything the paper reads, as the show stands now: the processors,
+    // which come in a read of their own after a show opens or an undo, then
+    // the ports. The binder, Show Paperwork, the pull sheet and the cable
+    // labels wait for this: made before that read landed they left the
+    // processor out, and said nothing.
+    async _hardwareReady() {
+        const raw = JSON.stringify((this.project && this.project.processors) || []);
+        if (raw !== this._processorsRaw) await this.refreshProcessors();
+        try { await this.refreshPortAssignment(); } catch (_) { /* as last read */ }
+    }
+
     _applyProcessorState(data) {
         if (!data || !data.resolved) return;
         // AN OLDER ANSWER NEVER PUTS AN OLDER TREE BACK. The server numbers

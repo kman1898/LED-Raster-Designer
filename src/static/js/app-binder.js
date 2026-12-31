@@ -1614,9 +1614,7 @@ class _Binder {
         const binderT0 = performance.now();
         const name = projectName || (this.project && this.project.name) || 'Project';
         const opts = (run && run.opts) || this.readBinderOptions();
-        if (typeof this.refreshPortAssignment === 'function') {
-            try { await this.refreshPortAssignment(); } catch (_) {}
-        }
+        await this._hardwareReady();
         await this._ensureBinderLogo();
         await this._paperLanguageReady(opts);
         await this._paperFontsReady(opts);

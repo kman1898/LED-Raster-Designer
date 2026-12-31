@@ -349,10 +349,74 @@ def test_the_order_is_saved_with_the_show_and_reopens(page):
     stored = pg.evaluate("() => fetch('/api/project').then(r => r.json()).then(p => p.binder.pages)")
     assert stored == {'moves': [{'key': f'power:s{B}', 'before': f'power:s{A}'}], 'removed': [f'data:s{A}']}
     open_app(pg)
-    pg.evaluate("() => window.app.refreshPortAssignment()")
+    pg.evaluate("() => window.app._hardwareReady()")
     assert pg.evaluate("() => window.app.getBinderPageEdits()") == stored
     assert _plan(pg) == edited
     _reset(pg)
+
+
+# The hardware's own read, held back on the next load until `letHardwareIn()`.
+HOLD_HARDWARE_JS = """if (sessionStorage.getItem('holdHardware')) {
+    const real = window.fetch, held = new Promise(go => { window.letHardwareIn = go; });
+    window.fetch = async (url, init) => {
+        if (String(url) === '/api/processors' && !(init && init.method && init.method !== 'GET')) {
+            window.hardwareAsked = (window.hardwareAsked || 0) + 1;
+            await held;
+        }
+        return real(url, init);
+    };
+}"""
+
+
+@pytest.mark.parametrize('what', ['binder', 'show-paperwork', 'pull-sheet'])
+def test_paper_made_as_a_show_opens_waits_for_its_hardware(page, what):
+    """The processors come in a read of their own after the show. Paper made
+    before it landed left the processor's page out, and said nothing."""
+    pg, _, server = page
+    _reset(pg)
+    whole = [p['title'] for p in _plan(pg)]
+    # (a window of its own: this module counts the ones that open in its own)
+    context = pg.context.browser.new_context(viewport={'width': 1600, 'height': 950})
+    try:
+        late = context.new_page()
+        late.add_init_script("try{localStorage.setItem('lrd_quickstart_first_run_done','1');}catch(e){}")
+        late.add_init_script(HOLD_HARDWARE_JS)
+        late.goto(server)
+        late.evaluate("() => sessionStorage.setItem('holdHardware', '1')")
+        open_app(late)
+        late.wait_for_function("() => window.hardwareAsked > 0")
+        assert late.evaluate("() => (window.app._processorsResolved || []).length") == 0
+        late.evaluate("""(what) => {
+            const app = window.app, real = window.fetch;
+            window.fetch = async (url, init) => {
+                if (String(url).includes('/api/export/pdf-from-pages')) {
+                    window.sent = JSON.parse(init.body);
+                    return { ok: true, blob: async () => new Blob(['%PDF-fake'], {type: 'application/pdf'}) };
+                }
+                return real(url, init);
+            };
+            app.saveBlobWithPicker = async () => ({ saved: true });
+            const build = app.buildPullSheet;
+            app.buildPullSheet = function (...a) { window.hadAtBuild ??= (this._processorsResolved || []).length; return build.apply(this, a); };
+            window.done = false;
+            const run = { binder: () => app.exportBinder('Late', { opts: { ...app.readBinderOptions(), scope: { kind: 'show' } } }),
+                          'show-paperwork': () => app.showPaperwork(),
+                          'pull-sheet': () => app.exportPullSheet('Late') }[what]();
+            Promise.resolve(run).then(() => { window.done = true; });
+        }""", what)
+        late.wait_for_timeout(700)
+        late.evaluate("() => window.letHardwareIn()")
+        late.wait_for_function("() => window.done", timeout=60000)
+        if what == 'pull-sheet':
+            assert late.evaluate("() => window.hadAtBuild") == 1
+        elif what == 'binder':
+            names = late.evaluate("() => window.sent.pages.map(p => p.name)")
+            assert [t for t in whole if t.startswith('Processor')] == [n for n in names if n.startswith('Processor')] != []
+        else:
+            late.wait_for_function("() => window.hadAtBuild !== undefined")
+            assert late.evaluate("() => window.hadAtBuild") == 1
+    finally:
+        context.close()
 
 
 def test_the_export_and_a_single_screens_binder_follow_the_order(page):
