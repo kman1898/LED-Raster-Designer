@@ -2156,6 +2156,11 @@ class _FiberPlan {
         st.wired = true;
         const host = document.getElementById('fp-canvas');
         const bar = document.getElementById('fp-toolbar');
+        // beside the drawing (the side panel, the toolbar) no menu opens:
+        // the screens' own is about one picked on another tab
+        for (const el of [document.getElementById('fp-view'), bar]) {
+            if (el) el.addEventListener('contextmenu', (e) => { e.preventDefault(); e.stopPropagation(); if (typeof this.hideContextMenu === 'function') this.hideContextMenu(); });
+        }
         host.addEventListener('wheel', (e) => {
             e.preventDefault();
             // owner, 2026-12-20: trackpad zoom and pan as design tools
@@ -2648,7 +2653,7 @@ class _FiberPlan {
                     if (bar.to) items.push(['del:' + bar.to, _t('Delete {name} (after the barrel)', { name: nameOf(bar.to) })]);
                 } else items.push(['del:' + target.cable, _t('Delete {name} (this jump)', { name: nameOf(target.cable) })]);
             } else {
-                items.push(this._fpLabelsItem(target.cable), ['phone', _t('Patch on a phone')], ['fiber', _t('Unpatch fiber')], ['run', _t('Unpatch entire run')], ['del:' + target.cable, _t('Delete {name}', { name: nameOf(target.cable) })]);
+                items.push(this._fpLabelsItem(target.cable), ['phone', _t('Patch on a phone')], this._fpDuplicateItem(target.cable), ['fiber', _t('Unpatch fiber')], ['run', _t('Unpatch entire run')], ['del:' + target.cable, _t('Delete {name}', { name: nameOf(target.cable) })]);
             }
             if (target.kind !== 'strand' && run.cables.size > 1) items.push(['delrun', _t('Delete every fiber in this run ({n})', { n: run.cables.size })]);
             target.runCables = [...run.cables];
@@ -2690,6 +2695,7 @@ class _FiberPlan {
             const act = b.getAttribute('data-m');
             if (act === 'screen-png') this.exportScreenPng(screen);
             else if (act === 'phone') this._fpPatchOnPhone(target.cable);
+            else if (act === 'duplicate') this._fpCopies(this._fpCopySource(target.cable), 'Duplicate Fiber');
             else if (act === 'delcat') this._fpDeleteCat(target.linkId);
             else if (act.startsWith('labels:')) { const all = this._fpPickedFibers(); this._fpSetLabels(all.includes(target.cable) ? all : [target.cable], act.slice(7)); }
             else if (act === 'delrun') this._fpDeleteCables(target.runCables);
@@ -4069,8 +4075,138 @@ class _FiberPlan {
             st.selected = { kind: 'cable', id: made.id };
             st.expanded.add(`cab:${made.id}`);
             this._fpRender();
-            this._toast(_t('{name} added. Drag from one of its dots to a box input to put a link on it.', { name: made.name || label }), false, 4500);
+            this._toast(this._fpAddedText({ ...made, name: made.name || label }), false, 4500);
         });
+    }
+
+    // ---- duplicate, copy and paste --------------------------------------------
+    //
+    // On this tab the three are the fibers' (a fiber moved here and the
+    // Duplicate key copied the screen picked on another tab, seen nowhere).
+    // A copy is the cable as it is, with nothing of what the original is
+    // used for: no link, output or barrel, no bad strand or strand name.
+
+    // Copy, Paste or Duplicate asked for by its key or by the Edit menu:
+    // true where this tab is up and so answered it, whatever is picked.
+    // `held`: the key's own repeats, which copy nothing more.
+    _fpEdit(action, held = false) {
+        const st = this._fpState();
+        if (!st.active || !['copy', 'paste', 'duplicate'].includes(action)) return false;
+        const modal = document.getElementById('fp-modal-host');
+        if (held || (modal && modal.childElementCount)) return true;
+        if (action === 'paste') {
+            if (st.clip && st.clip.from.length) this._fpCopies(() => this._fpClipped(), 'Paste Fiber');
+            else this._toast(_t('Copy a fiber first, then paste it.'), false, 4000);
+            return true;
+        }
+        if (action === 'duplicate') {
+            // (read when its turn comes: pressed twice, the second copies
+            // what the first made)
+            this._fpCopies(() => this._fpCopySource(), 'Duplicate Fiber');
+            return true;
+        }
+        const from = this._fpCopySource();
+        if (from.length) {
+            st.clip = { from, unit: this.cableUnit() };
+            sendClientLog('fiber_plan_copy', { cables: from.map(s => s.id) }, { area: 'fiber' });
+        } else this._toast(_t('Click a fiber first, then copy it.'), false, 4000);
+        return true;
+    }
+
+    // What to copy: the fibers picked, or the one right-clicked where it is
+    // not one of them. [{ id, body }], the body as the server makes a cable.
+    _fpCopySource(cableId = null) {
+        const picked = this._fpPickedCables();
+        const ids = cableId && !picked.includes(cableId) ? [cableId] : picked;
+        return ids.map(id => {
+            const c = this.getFiberCable(id), body = { kind: c.kind, copyOf: c.name || '' };
+            const keep = this._fpIsSnake(c) ? ['copper', 'strands'] : ['labels', 'subunits', 'connector', 'duplex', 'polarity', 'breakouts', 'mode', 'strands'];
+            for (const k of keep) if (c[k] != null) body[k] = c[k];
+            if (c.ft != null) body.ft = c.ft;
+            return { id, body: JSON.parse(JSON.stringify(body)) };
+        });
+    }
+
+    // What Paste makes, in a show that may be another than it was copied in:
+    // a length in feet means nothing in a show in meters, so it stays behind.
+    _fpClipped() {
+        const { from, unit } = this._fpState().clip;
+        if (unit === this.cableUnit()) return from;
+        return from.map(s => { const body = { ...s.body }; delete body.ft; return { id: s.id, body }; });
+    }
+
+    _fpDuplicateItem(cableId) {
+        const n = this._fpCopySource(cableId).length;
+        return ['duplicate', n > 1 ? _t('Duplicate ({n} cables)', { n }) : _t('Duplicate')];
+    }
+
+    // Copies of `source` ([{ id, body }], or what gives them), one undo step
+    // however many: each under its original, picked as they land. One press
+    // after another, never two at once.
+    _fpCopies(source, action) {
+        const st = this._fpState();
+        const go = async () => {
+            const from = typeof source === 'function' ? source() : source;
+            if (!from.length) { this._toast(_t('Click a fiber first, then duplicate it.'), false, 4000); return; }
+            const made = [];
+            await this._fpGesture(null, async () => {
+                for (const s of from) {
+                    const c = await this._fpNewFiber(s.body, action);
+                    if (c) made.push({ id: c.id, from: s.id });
+                }
+                if (made.length) this._fpPlaceCopies(made);
+            });
+            if (!made.length) return;
+            sendClientLog('fiber_plan_duplicate', { action, from: made.map(m => m.from), made: made.map(m => m.id) }, { area: 'fiber' });
+            st.picks.clear();
+            st.multi.clear();
+            st.selected = made.length === 1 ? { kind: 'cable', id: made[0].id } : null;
+            if (made.length > 1) made.forEach(m => st.multi.add(`cab:${m.id}`));
+            made.forEach(m => st.expanded.add(`cab:${m.id}`));
+            this._fpRender();
+            const c = this.getFiberCable(made[0].id);
+            this._toast(made.length > 1 ? _t('{n} copies added. Nothing is patched to them yet.', { n: made.length }) : this._fpAddedText(c), false, 4500);
+        };
+        st.copying = (st.copying || Promise.resolve()).then(go, go);
+        return st.copying;
+    }
+
+    _fpAddedText(c) {
+        const name = c.name || _t('Fiber');
+        if (!this._fpIsSnake(c)) return _t('{name} added. Drag from one of its dots to a box input to put a link on it.', { name });
+        const m = this._fpState().model;
+        return (m ? m.boxes : []).some(b => b.box.copperLinks) ? _t('{name} added. Drag from one of its channels to an XD input, or from an output to it.', { name })
+            : _t('{name} added. It runs to an XD, and this show has none yet.', { name });
+    }
+
+    // Inside the gesture that made them (made: [{ id, from }]): each copy
+    // straight under its original, at the first height where it is on
+    // nothing. All else keeps its place. One pasted with its original gone
+    // stands where any new fiber does.
+    _fpPlaceCopies(made) {
+        const st = this._fpState(), g = st.gesture;
+        if (!g || !g.at) return;
+        this._fpRender();
+        const F = this._fpFolded(), all = this._fpFieldRects(F);
+        const size = new Map((F ? F.cables : []).map(c => [`cab:${c.cable.id}`, c]));
+        const GAP = 26;       // (room for the heading over a fiber on nothing)
+        const fresh = new Set(made.map(m => `cab:${m.id}`));
+        const taken = [...all.values()].filter(r => r.kind !== 'zone' && !fresh.has(r.key));
+        for (const m of made) {
+            const key = `cab:${m.id}`, over = all.get(`cab:${m.from}`), was = size.get(`cab:${m.from}`), c = size.get(key);
+            if (!c) continue;
+            let x = c.x, y = c.y;
+            if (over && was) {
+                x = was.x;
+                y = over.y + over.h + GAP;
+                for (let hit = true; hit;) {
+                    hit = taken.find(r => x < r.x + r.w && r.x < x + c.w && y < r.y + r.h + GAP && r.y < y + c.room + GAP);
+                    if (hit) y = hit.y + hit.h + GAP;
+                }
+            }
+            g.at.set(key, { x: Math.round(x), y: Math.round(y) });
+            taken.push({ x, y, w: c.w, h: c.room });
+        }
     }
 
     // Other fiber: every kind, strand count and end, with its name and

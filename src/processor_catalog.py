@@ -4326,6 +4326,26 @@ def fiber_name_is_default(name, kind):
     return bool(re.fullmatch(rf'{re.escape(prefix)}{tail}', name.strip()))
 
 
+def fiber_copy_name(project, kind, name, copper=None):
+    """What a copy of a cable named `name` is called: the type's next free
+    name where the app named the original (TAC B beside TAC A), else the
+    next number on the typed one that no cable has, the way a copied screen
+    is named ("Truss 2" gives "Truss 3", "SR" gives "SR 1")."""
+    name = (name or '').strip()
+    if kind == CAT_SNAKE:
+        if not name or cat_snake_name_is_default(name, copper):
+            return cat_snake_default_name(project, copper)
+    elif not name or fiber_name_is_default(name, kind):
+        return fiber_default_name(project, kind)
+    taken = {(c.get('name') or '').strip().lower()
+             for c in show_fiber_cables(project) if isinstance(c, dict)}
+    while True:
+        m = re.fullmatch(r'(.*?)([0-9]+)', name, re.S)
+        name = f'{m.group(1)}{int(m.group(2)) + 1}' if m else f'{name} 1'
+        if name.lower() not in taken:
+            return name
+
+
 def _link_records(processors):
     """Every raw record that can carry fiber links, in tree order: each
     link-host card (a QD-S - is_link_host), then each box."""
@@ -5439,6 +5459,17 @@ def check_fiber_cable(rec, cable=None, used_strands=0, unit='ft'):
         return 'labels must be colors or numbers.'
     if 'subunits' in rec and not isinstance(rec['subunits'], bool):
         return 'subunits must be true or false.'
+    if cable is None:
+        # a copy of a cable (the Fiber Plan's Duplicate) is made with all
+        # that says what the cable is
+        if 'copyOf' in rec and not isinstance(rec['copyOf'], str):
+            return 'copyOf must be text.'
+        if 'mode' in rec and (snake or rec['mode'] not in FIBER_MODES):
+            return 'mode must be single or multi.'
+        if 'breakouts' in rec:
+            why = check_mtp_breakouts(rec['breakouts'], {'kind': kind})
+            if why:
+                return why
     if 'strandName' in rec:
         spec = rec['strandName']
         if not isinstance(spec, dict):
@@ -5758,6 +5789,9 @@ def store_fiber_cable(project, rec, next_seq, cable=None):
         name = (rec.get('name') or '').strip()
         cable['name'] = name or cable.get('name') \
             or fiber_default_name(project, kind)
+    if fresh and 'copyOf' in rec:
+        cable['name'] = fiber_copy_name(project, kind, rec['copyOf'],
+                                        rec.get('copper'))
     if kind == CAT_SNAKE and 'strands' in rec:
         cable['strands'] = rec['strands']
     if kind in FIBER_STRANDED_KINDS and 'strands' in rec:
@@ -5792,6 +5826,10 @@ def store_fiber_cable(project, rec, next_seq, cable=None):
         cable['labels'] = rec['labels']
     if 'subunits' in rec:
         cable['subunits'] = rec['subunits']
+    if fresh and 'mode' in rec:
+        cable['mode'] = rec['mode']
+    if fresh and 'breakouts' in rec:
+        store_mtp_breakouts(cable, rec['breakouts'])
     if 'strandName' in rec:
         spec = rec['strandName']
         text = (spec.get('name') or '').strip()

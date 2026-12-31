@@ -67,6 +67,15 @@ FIBER
   what is on the plan. What you drag lines up with what is near it; hold
   Alt (Option on a Mac) to place it freely. Thanks to kcikcreative33 for
   this one.
+- NEW: Duplicate a fiber on the Fiber Plan: click it and use Duplicate on
+  the Edit menu or its key, or right-click it. Pick several to copy them
+  all. The copy is the same cable with the next name, right under the
+  first, with nothing patched to it. Copy and Paste work on fibers there
+  too.
+- FIX: On the Fiber Plan, the Duplicate, Copy, Paste and arrow keys no
+  longer change the screen that was selected on another tab. Duplicate
+  added a second copy of that screen to the show, with nothing on the plan
+  to show it.
 - NEW: Change a fiber's type, say a TAC 6 to an MTP 24. Pick it from Type
   beside the fiber's name, length and strands, on the Fiber Plan or in
   the Data tab's hardware tray, or right-click the fiber on the Fiber Plan
