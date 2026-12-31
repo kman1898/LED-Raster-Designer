@@ -1200,6 +1200,15 @@ input::-webkit-credentials-auto-fill-button { visibility: hidden; display: none 
 
 /* The app's own question dialog, in place of alert / confirm / prompt
    (app-dialogs.js). Above every other dialog: it is asked over them. */
+/* Over the page while an assistant's change runs (app-assistant.js): the
+   words come up only when it takes longer than a moment. */
+#assistant-working { position: fixed; inset: 0; z-index: 10400; cursor: progress; }
+#assistant-working > div {
+    position: absolute; top: 14px; left: 50%; transform: translateX(-50%); padding: 8px 16px;
+    border-radius: 6px; background: #2d4a7a; color: #fff; font-size: 13px; box-shadow: 0 2px 12px rgba(0,0,0,0.4);
+    animation: assistant-working 0.2s ease 0.4s both;
+}
+@keyframes assistant-working { from { opacity: 0; } to { opacity: 1; } }
 .modal.app-ask-modal { z-index: 10500; }
 .app-ask-content {
     box-sizing: border-box;

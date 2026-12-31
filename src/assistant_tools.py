@@ -46,10 +46,10 @@ CALLS_A_MINUTE = 600
 
 
 class Tool:
-    def __init__(self, name, title, description, takes, kind, *, asks=False, batch=None,
+    def __init__(self, name, title, description, takes, kind, *, batch=None,
                  idempotent=None, destructive=False, seconds=CALL_S, run=None, output=None):
         self.name, self.title, self.description = name, title, description
-        self.input, self.kind, self.asks = takes, kind, asks
+        self.input, self.kind = takes, kind
         # what changes the show may be a step of a batch; what cannot be
         # undone may not
         self.batch = kind != ACT if batch is None else batch
@@ -88,19 +88,19 @@ def read(name, title, description, *required, seconds=CALL_S, run=None, output=N
                 seconds=seconds, run=run, output=output, batch=batch)
 
 
-def change(name, title, description, *required, asks=False, destructive=False, idempotent=True,
+def change(name, title, description, *required, destructive=False, idempotent=True, batch=None,
            seconds=CALL_S, **takes):
     """A tool that changes the show: dry_run is on every one of them, and
     its answer has the same shape as every other's (CHANGED)."""
     return Tool(name, title, description, schema.fields(*required, **takes, dry_run=schema.DRY_RUN),
-                CHANGE, asks=asks, destructive=destructive, idempotent=idempotent,
+                CHANGE, destructive=destructive, idempotent=idempotent, batch=batch,
                 seconds=seconds, output=CHANGED)
 
 
-def act(name, title, description, *required, asks=False, destructive=False, idempotent=False,
+def act(name, title, description, *required, destructive=False, idempotent=False,
         seconds=CALL_S, **takes):
     """A tool that does something no undo step takes back."""
-    return Tool(name, title, description, schema.fields(*required, **takes), ACT, asks=asks,
+    return Tool(name, title, description, schema.fields(*required, **takes), ACT,
                 destructive=destructive, idempotent=idempotent, seconds=seconds)
 
 
@@ -137,7 +137,7 @@ def listed():
 
 # ── The page that is asked ────────────────────────────────────────────────
 
-_pages = {}                # page id -> {'sid', 'front': when it was last in front}
+_pages = {}                # page id -> {'sid', 'run', 'front': when it was last in front}
 _calls = {}                # call id -> the call waiting
 _heard = threading.Condition(_lock)
 _turn = threading.Lock()   # one call at a time
@@ -151,17 +151,18 @@ def reset():
         _last.clear()
 
 
-def page_here(sid, page, front):
-    """A designer page on this computer said it is open, or in front."""
+def page_here(sid, page, run, front):
+    """A designer page on this computer said it is open, or in front. `run`
+    is one load of it: loaded again, it has forgotten what it was asked."""
     if not isinstance(page, str) or not page or not sid:
         return
     with _heard:
         now = time.monotonic()
         known = _pages.get(page)
         at = now if front or not known else known['front']
-        _pages[page] = {'sid': sid, 'front': at}
+        _pages[page] = {'sid': sid, 'run': run, 'front': at}
         for c in _calls.values():
-            if c['page'] == page:
+            if c['page'] == page and c['run'] == run:
                 c['sid'], c['gone'] = sid, None
 
 
@@ -180,7 +181,7 @@ def _front_page():
         if not _pages:
             return None
         page = max(_pages, key=lambda p: _pages[p]['front'])
-        return page, _pages[page]['sid']
+        return page, _pages[page]['sid'], _pages[page]['run']
 
 
 def page_waits(sid, call_id, seconds):
@@ -222,9 +223,9 @@ def ask_page(payload, seconds):
         front = _front_page()
         if front is None:
             return {'error': NO_PAGE}
-        page, sid = front
+        page, sid, run = front
         with _heard:
-            c = _calls[call_id] = {'page': page, 'sid': sid, 'answer': None, 'gone': None,
+            c = _calls[call_id] = {'page': page, 'sid': sid, 'run': run, 'answer': None, 'gone': None,
                                    'until': time.monotonic() + seconds}
         app.socketio.emit('assistant_call', {**payload, 'id': call_id}, to=sid)
         with _heard:

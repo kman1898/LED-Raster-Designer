@@ -73,6 +73,10 @@ const BLOCKED_EVENTS = ['keydown', 'keyup', 'keypress', 'beforeinput', 'input', 
     'pointerdown', 'pointerup', 'touchstart', 'touchend', 'touchmove', 'wheel',
     'dragstart', 'dragover', 'drop', 'submit'];
 let blocking = false;
+// The person's own input stops here while an assistant's change runs too
+// (app-assistant.js); what a script does goes through.
+let held = false;
+export function holdInput(on) { held = on; }
 
 // A button or a key held down when the overlay comes up still ends when it
 // is let go: the page may carry on afterwards (_linkResume), and a drag
@@ -85,9 +89,10 @@ function pressName(kind, e) {
 }
 
 function swallow(e) {
-    if (!blocking && PRESS[e.type]) pressed.add(pressName(PRESS[e.type], e));
+    const stop = blocking || (held && e.isTrusted);
+    if (!stop && PRESS[e.type]) pressed.add(pressName(PRESS[e.type], e));
     if (RELEASE[e.type] && pressed.delete(pressName(RELEASE[e.type], e))) return;
-    if (!blocking) return;
+    if (!stop) return;
     e.stopImmediatePropagation();
     if (e.cancelable) e.preventDefault();
 }

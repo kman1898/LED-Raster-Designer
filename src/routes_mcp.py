@@ -23,6 +23,7 @@ import assistant_link
 import assistant_tools
 import i18n
 import mcp_server
+import show_file
 from app import log_event, socketio
 from routes_dialog import _is_same_machine, foreign_page_reason, log_foreign_page
 
@@ -154,6 +155,22 @@ def assistant_answer():
     return jsonify({'ok': heard})
 
 
+@mcp_bp.route('/api/assistant/show-file', methods=['GET'])
+def assistant_show_file():
+    """The open show's own file, for the question before it is saved over."""
+    return jsonify({'path': show_file.own_file()})
+
+
+@mcp_bp.route('/api/assistant/show-file', methods=['POST'])
+def assistant_save_show():
+    """Save the show over its own file, once the person allowed it: {path},
+    the one they were asked about. No other path is taken."""
+    path = (request.get_json(silent=True) or {}).get('path')
+    if not path or path != show_file.own_file():
+        return jsonify({'ok': False, 'error': i18n.say('The show has no file of its own to save over.')}), 409
+    return jsonify(show_file.save_show(over=path))
+
+
 @mcp_bp.route('/api/assistant/allow', methods=['POST'])
 def assistant_allow():
     """"Allow until I quit", for one kind of question."""
@@ -170,7 +187,7 @@ def _assistant_page(data):
     """A designer page is open, or came to the front. One on another
     computer is never asked for anything."""
     if _is_same_machine(request.remote_addr or '') and isinstance(data, dict):
-        assistant_tools.page_here(request.sid, data.get('page'), data.get('front') is True)
+        assistant_tools.page_here(request.sid, data.get('page'), data.get('run'), data.get('front') is True)
 
 
 @socketio.on('assistant_waiting')

@@ -421,15 +421,27 @@ def file_name(name):
 MSG_NO_SAVE_WINDOW = i18n.say('The save window did not open. Save from the File menu in the designer instead.')
 
 
-def save_show():
+def own_file():
+    """The file the person's show was last saved to or opened from, while
+    its folder is there; else None."""
+    path = _persons()['held']['path']
+    return path if path and _folder_of(path) else None
+
+
+def save_show(over=None):
     """Ask where to save the person's show and write it there, with no page's
     help. {'ok': True, 'path'} once the file is written; {'canceled': True}
-    when the person closed the save window; else {'error': why}."""
+    when the person closed the save window; else {'error': why}. `over`: the
+    show's own file (own_file), written over with no window, for an assistant
+    the person has just allowed to."""
     import routes_dialog
     import routes_project
     mine = _persons()
     folder, name = _start_of(mine['held'], file_name(mine['show'].get('name') or 'untitled'))
-    path, status = routes_dialog.choose_save_file(name, folder)
+    if over:
+        path, status = (over, 'ok') if over == own_file() else (None, 'moved')
+    else:
+        path, status = routes_dialog.choose_save_file(name, folder)
     if not path:
         log_event('save_show_no_path', {'status': status})
         if status != 'unavailable':

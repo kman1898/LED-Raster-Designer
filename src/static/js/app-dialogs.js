@@ -26,8 +26,11 @@ class _Dialogs {
     //   title     the heading (plain words; optional)
     //   message   the question, plain text (newlines keep their breaks)
     //   detail    a smaller second line (a path), optional
-    //   buttons   [{ label, value, primary, danger }], left to right
+    //   buttons   [{ label, value, primary, danger, focus }], left to right
+    //             (`focus` has the focus and no Enter of its own, where no
+    //             key pressed by chance may say yes)
     //   cancel    the value Esc and the backdrop answer
+    //   timeout   ms after which it closes and answers `timeoutValue`
     //   input     { value, placeholder } for a box to type in; the answer
     //             is then { value, text }
     //   id        the dialog's element id (tests and the log name it)
@@ -83,7 +86,9 @@ class _Dialogs {
         return new Promise(resolve => {
             let primaryValue = null;
             let via = 'button';
+            let timer = null;
             const done = (value) => {
+                clearTimeout(timer);
                 window.removeEventListener('keydown', onKey, true);
                 modal.remove();
                 if (before && before !== document.body && before.isConnected
@@ -128,6 +133,7 @@ class _Dialogs {
                 el.addEventListener('click', () => done(b.value));
                 host.appendChild(el);
                 if (b.primary) { primaryValue = b.value; focus = el; }
+                else if (b.focus) focus = el;
             });
             modal.addEventListener('mousedown', (e) => { if (e.target === modal) { via = 'backdrop'; done(cancel); } });
             window.addEventListener('keydown', onKey, true);
@@ -135,6 +141,7 @@ class _Dialogs {
             sendClientLog('app_dialog_open', { dialog: modal.id, ...asked }, {
                 area: 'app', msg: `Dialog: ${asked.title ? `${asked.title}: ` : ''}${asked.question}`,
             });
+            if (opts.timeout) timer = setTimeout(() => { via = 'no answer'; done(opts.timeoutValue); }, opts.timeout);
             if (opts.input) { input.focus(); input.select(); }
             else if (focus) focus.focus();
         });

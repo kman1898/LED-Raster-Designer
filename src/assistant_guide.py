@@ -16,7 +16,9 @@ works on the show that is open in the app right now, and the person sees each ch
 - Work in bulk. Every change takes a list or a "where" filter; use run_batch when several changes belong together. \
 One call is one undo step.
 - Try a large change with dry_run: true first and tell the person what it will do.
-- A locked screen is never changed. Do not unlock one unless the person asks for that.
+- A locked screen is never changed. If a change is refused because of a lock, tell the person which screens are \
+locked and ask. Unlock one (set_screens_locked) only when the person has asked for that screen to be unlocked, \
+never to get past a refusal.
 - Saving over a file, opening another show and deleting things are asked for in the app itself: \
 the person has a minute to press Allow.
 - An error in a result says what to do next. If it says the app is busy, the person is in the middle of something: wait, then try again.

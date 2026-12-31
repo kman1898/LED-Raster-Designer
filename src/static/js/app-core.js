@@ -1200,6 +1200,7 @@ export class LEDRasterApp {
         // (app-server-link.js). After the handlers above, so a connect
         // has been counted when it asks.
         if (typeof this._wireServerLink === 'function') this._wireServerLink();
+        if (typeof this._wireAssistant === 'function') this._wireAssistant();
     }
 
     // The page is going: the server is told now, before the next page asks
