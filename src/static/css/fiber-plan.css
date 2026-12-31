@@ -259,7 +259,10 @@ html:not(:lang(en)) .fp-seg button { flex: 1 1 auto; min-width: min-content; }
 /* a fiber or location the held drag has passed over (drag-through) */
 .fp-via { outline: 2px solid #3fdc5a; outline-offset: 2px; box-shadow: 0 0 10px rgba(63,220,90,.55); }
 /* the strand a drag passed over: the one it will be patched on */
+/* (what the drag takes if let go here, and the other strand of a pair held on: no bigger, so the next strand is as easy to get to) */
+.fp-cdot.fp-dot-will { border-color: #fff; box-shadow: 0 0 0 3px rgba(255,255,255,.75); }
 .fp-cdot.fp-dot-pick { border-color: #3fdc5a; box-shadow: 0 0 0 3px #3fdc5a, 0 0 12px 4px rgba(63,220,90,.7); transform: scale(1.35); z-index: 4; }
+.fp-cdot.fp-dot-mate { transform: none; z-index: 2; }
 
 /* the grab hand, like the Pixel Map: a hand over what moves, a closed hand
    while it is held; Space shows the hand over the canvas too */

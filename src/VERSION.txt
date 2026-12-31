@@ -71,11 +71,12 @@ FIBER
   the Edit menu or its key, or right-click it. Pick several to copy them
   all. The copy is the same cable with the next name, right under the
   first, with nothing patched to it. Copy and Paste work on fibers there
-  too.
-- FIX: On the Fiber Plan, the Duplicate, Copy, Paste and arrow keys no
-  longer change the screen that was selected on another tab. Duplicate
-  added a second copy of that screen to the show, with nothing on the plan
-  to show it.
+  too. None of these keys, nor the arrow keys, change a screen from this
+  tab, even one still selected on another tab.
+- NEW: On the Fiber Plan, a Duplex link let go on a strand takes that
+  strand's own pair: 1 and 2, 3 and 4, and on up the fiber. Where the
+  other strand of the pair is bad or in use, it goes on the free one
+  beside it. The strands a drag will take light up before you let go.
 - NEW: Change a fiber's type, say a TAC 6 to an MTP 24. Pick it from Type
   beside the fiber's name, length and strands, on the Fiber Plan or in
   the Data tab's hardware tray, or right-click the fiber on the Fiber Plan

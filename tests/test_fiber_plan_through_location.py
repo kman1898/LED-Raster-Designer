@@ -167,7 +167,8 @@ def test_a_strand_held_on_lights_up_and_is_the_one_patched(page, show):
     n = _steps(page)
     # SX B's output over RUN B's third strand, and on to its XD
     _drag_over(page, _dot(page, ids['out_b']), _dot(page, f"cab:{ids['runB']}:l:2"), _dot(page, ids['in_b']))
-    assert _lit(page) == [f"cab:{ids['runB']}:l:2", f"cab:{ids['runB']}:r:2"]
+    # (its pair with it: what a Duplex link takes there)
+    assert _lit(page) == [f"cab:{ids['runB']}:{side}:{slot}" for side in 'lr' for slot in (2, 3)]
     page.mouse.up()
     settled(page, lambda: _steps(page), lambda k: k > n, 8000)
     _quiet(page)
