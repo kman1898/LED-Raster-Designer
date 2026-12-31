@@ -3199,6 +3199,8 @@ def handle_disconnect():
     import show_file
     show_file.page_gone(getattr(request, 'sid', None))
     _native_pad.BRIDGE.forget(getattr(request, 'sid', None))
+    import assistant_tools
+    assistant_tools.page_gone(getattr(request, 'sid', None))
 
 
 @socketio.on('save_checked')
@@ -3288,6 +3290,7 @@ from routes_pull_sheet import pull_sheet_bp  # noqa: E402
 from routes_cable_labels import cable_labels_bp  # noqa: E402
 from routes_idm_phone import idm_phone_bp  # noqa: E402
 from routes_fiber_phone import fiber_phone_bp  # noqa: E402
+from routes_mcp import mcp_bp  # noqa: E402
 app.register_blueprint(system_bp)
 app.register_blueprint(dialog_bp)
 app.register_blueprint(presets_bp)
@@ -3309,6 +3312,7 @@ app.register_blueprint(pull_sheet_bp)
 app.register_blueprint(cable_labels_bp)
 app.register_blueprint(idm_phone_bp)
 app.register_blueprint(fiber_phone_bp)
+app.register_blueprint(mcp_bp)
 app.register_blueprint(export_bp)
 
 
@@ -3323,6 +3327,8 @@ def run_server(host='127.0.0.1', port=8050):
     """Start the Flask-SocketIO server. Called by the launcher or __main__."""
     global BOUND_HOST
     BOUND_HOST = host
+    import assistant_link
+    assistant_link.serving(host, port)
     socketio.run(app, host=host, port=port, debug=not getattr(sys, 'frozen', False), allow_unsafe_werkzeug=True)
 
 

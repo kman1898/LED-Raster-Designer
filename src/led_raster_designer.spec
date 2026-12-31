@@ -14,6 +14,10 @@ from PyInstaller.utils.hooks import collect_submodules, collect_data_files
 
 block_cipher = None
 BASE_DIR = os.path.abspath('.')
+# An assistant's tools, one file an area, found by name when the app runs
+ASSISTANT_AREAS = ['assistant_areas'] + sorted(
+    'assistant_areas.' + n[:-3] for n in os.listdir(os.path.join(BASE_DIR, 'assistant_areas'))
+    if n.endswith('.py') and n != '__init__.py')
 IS_MAC = sys.platform == 'darwin'
 
 # macOS/Windows launch the branded splash/control window (pywebview); the old
@@ -156,7 +160,7 @@ a = Analysis(
     # its JS bridge lives in submodules PyInstaller doesn't auto-detect, and
     # a frozen Windows build rendered the window fine but window.pywebview
     # never appeared - the whole js_api was dead.
-    ] + collect_submodules('webview')
+    ] + ASSISTANT_AREAS + collect_submodules('webview')
       # The game controller reader (native_pad_reader.py): the app runs its
       # own executable with --pad-reader, and the reader loads pygame (SDL)
       # only there. pygame's own PyInstaller hook brings its SDL libraries.

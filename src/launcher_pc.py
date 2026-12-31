@@ -62,6 +62,9 @@ def start_flask_server(settings):
     # dialog routes can recognize this machine when the user opens it
     # at that address rather than at localhost.
     _app_module.BOUND_HOST = host
+    # and an assistant on this computer where to find it
+    import assistant_link
+    assistant_link.serving(host, port, bool(ssl_ctx))
     socketio.run(app, **kwargs)
 
 

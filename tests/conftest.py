@@ -101,6 +101,16 @@ def _scratch_show_spots_file(tmp_path_factory):
     yield show_file.SPOTS_FILE
 
 
+# The assistant's key and on/off setting live beside the launcher's settings
+# (assistant_link.py): the same, never the person's own.
+
+@pytest.fixture(scope="session", autouse=True)
+def _scratch_assistant_file(tmp_path_factory):
+    import assistant_link
+    assistant_link.FILE = str(tmp_path_factory.mktemp('assistant') / 'assistant.json')
+    yield assistant_link.FILE
+
+
 # No test ever opens a real Save or folder dialog on the desktop. The server
 # runs in the test process, so an export a test did not stub reached
 # PowerShell / osascript and put a dialog in front of whoever was at the
