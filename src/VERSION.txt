@@ -281,6 +281,11 @@ POWER
 
 - FIX: A breakout that feeds screens set to different Amperages counts each
   circuit at its own screen's. Its load bar used the lowest for all six.
+- FIX: On a grouped wall, breakout box tags stay in one row over the wall,
+  each over the columns its box feeds, on whichever screen of the group
+  those are. Putting a second box on a circuit of its own could send every
+  tag to the side of the wall. In the binder, a sheet of one screen of the
+  group shows the boxes that feed that screen.
 - NEW: A screen's Brightness now lowers the power the app plans with. Set
   it in the screen's power settings, say 60%, and its amps, the totals,
   the distro loads and the binder go down with it. Each circuit fits more
