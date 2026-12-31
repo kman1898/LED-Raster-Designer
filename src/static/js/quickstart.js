@@ -12695,13 +12695,12 @@
         // runs every output that feeds a box to it, on the fiber its output,
         // its box, its card or its processor is on where that has the
         // strands, else on a new one named for the processor, in one undo
-        // step, and stays on for the links started and the boxes that
-        // arrive later.
+        // step, and stays on for the boxes that arrive later.
         fiberPlanAuto: {
             fpStep: true,
             since: '1.8.0',
             target: '#fp-auto-on', place: 'right', title: 'Patch every input at once',
-            body: 'Turn on Auto patch and every output that feeds a box runs to it, on its processor&rsquo;s fiber or a new one. Left on, it finishes each link you start and patches each box that arrives.',
+            body: 'Turn on Auto patch and every output that feeds a box runs to it, on its processor&rsquo;s fiber or a new one. Left on, it patches each box that arrives.',
             before: openFiberPlan,
             act: function (t) {
                 var a = A();

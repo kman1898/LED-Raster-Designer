@@ -43,7 +43,7 @@ pytest.importorskip("playwright.sync_api", reason="playwright not installed")
 import fiber_plan_rig as rig  # noqa: E402
 from conftest import open_app, private_fixture, private_fixture_missing  # noqa: E402
 from fiber_plan_rig import (CVT, H4F, H5, HELIOS, SX40, around, at, bidi, bubble, dot, drag, ends, hush, links, mode,  # noqa: E402
-                            outs, quiet, redo, steps, strand, toast, undo)
+                            outs, plan, quiet, redo, steps, strand, toast, undo)
 from test_hidden_screen_binder import FEED_JS  # noqa: E402
 
 LIVE = private_fixture('live-show-h.json', 'LRD_LIVE_SHOW_H_JSON')
@@ -98,13 +98,17 @@ def test_four_outputs_let_go_on_a_new_fiber(page, word, taken, both):
     before = steps(page)
     for n, (out, box_in) in enumerate(back):
         drag(page, dot(out), bubble(ids['cables'][1]))
-        assert ends(page)[out] == [ids['cables'][1], taken[n]], (word, n)
+        assert ends(page)[out] == links(page)[box_in] == [ids['cables'][1], taken[n]], (word, n)
         assert bidi(page, box_in) is both
         assert steps(page) == before + n + 1, 'the switch and the patch are one step'
-    # the drawing: one wire an output for BiDi, two for Duplex
-    wires = page.evaluate("""(outs) => outs.map(o => document.querySelectorAll(`#fp-stage path.fp-wire[data-fp-kind="end"][data-fp-id="${CSS.escape(o)}"]`).length)""",
-                          [o for o, _ in back])
-    assert wires == [len(t) for t in taken]
+    # the drawing: one wire an output and a box input for BiDi, two for Duplex
+    # (past the MTP's breakouts: the wires into the fiber and out of it)
+    wires = page.evaluate("""([c, ins]) => { const a = window.app, L = a._fp.layout, k = L.cables.find(x => x.cable.id === c);
+        const slot = (x, y, at) => Math.abs(x - at) < 0.01 && k.shown.find(s => Math.abs(a._fpSlotY(k, s) - y) < 0.01);
+        return ins.map(i => { const d = [...document.querySelectorAll(`#fp-stage path.fp-wire[data-fp-link="${i}"]`)].map(p => p.getAttribute('d').match(/-?[0-9.]+/g).map(Number));
+            return [d.map(n => slot(n[n.length - 2], n[n.length - 1], k.x)).filter(Boolean), d.map(n => slot(n[0], n[1], k.x + k.w)).filter(Boolean)]; }); }""",
+                          [ids['cables'][1], [i for _, i in back]])
+    assert wires == [[t, t] for t in taken]
     for n in range(4):
         undo(page)
         assert len(ends(page)) == 3 - n
@@ -214,8 +218,9 @@ def test_a_box_input_let_go_on_a_fiber(page):
     # a strand something is on is refused, and nothing changes
     hush(page)
     drag(page, dot(back[3][1]), strand(b, 7, 'r'))
-    assert 'in use' in toast(page) and links(page)[back[3][1]] == [b, [9, 10]]
-    assert steps(page) == before + 5
+    assert 'has an output on it already' in toast(page) and links(page)[back[3][1]] == ends(page)[back[3][0]] == [b, [9, 10]]
+    # (the third box's input was on its output's strand with the output's drag)
+    assert steps(page) == before + 4
 
 
 def test_a_nearly_full_fiber_takes_a_bidi_link_and_refuses_a_pair(page):
@@ -351,12 +356,12 @@ def test_the_add_fiber_window(page):
 
 def test_auto_patch_goes_where_the_outputs_are(page):
     """His log, 20:03:11 to 20:03:18: all four outputs on the new MTP, and
-    Auto patch put the four box inputs on the other card's."""
-    ids, back = two_cards(page)
+    Auto patch put the four box inputs on the other card's. (A drag takes
+    the box input along now: the outputs alone are as such a show was saved.)"""
+    ids, back = two_cards(page, bidi=[0, 1, 2, 3])
     a, b = ids['cables']
     mode(page, 'bidi')
-    for out, _ in back:
-        drag(page, dot(out), bubble(b))
+    plan(page, ends=[{'out': o, 'cable': b, 'strands': [n + 1]} for n, (o, _) in enumerate(back)])
     before = steps(page)
     page.click('#fp-auto-on')
     page.wait_for_function("() => window.app.fiberPlanSettings().autoPatch.on")
@@ -440,8 +445,9 @@ WIRES_JS = """([out, inp]) => {
 
 
 def test_a_drop_on_another_fiber_shows_at_once(page):
-    """Auto patch off: only the output moves, and the plan draws it where it
-    is saved, its box input still on the fiber it was on."""
+    """Auto patch off: the output moves with its box input, and the plan
+    draws both there; a show saved with the two on different fibers is drawn
+    as it is saved."""
     ids = rig.build(page, {'procs': [{'name': 'MAIN', 'device': H5, 'cards': [{'device': H4F, 'boxes': [{'device': CVT}]}]}],
                            'cables': [{'kind': 'tac', 'strands': 12, 'name': 'TAC A'}, {'kind': 'tac', 'strands': 12, 'name': 'TAC B'}],
                            'links': [[0, 'p1', 0, [1, 2]], [0, 'p2', 0, [3, 4]]]})
@@ -455,8 +461,8 @@ def test_a_drop_on_another_fiber_shows_at_once(page):
     assert ends(page)[out] == [a, [1, 2]] and wires() == whole, 'on the strands of its link: one run, as before'
     n0 = steps(page)
     drag(page, dot(out), bubble(b))
-    assert ends(page)[out] == [b, [1, 2]] and links(page)[box_in] == [a, [1, 2]]
-    assert wires() == [[[b, 1], [b, 2]], [[a, 1], [a, 2]]]
+    assert ends(page)[out] == links(page)[box_in] == [b, [1, 2]]
+    assert wires() == [[[b, 1], [b, 2]], [[b, 1], [b, 2]]]
     assert steps(page) == n0 + 1
     # the other link of the box is as it was
     assert page.evaluate(WIRES_JS, outs(page)[1]) == [[[a, 3], [a, 4]], [[a, 3], [a, 4]]]
@@ -465,11 +471,12 @@ def test_a_drop_on_another_fiber_shows_at_once(page):
     # onto other strands of the same fiber
     page.click(f'[data-fp-more="cab:{a}"]')
     drag(page, dot(out), strand(a, 7))
-    assert ends(page)[out] == [a, [7, 8]] and wires() == [[[a, 7], [a, 8]], [[a, 1], [a, 2]]]
+    assert ends(page)[out] == [a, [7, 8]] and wires() == [[[a, 7], [a, 8]], [[a, 7], [a, 8]]]
     undo(page)
     page.click(f'[data-fp-more="cab:{a}"]')
-    # its box input after it: one run again
-    drag(page, dot(out), bubble(b))
+    # saved on two fibers: each end where it is, until one is let go again
+    plan(page, ends=[{'out': out, 'cable': b, 'strands': [1, 2]}])
+    assert links(page)[box_in] == [a, [1, 2]] and wires() == [[[b, 1], [b, 2]], [[a, 1], [a, 2]]]
     drag(page, dot(box_in), bubble(b))
     assert ends(page)[out] == [b, [1, 2]] and links(page)[box_in] == [b, [1, 2]]
     assert wires() == [[[b, 1], [b, 2]], [[b, 1], [b, 2]]]
@@ -491,7 +498,10 @@ def test_an_output_on_the_home_run_of_its_box_is_one_run(page):
     mode(page, 'auto')
     assert page.evaluate(WIRES_JS, [out, box_in]) == [[[home, 5], [home, 6]], [[next_, 1], [next_, 2]]]
     drag(page, dot(out), bubble(other))
-    assert ends(page)[out][0] == other
+    assert page.evaluate(WIRES_JS, [out, box_in]) == [[[other, 1], [other, 2]], [[other, 1], [other, 2]]]
+    undo(page)
+    # saved there with its box still past the barrel: drawn so
+    plan(page, ends=[{'out': out, 'cable': other, 'strands': [1, 2]}])
     assert page.evaluate(WIRES_JS, [out, box_in]) == [[[other, 1], [other, 2]], [[next_, 1], [next_, 2]]]
     assert page.errors == []
 

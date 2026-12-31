@@ -735,8 +735,8 @@ def test_no_second_strand_free_keeps_the_output_as_it_was_and_says_why(page, bid
 
 
 def test_a_box_input_dragged_as_duplex_takes_its_output_along_to_a_pair(page, bidi):
-    """The toolbar's Duplex is a switch too: the output that stays on HOME
-    is on two strands there, and one with no room keeps the drag out."""
+    """The toolbar's Duplex is a switch too: both ends of that link are on
+    a pair, together, and the box's other output stays where it was."""
     ids = bidi
     one, two = ids['outs']
     _alone(page, ids, [[3], [4]])
@@ -747,7 +747,7 @@ def test_a_box_input_dragged_as_duplex_takes_its_output_along_to_a_pair(page, bi
     _drag(page, _dot(page, f"{ids['box']}:p1"), _cab(page, ids['runB']))
     _patched(page, before)
     assert _links(page)[ids['box']]['p1'] == {'cable': ids['runB'], 'strands': [1, 2]}
-    assert _ends(page) == {one: [2, 3], two: [4]}
+    assert _outputs(page) == {one: [ids['runB'], [1, 2]], two: [ids['home'], [4]]}
 
 
 def test_a_show_with_a_duplex_output_on_one_strand_opens_unchanged(page, bidi):

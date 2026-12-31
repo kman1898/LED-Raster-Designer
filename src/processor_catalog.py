@@ -9224,10 +9224,6 @@ def resolve_processor(proc):
         # ones on the client (network-ip.js).
         'network': network_of(proc),
         'requiresDistribution': bool(device.get('requiresDistribution')),
-        # Whether each output feeds the one box on it and no other (the
-        # SX40): the Fiber Plan puts both ends of such a link on a fiber
-        # together (app-fiber-plan.js _fpOwnBoxOnly).
-        'outputsOwnBox': bool(device.get('outputsOwnBox')),
         # The processing canvas everything this unit drives must fit
         # (canvas_fit) - the catalog's record, None where none is published.
         'canvas': canvas_spec(device),

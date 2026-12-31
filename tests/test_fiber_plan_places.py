@@ -134,24 +134,22 @@ def test_patching_moves_nothing(page, dragged):
     back = outs(page)[4:8]
     was, look = places(page), view(page)
     n0 = steps(page)
-    for out, _ in back:
-        drag(page, dot(out), bubble(b))
-        held(was, places(page))
-    for out, box_in in back:
-        drag(page, dot(box_in), strand(b, ends(page)[out][1][0], 'r'))
+    # (from either end: the other goes along)
+    for start in (back[0][0], back[1][0], back[2][1], back[3][1]):
+        drag(page, dot(start), bubble(b))
         held(was, places(page))
     assert len(ends(page)) == 4 and len(links(page)) == 8
-    assert steps(page) == n0 + 8, 'each patch is its one step, its places in it'
+    assert steps(page) == n0 + 4, 'each patch is its one step, its places in it'
     assert view(page) == look
     # its spares out and in: it grows down, and nothing else moves
     for _ in range(2):
         page.click(f'[data-fp-more="cab:{b}"]')
         held(was, places(page))
-    for _ in range(8):
+    for _ in range(4):
         undo(page)
         held(was, places(page))
     assert not ends(page) and steps(page) == n0
-    for _ in range(8):
+    for _ in range(4):
         redo(page)
         held(was, places(page))
     # a mode change of a whole processor, an unpatched fiber, Auto patch
@@ -481,11 +479,8 @@ def test_the_owners_show_stands_still(page):
     was, look = places(page), view(page)
     back = outs(page)[4:]
     n0 = steps(page)
-    for out, _ in back:
-        drag(page, dot(out), bubble(two))
-        held(was, places(page))
-    for out, box_in in back:
-        drag(page, dot(box_in), strand(two, ends(page)[out][1][0], 'r'))
+    for start in (back[0][0], back[1][0], back[2][1], back[3][1]):
+        drag(page, dot(start), bubble(two))
         held(was, places(page))
     for c in (two, one):
         page.mouse.click(*at(page, bubble(c)), button='right')
@@ -496,8 +491,8 @@ def test_the_owners_show_stands_still(page):
     page.wait_for_function("() => !window.app._fpUnpatched().length")
     quiet(page)
     held(was, places(page), less=())
-    assert steps(page) == n0 + 11 and view(page) == look
-    for _ in range(11):
+    assert steps(page) == n0 + 7 and view(page) == look
+    for _ in range(7):
         undo(page)
         held(was, places(page))
     assert page.errors == []

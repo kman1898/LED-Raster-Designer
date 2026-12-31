@@ -115,16 +115,14 @@ def test_its_strands_are_drawn_named_and_taken_by_their_positions(page):
     rig.hush(page)
     drag(page, dot(ports[4][0]), bubble(mtp))
     assert ports[4][0] not in ends(page) and 'is full' in rig.toast(page)
-    # the box inputs on the same strands, then the side panel's grid
-    for _, box_in in ports[:3]:
-        drag(page, dot(box_in), bubble(mtp))
-    assert [links(page)[i] for _, i in ports[:3]] == [[mtp, [1, 2]], [mtp, [3, 4]], [mtp, [9, 10]]]
+    # the box inputs are on the same strands, and so is the side panel's grid
+    assert [links(page)[i] for _, i in ports[:4]] == [[mtp, [1, 2]], [mtp, [3, 4]], [mtp, [9, 10]], [mtp, [11, 12]]]
     cells = grid(page, mtp)
-    assert [int(t.split()[0]) for t, _ in cells] == HAVE and [on for _, on in cells] == [True] * 6 + [False] * 2
+    assert [int(t.split()[0]) for t, _ in cells] == HAVE and all(on for _, on in cells)
     page.keyboard.press('Escape')
     undo(page)
     undo(page)
-    assert links(page) == {ports[0][1]: [mtp, [1, 2]]}
+    assert links(page) == {ports[0][1]: [mtp, [1, 2]], ports[1][1]: [mtp, [3, 4]]}
     redo(page)
     redo(page)
     assert links(page)[ports[2][1]] == [mtp, [9, 10]]

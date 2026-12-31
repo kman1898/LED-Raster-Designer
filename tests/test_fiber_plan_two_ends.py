@@ -1,9 +1,11 @@
 """A link whose two ends sit on different strands, on the Fiber Plan tab.
 
-An output's end on a fiber (fiberPlan.ends) and its box's link are patched
-one by one, so the two can end up on different strands: light in on 4, the
-box on 5. The tab drew such a link as if it were right. What this module
-holds, with real drags (fiber_plan_rig):
+An output's end on a fiber (fiberPlan.ends) and its box's link are two
+records, so the two can be on different strands: light in on 4, the box on
+5. A drag puts both on the same ones (test_fiber_plan_own_box.py); a show
+patched one end at a time before that, and the Data tab, can still hold them
+apart (`put_out`). The tab drew such a link as if it were right. What this
+module holds (fiber_plan_rig):
 
   - the link is red and broken, each half on its own strand, with a ! at both
     ends that says why, and a ring on its strands; the side panel says it in
@@ -90,14 +92,21 @@ def fix(page, text):
     quiet(page)
 
 
+def put_out(page, out, cable, strands):
+    """One output's end alone on these strands, one undo step: as a show
+    patched one end at a time holds it."""
+    page.evaluate("""([out, cable, strands]) => { const a = window.app;
+        return a._fpGesture(null, () => a._fpSaveEnds([...a.fiberPlanEnds().filter(e => e.out !== out), { out, cable, strands }], 'Patch Output to Fiber')); }""", [out, cable, strands])
+    quiet(page)
+
+
 def patched(page, spec=SHOW, n=2):
     """A show with its first `n` links whole, output and box."""
     ids = rig.build(page, spec)
     ports = [p for p in outs(page) if p[1]]
     mode(page, 'auto')
-    for out, box_in in ports[:n]:
+    for out, _ in ports[:n]:
         drag(page, dot(out), bubble(ids['cables'][0]))
-        drag(page, dot(box_in), bubble(ids['cables'][0]))
     assert red(page) == NONE
     return ids, ports
 
@@ -111,7 +120,7 @@ def test_an_output_moved_off_its_boxs_strand(page):
     drag(page, dot(out), strand(tac, 1))        # held by the other output: refused, nothing red
     assert red(page) == NONE and steps(page) == before
     page.evaluate("(c) => { window.app._fp.expanded.add(`cab:${c}`); window.app._fpRender(); }", tac)
-    drag(page, dot(out), strand(tac, 7))
+    put_out(page, out, tac, [7])
     want = {'links': [box_in], 'ends': [out], 'marks': [box_in, box_in],
             'rings': sorted(f'cab:{tac}:{side}:{n}' for side in 'lr' for n in (1, 6))}
     assert red(page) == want
@@ -201,12 +210,12 @@ def test_two_outputs_on_each_others_strands(page):
     ids = rig.build(page, {**SHOW, 'links': [[0, 'p1', 0, [1]], [0, 'p2', 0, [2]]]})
     tac = ids['cables'][0]
     a, b = [p for p in outs(page) if p[1]][:2]
-    drag(page, dot(a[0]), strand(tac, 2))
+    put_out(page, a[0], tac, [2])
     assert red(page)['links'] == [a[1]]
     page.evaluate("(l) => window.app._fpSelect('link', l)", a[1])
     # the box's own strand is free of other outputs: one click
     assert len(fixes(page)) == 1 and fixes(page)[0].endswith('to strand 1')
-    drag(page, dot(b[0]), strand(tac, 1))
+    put_out(page, b[0], tac, [1])
     assert red(page)['links'] == sorted([a[1], b[1]]) and len(red(page)['marks']) == 4
     page.mouse.click(*at(page, bubble(tac)))
     quiet(page)
@@ -223,16 +232,14 @@ def test_an_output_in_the_way_that_is_right_where_it_is(page):
     ids = rig.build(page, {**SHOW, 'links': [[0, 'p1', 0, [1]]]})
     tac = ids['cables'][0]
     a, b = [p for p in outs(page) if p[1]][:2]
-    drag(page, dot(a[0]), strand(tac, 1))
     page.evaluate("(c) => { window.app._fp.expanded.add(`cab:${c}`); window.app._fpRender(); }", tac)
-    drag(page, dot(a[0]), strand(tac, 5))
-    drag(page, dot(b[0]), strand(tac, 1))
+    put_out(page, a[0], tac, [5])
+    put_out(page, b[0], tac, [1])
     page.evaluate("(l) => window.app._fpSelect('link', l)", a[1])
     assert red(page)['links'] == [a[1]] and len(fixes(page)) == 1 and fixes(page)[0].endswith('to strand 5')
 
 
 def test_a_pair_and_a_run_through_a_barrel(page):
-    # (an output of an SX40 takes its box along: test_fiber_plan_own_box.py)
     ids = rig.build(page, {'beaches': ['Truss'], 'procs': [{'name': 'MAIN', 'device': H5, 'cards': [CARD]}],
                            'cables': [{'kind': 'tac', 'strands': 12, 'name': 'HOME'}, {'kind': 'tac', 'strands': 4, 'name': 'RUN'}]})
     home, run = ids['cables']
@@ -245,7 +252,7 @@ def test_a_pair_and_a_run_through_a_barrel(page):
     assert links(page)[box_in] == [run, [1, 2]] and ends(page)[out] == [home, [5, 6]]
     assert red(page) == NONE
     page.evaluate("(c) => { window.app._fp.expanded.add(`cab:${c}`); window.app._fpRender(); }", home)
-    drag(page, dot(out), strand(home, 9))
+    put_out(page, out, home, [9, 10])
     now = red(page)
     assert now['links'] == [box_in] and now['ends'] == [out] and len(now['marks']) == 2
     assert {int(k.split(':')[3]) + 1 for k in now['rings']} == {5, 6, 9, 10} and all(home in k for k in now['rings'])
@@ -265,7 +272,7 @@ def test_no_false_alarm(page):
     ports = [p for p in outs(page) if p[1]]
     assert red(page) == NONE
     mode(page, 'auto')
-    drag(page, dot(ports[1][0]), bubble(ids['cables'][0]))
+    put_out(page, ports[1][0], ids['cables'][0], [1])
     assert red(page) == NONE and ports[1][1] not in links(page)
     # the rest by Auto patch, BiDi, then as pairs and back
     page.click('#fp-auto-on')
@@ -291,7 +298,7 @@ def test_a_locked_screen_refuses_the_click(page):
     tac = ids['cables'][0]
     out, box_in = next(p for p in outs(page) if p[1])
     page.evaluate("(c) => { window.app._fp.expanded.add(`cab:${c}`); window.app._fpRender(); }", tac)
-    drag(page, dot(out), strand(tac, 4))
+    put_out(page, out, tac, [4])
     assert red(page)['links'] == [box_in]
     assert page.evaluate(FEED_JS) == 1
     page.evaluate("""async () => { const l = window.app.project.layers.find(x => x.name.startsWith('FEED'));
@@ -325,7 +332,7 @@ def test_an_output_goes_along_with_a_link_moved_elsewhere(page):
     assert links(page)[i2] == [tac, [9]] == ends(page)[o2] and red(page) == NONE
     # one that was off its box's strand stays where it was put
     page.evaluate("(c) => { window.app._fp.expanded.add(`cab:${c}`); window.app._fpRender(); }", tac)
-    drag(page, dot(o2), strand(tac, 12))
+    put_out(page, o2, tac, [12])
     page.evaluate(send, ['POST', f'/api/fiber-cables/{tac}/swap', {'from': [9], 'to': [8]}])
     assert links(page)[i2] == [tac, [8]] and ends(page)[o2] == [tac, [12]] and red(page)['links'] == [i2]
 
@@ -336,5 +343,5 @@ def test_paper_is_as_it_was(page):
     draw = """() => window.app._fpPrinting(null, () => { const a = window.app, m = a._fpModel(), L = a._fpLayout(m); return JSON.stringify([L.width, L.height, [...L.dots.keys()]]); })"""
     was = page.evaluate(draw)
     page.evaluate("(c) => { window.app._fp.expanded.add(`cab:${c}`); window.app._fpRender(); }", ids['cables'][0])
-    drag(page, dot(ports[1][0]), strand(ids['cables'][0], 6))
+    put_out(page, ports[1][0], ids['cables'][0], [6])
     assert red(page)['links'] and page.evaluate(draw) == was

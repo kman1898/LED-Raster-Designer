@@ -40,23 +40,24 @@ LANGUAGES
 FIBER
 
 - NEW: The Fiber Plan tab draws the show's LED fiber: each processor at
-  its location, every fiber cable and barrel, and the breakout boxes and
-  screens they feed, in the strands' colors. Drag from an output to a box
-  input to patch it, drag through a location to put barrels on the way,
-  or patch a whole screen at once. New links run Duplex or BiDi as you
-  pick, or as each box is set. Turn on Auto patch and every output that
-  feeds a box runs to it by itself. An SX40's outputs A to D each feed only
-  the XD on that letter, so put one end of such a link on a fiber and the
-  other end goes on the same strands, with Auto patch on or off. Right-click a port, a processor, a
-  box, a screen or its whole group and pick Change fiber to move its
-  links to another fiber. Add a TAC, an MTP, an opticalCON or a Cat
-  snake right on the plan. A link whose two ends are on different
-  strands turns red, and a click on it says why. Barrels and the fiber
-  to them go on the pull list and in the binder's fiber pages, one
-  barrel for every strand through a location (LC duplex too), and one
-  coupler where an MTP or opticalCON meets another. Things stay where
-  you put them on the tab, and that is saved with the show, so every
-  computer draws it the same way.
+  its location, every fiber cable and barrel, and the breakout boxes
+  and screens they feed, in the strands' colors. Drag from an output to
+  a box input to patch it, drag through a location to put barrels on
+  the way, or patch a whole screen at once. New links run Duplex or
+  BiDi as you pick, or as each box is set. Turn on Auto patch and every
+  output that feeds a box runs to it by itself. On every processor with
+  breakout boxes, put either end of a link on a fiber, the output or
+  the box it feeds, and the other end goes on the same strands, with
+  Auto patch on or off. Right-click a port, a processor, a box, a
+  screen or its whole group and pick Change fiber to move its links to
+  another fiber. Add a TAC, an MTP, an opticalCON or a Cat snake right
+  on the plan. A link whose two ends are on different strands turns
+  red, and a click on it says why. Barrels and the fiber to them go on
+  the pull list and in the binder's fiber pages, one barrel for every
+  strand through a location (LC duplex too), and one coupler where an
+  MTP or opticalCON meets another. Things stay where you put them on
+  the tab, and that is saved with the show, so every computer draws it
+  the same way.
 - NEW: On the Fiber Plan tab, patch a whole run in one drag: from an
   output over each fiber and location on its way to its box. Hold still
   on a strand to pick that one. Each location has one + barrel: drag a

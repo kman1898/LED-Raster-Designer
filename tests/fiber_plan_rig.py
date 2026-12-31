@@ -258,6 +258,13 @@ def redrawn(page):
     page.wait_for_function("() => { const a = window.app; return a._fp.sig === a._fpSignature(); }")
 
 
+def plan(page, **what):
+    """The show's Fiber Plan record as a saved show would bring it."""
+    page.evaluate("""(what) => fetch('/api/project/fiber-plan', {method: 'PUT', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(what)})
+        .then(x => x.json()).then(d => { if (d.error) throw new Error(d.error); window.app.project.fiberPlan = d.fiberPlan; window.app.resetHistory('Fiber Plan test'); })""", what)
+    redrawn(page)
+
+
 def toast(page):
     return page.evaluate("() => (document.getElementById('app-toast-host') || {}).innerText || ''")
 

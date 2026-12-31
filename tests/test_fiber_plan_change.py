@@ -9,7 +9,7 @@ What this file pins, with real drags and right-clicks (fiber_plan_rig):
 * Auto patch on: every output that feeds a box runs to it, for a card
   processor, a one-box processor and a HELIOS with its switches at 10G and
   20G. An output let go on a fiber takes its box input along, and a box
-  input its output, one undo step each. Off, each end is its own.
+  input its output, one undo step each, with Auto patch on or off.
 * An unpatched link stays unpatched with Auto patch on, a box added later
   included, until it is run again.
 * The signal choice (As set | Duplex | BiDi) is not the switch.
@@ -100,11 +100,11 @@ def test_a_drop_with_auto_patch_on_takes_the_other_end_along(page):
     a, b = ids['cables']
     ports = outs(page)
     mode(page, 'bidi')
-    # off: each end its own
+    # off: both ends all the same
     drag(page, dot(ports[0][0]), bubble(a))
     assert ends(page)[ports[0][0]] == [a, [1]] and list(links(page)) == [ports[0][1]]
     drag(page, dot(ports[1][0]), bubble(a))
-    assert ends(page)[ports[1][0]] == [a, [2]] and list(links(page)) == [ports[0][1]]
+    assert ends(page)[ports[1][0]] == [a, [2]] and set(links(page)) == {ports[0][1], ports[1][1]} and on(page, ports[1][1]) == [a, [2]]
     undo(page)
     undo(page)
     auto(page)
