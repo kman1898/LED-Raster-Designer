@@ -24,6 +24,7 @@ from flask import Blueprint, g, request, jsonify
 import app
 import box_order
 import i18n
+import locked_hardware
 import log_diff
 import model_swap
 import processor_catalog as catalog
@@ -74,6 +75,14 @@ def _refuse_another_show():
                                              {'path': request.path})
 
 
+@processors_bp.before_request
+def _watch_locked_screens():
+    # A locked screen keeps what feeds it: _state refuses an edit that
+    # changes that (locked_hardware).
+    if request.method != 'GET':
+        locked_hardware.watch()
+
+
 # Two phones press at once, and the server answers requests on threads: a
 # strand marked, a swap and a check each read the links and write them back,
 # so one is finished before the next starts. Otherwise two links could move
@@ -85,6 +94,8 @@ def fiber_one_at_a_time(route):
     @functools.wraps(route)
     def run(*args, **kwargs):
         with _fiber_turn:
+            # (as the one before it left the show)
+            locked_hardware.watch()
             return route(*args, **kwargs)
     return run
 
@@ -576,6 +587,11 @@ def _state(status=200, extra=None):
         log_event('fiber_ends_followed', {'outputs': moved})
     # ...and the record of an output taken off a run goes with that run.
     catalog.settle_lifted_ends(app.current_project)
+    # ...and where any of it changed what a locked screen is on, none of it
+    # is done.
+    refused = locked_hardware.refusal()
+    if refused:
+        return refused
     app.current_project['is_pristine'] = False
     import routes_project
     routes_project.emit_project_edited()
