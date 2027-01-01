@@ -234,6 +234,42 @@ def test_a_restore_waits_for_a_save_it_was_not_told_of(e2e_server, pw_browser):
         ctx.close()
 
 
+def test_a_show_opened_right_after_another_keeps_its_own_screens(e2e_server, pw_browser):
+    """One show opened, then another before the echoes of the first one's
+    saves are in: they land once the page shows the second and before the
+    server was sent it, so both would keep the first one's screen."""
+    ctx, pg, errors = _open(pw_browser, e2e_server)
+    try:
+        sid = _mine(pg)
+        out = pg.evaluate("""async (id) => {
+            const a = window.app, settled = a._layerSavesSettled;
+            const show = (name) => { const p = JSON.parse(JSON.stringify(a.project, a._snapshotReplacer));
+                p.name = name; p.layers.find(l => l.id === id).name = name + ' wall'; return p; };
+            const one = show('First'), two = show('Second');
+            window.__hold.close();
+            await a._openProjectData(one);
+            await a._layerSavesSettled();
+            await new Promise(r => setTimeout(r, 400));
+            const held = window.__hold.held;
+            a._layerSavesSettled = async function () {
+                await settled.call(a);
+                delete a._layerSavesSettled;
+                window.__hold.open();
+            };
+            await a._openProjectData(two);
+            await a._layerSavesSettled();
+            await new Promise(r => setTimeout(r, 400));
+            const srv = await (await fetch('/api/project')).json();
+            const wall = (p) => [p.name, p.layers.find(l => l.id === id).name];
+            return { held, page: wall(a.project), server: wall(srv) };
+        }""", sid)
+        assert out['held'] > 0, 'nothing was held: the test proves nothing'
+        assert out['page'] == out['server'] == ['Second', 'Second wall'], out
+        assert errors == []
+    finally:
+        ctx.close()
+
+
 def test_the_single_cabinet_toggles_go_in_the_screens_order(e2e_server, pw_browser):
     """togglePanelHidden and togglePanelBlank post through the screen's
     order of writes (numbered, so the echo is known for the page's own) and
