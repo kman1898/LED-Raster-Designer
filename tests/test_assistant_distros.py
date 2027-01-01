@@ -2,35 +2,9 @@
 (assistant_areas/distros.py, assistant-distros.js), each called for real."""
 import json
 
-import pytest
-
-import assistant_link
 import assistant_power_rig as power
 import assistant_rig as rig
-from conftest import open_app
-
-
-@pytest.fixture(scope='module')
-def _guard(server_project_guard):
-    """Leave the shared server project the way this module found it."""
-
-
-@pytest.fixture(scope='module')
-def a(e2e_server, _guard):
-    yield rig.Assistant(e2e_server)
-    assistant_link.set_on(False)
-
-
-@pytest.fixture(scope='module')
-def page(pw_browser, e2e_server, a):
-    context = pw_browser.new_context(viewport={'width': 1500, 'height': 900})
-    p = context.new_page()
-    errors = []
-    p.on('pageerror', lambda e: errors.append(str(e)))
-    open_app(p, e2e_server)
-    yield p
-    assert errors == []
-    context.close()
+from assistant_power_rig import _guard, a, page  # noqa: F401 (the fixtures)
 
 
 def record(page, did):

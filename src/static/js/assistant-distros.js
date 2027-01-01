@@ -79,7 +79,8 @@ const HELD = ['_persistDistros', '_persistBoxPower', '_persistSupplyHarmonics', 
     'debouncedSaveState', '_flushPendingSaveState', '_takeStep', '_replanRecord', '_noteUnsavedState', '_watchRepack',
     'updateUI', 'renderLayers', 'loadLayerToInputs', 'renderHardwareDock', 'refreshSocaRuns', 'refreshDistroPanel',
     'refreshSplitterPanel', 'updatePowerLabelEditor', 'updatePowerCapacityDisplay', 'updatePortCapacityDisplay',
-    'syncCustomModeControls', '_rebuildAfterGesture', '_restateNaming', 'boxPowerRefreshViews', '_syncMirrorScreens', '_s3dFollowFooters'];
+    'syncCustomModeControls', 'updateCustomPowerUI', '_syncCustomFillReadout', '_notePowerRedraw', '_rebuildAfterGesture',
+    '_restateNaming', 'boxPowerRefreshViews', '_syncMirrorScreens', '_s3dFollowFooters'];
 
 // What the app says no with, whichever way it says it.
 function listen(app, said, trying) {
@@ -111,7 +112,10 @@ function listen(app, said, trying) {
             return new Promise(() => {});
         });
         put('_putLayer', () => new Promise(() => {}));
-        put('updateLayers', (layers, step = false, action = 'Update Layers') => { if (step) app.saveState(action); });
+        put('updateLayers', (layers, step = false, action = 'Update Layers') => {
+            app._circuitTailCache = null;
+            if (step) app.saveState(action);
+        });
         HELD.forEach(k => { if (typeof app[k] === 'function') put(k, () => (k === '_s3dFollowFooters' ? [] : undefined)); });
     }
     return () => own.forEach((desc, name) => { if (desc) Object.defineProperty(app, name, desc); else delete app[name]; });
@@ -283,7 +287,7 @@ export const lockedOn = (ctx, d) => ctx.allScreens.filter(l => ctx.app._layerLoc
 // The distros a change is for, as ctx.editable has the screens: one that
 // feeds a locked screen refuses the call where it is named, and is left out
 // where a * took it in.
-function editable(ctx, wanted) {
+export function editable(ctx, wanted) {
     const { all, exact } = named(ctx, ctx.app.getDistros(), wanted, 'distro', d => ctx.app.distroLabel(d));
     const held = all.map(d => [d, lockedOn(ctx, d)]).filter(([, by]) => by.length);
     if (held.some(([d]) => exact.has(d)) || (held.length && held.length === all.length)) {
