@@ -3,6 +3,7 @@
 (Help > Connect an assistant). The script is run by Node itself, over stdin
 and stdout, the way a program starts it, against the live server.
 """
+import http.server
 import io
 import json
 import os
@@ -230,13 +231,40 @@ def _settings(tmp_path, **changed):
 
 
 @needs_node
-def test_the_key_goes_nowhere_else(script, live, tmp_path):
+def test_the_key_goes_nowhere_else(script, live, tmp_path, monkeypatch):
     """Not to another computer's address, and not to a program that has the
-    port of an app that is gone."""
-    for changed in ({'url': 'http://192.0.2.7:8050/mcp'}, {'url': 'file:///etc/passwd'}, {'pid': 2 ** 22 + 1}):
+    port of an app that is gone. Every name leads to the one listener here,
+    so a request that is sent is seen."""
+    seen = []
+
+    class Listener(http.server.BaseHTTPRequestHandler):
+        def do_POST(self):
+            seen.append(self.headers['Host'].split(':')[0])
+            self.send_error(500)
+
+        def log_message(self, *_):
+            pass
+    server = http.server.ThreadingHTTPServer(('127.0.0.1', 0), Listener)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    names = tmp_path / 'names.js'
+    names.write_text("require('dns').lookup = (name, options, done) => (options && options.all\n"
+                     "    ? done(null, [{ address: '127.0.0.1', family: 4 }]) : done(null, '127.0.0.1', 4));\n")
+    monkeypatch.setenv('NODE_OPTIONS', f'--require "{names.as_posix()}"')
+
+    def ask(**changed):
         s = script(_settings(tmp_path, **changed))
-        text = s.ask('tools/call', {'name': 'get_screen', 'arguments': {}})['result']['content'][0]['text']
-        assert text.startswith('LED Raster Designer is not open.'), changed
+        return s.ask('tools/call', {'name': 'get_screen', 'arguments': {}})['result']['content'][0]['text']
+    here = f'http://%s:{server.server_port}/mcp'
+    try:
+        for changed in ({'url': here % 'elsewhere.example'}, {'url': here % '127.elsewhere.example'},
+                        {'url': 'file:///etc/passwd'}, {'url': here % 'localhost', 'pid': 2 ** 22 + 1}):
+            assert ask(**changed).startswith('LED Raster Designer is not open.'), changed
+            assert seen == [], changed
+        ask(url=here % 'localhost')
+        assert set(seen) == {'localhost'}
+    finally:
+        server.shutdown()
+        server.server_close()
 
 
 @needs_node

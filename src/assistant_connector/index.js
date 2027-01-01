@@ -50,7 +50,7 @@ function running(pid) {
 // The key is only ever sent to this computer itself.
 function onThisComputer(host) {
     const name = host.replace(/^\[|\]$/g, '');
-    if (name === 'localhost' || name === '::1' || /^127\./.test(name)) return true;
+    if (name === 'localhost' || name === '::1' || /^127(\.\d{1,3}){3}$/.test(name)) return true;
     return Object.values(os.networkInterfaces()).some(list => (list || []).some(a => a.address === name));
 }
 
