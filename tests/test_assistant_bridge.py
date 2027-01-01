@@ -267,9 +267,17 @@ ON_A_LOCKED_SCREEN = {
     'make_snakes': {'snakes': [{'ports': [{'on': 'Deck', 'ports': [1]}]}]},
     'update_snakes': {'updates': [{'snake': 'A', 'name': 'X'}]},
     'unsnake': {'snakes': ['A']},
+    'update_distros': {'distros': ['PD 1'], 'set': {'rating_a': 100}},
+    'delete_distros': {'distros': ['PD 1']},
+    'balance_distros': {'distros': ['PD 1']},
 }
-# These only add hardware nothing is plugged into: no screen is in reach.
-REACHES_NO_SCREEN = {'add_processors', 'add_cards'}
+# These reach no screen that is there: hardware, services, canvases, texts,
+# notes and beaches that are new or listed, and nothing a screen sits on (the
+# locked text, picture and beach are in test_assistant_layers.py and _beaches).
+ON_NO_SCREEN = {
+    'add_processors', 'add_cards', 'add_distro', 'add_service',
+    'update_services', 'delete_services',
+}
 # Refused only where the new box takes over a port a locked screen is on:
 # test_assistant_processors.py, test_hardware_that_feeds_a_locked_screen.
 TESTED_THERE = {'add_boxes'}
@@ -299,7 +307,7 @@ def test_every_changing_tool_refuses_a_locked_screen(page, a, show):
     changing = {t.name for t in assistant_tools.all_tools().values() if t.kind == 'change'}
     # (the fiber's need fiber: test_assistant_fiber.py has them refused)
     fiber = set(fiber_tools.ON_A_LOCKED_SCREEN) | fiber_tools.ON_NO_SCREEN | fiber_tools.TESTED_HERE
-    elsewhere = fiber | paper_tools.ON_NO_SCREEN | REACHES_NO_SCREEN | TESTED_THERE
+    elsewhere = fiber | paper_tools.ON_NO_SCREEN | ON_NO_SCREEN | TESTED_THERE
     assert changing - LOCKS - elsewhere == set(ON_A_LOCKED_SCREEN)
     plugged_into_the_roof(page, show[3])
     before = rig.show_json(page)
