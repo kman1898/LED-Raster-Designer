@@ -18,6 +18,7 @@ import pytest
 
 import app as app_module
 import assistant_bundle
+import assistant_finder
 import assistant_link
 import assistant_rig as rig
 import assistant_tools
@@ -53,10 +54,10 @@ def test_what_is_in_the_bundle():
     assert m['server']['type'] == 'node' and m['server']['entry_point'] in z.namelist()
     config = m['server']['mcp_config']
     assert config['command'] == 'node' and config['args'] == ['${__dirname}/' + m['server']['entry_point']]
-    assert [t['name'] for t in m['tools']] == list(assistant_tools.all_tools())
+    assert [t['name'] for t in m['tools']] == [t['name'] for t in assistant_tools.listed()]
     assert z.read(m['icon'])[:8] == b'\x89PNG\r\n\x1a\n'
     offline = json.loads(z.read('server/offline.json'))
-    assert offline['tools'] == assistant_tools.listed()
+    assert offline['tools'] == assistant_finder.listed(False) and offline['everyTool'] == assistant_finder.listed(True)
     assert offline['instructions'] and offline['modern'] + offline['legacy'] == list(mcp_server.SUPPORTED)
 
 
@@ -100,15 +101,18 @@ def test_the_package_check(e2e_server, monkeypatch, capsys):
     import assistant_smoke
     monkeypatch.setenv('LRD_ASSISTANT_FILE', assistant_link.file_path())
     assistant_link.set_on(False)
-    tools = assistant_tools.listed()
+    lists = {every: assistant_finder.listed(every) for every in (False, True)}
     areas = sorted({t.area for t in assistant_tools.all_tools().values()})
-    assert assistant_smoke.check(e2e_server, tools, areas) == []
-    assert f'the connector script: {len(tools)} tools' in capsys.readouterr().out and not assistant_link.is_on()
-    more = tools + [{'name': 'not_packed', 'description': ''}]
+    assert assistant_smoke.check(e2e_server, lists, areas) == []
+    said = capsys.readouterr().out
+    assert all(f'the connector script, {kind} list: {len(tools)} tools' in said for kind, tools in zip(('short', 'full'), lists.values()))
+    assert not assistant_link.is_on() and not assistant_link.every_tool()
+    more = {False: lists[False], True: lists[True] + [{'name': 'not_packed', 'description': ''}]}
     assert assistant_smoke.check(e2e_server, more, areas + ['gone']) == [
-        'the app: no not_packed', 'assistant-gone.js: 404', 'the connector file: no not_packed', 'the connector script: no not_packed']
+        'assistant-gone.js: 404', 'the app, full list: no not_packed', 'the connector file, full list: no not_packed',
+        'the connector script, full list: no not_packed']
     monkeypatch.setenv('LRD_ASSISTANT_FILE', os.path.join(SRC, 'nowhere.json'))
-    assert 'does not reach the app' in assistant_smoke.check(e2e_server, tools, areas)[0]
+    assert 'does not reach the app' in assistant_smoke.check(e2e_server, lists, areas)[0]
 
 
 def test_both_builds_run_the_package_check():
@@ -188,6 +192,7 @@ def live(e2e_server):
     assistant_link.set_on(True)
     yield e2e_server
     assistant_link.set_on(False)
+    assistant_link.set_every_tool(False)
     assistant_link.stopped()
 
 
@@ -197,7 +202,8 @@ def test_the_script_hands_requests_on(script, live):
     hello = s.ask('initialize', {'protocolVersion': '2025-06-18', 'capabilities': {}, 'clientInfo': {'name': 't', 'version': '1'}})
     assert hello['result']['protocolVersion'] == '2025-06-18'
     s.write({'jsonrpc': '2.0', 'method': 'notifications/initialized'})
-    assert [t['name'] for t in s.ask('tools/list')['result']['tools']] == list(assistant_tools.all_tools())
+    assert hello['result']['capabilities']['tools'] == {'listChanged': True}
+    assert [t['name'] for t in s.ask('tools/list')['result']['tools']] == [t['name'] for t in assistant_finder.listed(False)]
     # the live server answers, not the file in the bundle: it knows this error
     said = s.ask('tools/call', {'name': 'get_screen', 'arguments': {}})['result']
     assert said['isError'] and 'screen: missing' in said['content'][0]['text']
@@ -226,7 +232,9 @@ def test_with_the_app_closed_it_still_answers(script, tmp_path):
     s = script(missing)
     hello = s.ask('initialize', {'protocolVersion': '2099-01-01', 'capabilities': {}, 'clientInfo': {}})['result']
     assert hello['protocolVersion'] == mcp_server.LEGACY[0] and hello['instructions']
-    assert len(s.ask('tools/list')['result']['tools']) == len(assistant_tools.all_tools())
+    assert s.ask('tools/list')['result']['tools'] == assistant_finder.listed(False)
+    missing.write_text(json.dumps({'on': True, 'key': 'k' * 43, 'url': None, 'pid': None, 'every_tool': True}), encoding='utf-8')
+    assert s.ask('tools/list')['result']['tools'] == assistant_finder.listed(True)
     said = s.ask('tools/call', {'name': 'get_show', 'arguments': {}})['result']
     assert said['isError'] and said['content'][0]['text'].startswith('LED Raster Designer is not open.')
     got = s.ask('server/discover', meta=META)['result']
@@ -249,10 +257,30 @@ def test_turned_on_and_off_and_a_new_key_while_it_runs(script, live):
 
 
 @needs_node
+def test_a_program_hears_that_the_list_is_another(script, live):
+    """Told once for each time the person picks the other list, and for
+    nothing else the app writes down."""
+    s = script()
+    s.ask('initialize', {'protocolVersion': '2025-11-25', 'capabilities': {}, 'clientInfo': {'name': 't', 'version': '1'}})
+    assert len(s.ask('tools/list')['result']['tools']) == len(assistant_finder.listed(False))
+    for every in (True, False):
+        assistant_link.set_every_tool(every)
+        assert s.read(20) == {'jsonrpc': '2.0', 'method': 'notifications/tools/list_changed'}
+        assert s.ask('tools/list')['result']['tools'] == assistant_finder.listed(every)
+    assistant_link.new_key()
+    with pytest.raises(queue.Empty):
+        s.lines.get(timeout=3)
+    # a tool is called by its name, listed or not
+    assert 'screen: missing' in s.ask('tools/call', {'name': 'get_cabinets', 'arguments': {}})['result']['content'][0]['text']
+    assert s.close() == 0
+
+
+@needs_node
 def test_a_long_answer_is_whole_when_the_client_has_stopped_asking(script, live):
     """The input ends while the longest answer is on its way: all of it
     comes, and the script then ends by itself. (On macOS and Linux a pipe
     takes 64 KB at a time; Windows writes it all before it goes on.)"""
+    assistant_link.set_every_tool(True)
     s = script()
     s.write({'jsonrpc': '2.0', 'id': 1, 'method': 'tools/list', 'params': {'_meta': META}})
     s.p.stdin.close()
@@ -392,6 +420,20 @@ def test_the_window_turns_it_on_and_off(page, e2e_server):
     assert not assistant_link.is_on()
     page.keyboard.press('Escape')
     modal.wait_for(state='hidden')
+
+
+def test_the_window_picks_the_list_of_tools(page):
+    modal = _open(page)
+    modal.locator('#assistant-on').check()
+    every = modal.locator('#assistant-every-tool')
+    every.wait_for()
+    assert not every.is_checked() and not assistant_link.every_tool()
+    for on in (True, False):
+        with page.expect_response('**/api/assistant'):
+            every.set_checked(on)
+        assert assistant_link.every_tool() is on and every.is_checked() is on
+    with open(assistant_link.file_path(), encoding='utf-8') as fh:
+        assert json.load(fh)['every_tool'] is False
 
 
 def test_a_new_key_ends_the_old_one(page, e2e_server):

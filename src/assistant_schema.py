@@ -9,17 +9,18 @@ that says anything else is a mistake in the tool (check_schema, the tests).
 The pieces most tools share are below: naming screens, the `where` filter,
 dry_run, and a list's pages.
 
-A program reads every tool into every conversation, so what it is given is
-the schema in few words (brief): the shared pieces are explained once, in
-the instructions (assistant_guide.py), and the limits are left for the
-error that names them. A call is always held to the whole schema.
+A program reads every tool on its list into every conversation, so the list
+has the schema in few words (brief): the shared pieces are explained once,
+in the instructions (assistant_guide.py), and the limits are left for the
+error that names them. find_tools gives the whole one (full), and a call is
+always held to that.
 """
 import json
 import re
 
 _KNOWN = {'type', 'enum', 'properties', 'required', 'additionalProperties', 'items', 'minItems',
           'maxItems', 'minimum', 'maximum', 'minLength', 'maxLength', 'anyOf', 'description',
-          'title', 'default', 'examples', 'same_as'}
+          'title', 'default', 'examples', 'same_as', 'short'}
 _TYPES = {
     'string': lambda v: isinstance(v, str),
     'boolean': lambda v: isinstance(v, bool),
@@ -203,7 +204,7 @@ _SHORT = [
     (SCREENS, {'type': 'array', 'items': {'type': 'string'}}),
 ]
 # What a call is held to without the schema saying so first.
-_UNSAID = ('additionalProperties', 'minLength', 'maxLength', 'minItems', 'maxItems', 'same_as')
+_UNSAID = ('additionalProperties', 'minLength', 'maxLength', 'minItems', 'maxItems', 'same_as', 'short')
 # The instructions say it of everything.
 _BY_NAME = re.compile(r',? (?:each )?by (?:its )?(?:name or (?:its )?id|id or (?:its )?name)\b'
                       r'| \(name or id\)|, by name or id\b')
@@ -213,6 +214,28 @@ def same_as(piece, where):
     """The fields of `piece`, which the tool `where` lists in full: here a
     program is given their names."""
     return {**piece, 'same_as': where}
+
+
+def full(schema):
+    """The whole of it, every field and limit, by itself: what find_tools
+    gives."""
+    if not isinstance(schema, dict):
+        return schema
+    out = {k: v for k, v in schema.items() if k not in ('same_as', 'short')}
+    if 'properties' in out:
+        out['properties'] = {n: full(sub) for n, sub in out['properties'].items()}
+    if 'items' in out:
+        out['items'] = full(out['items'])
+    if 'anyOf' in out:
+        out['anyOf'] = [full(sub) for sub in out['anyOf']]
+    return out
+
+
+def _range_goes_without_saying(schema):
+    """No upper end anybody meets, and a lower one that is plain: 0 or 1,
+    or as far the other way. A range is listed whole or not at all."""
+    low, high = schema.get('minimum'), schema.get('maximum')
+    return (low is None or 0 <= low <= 1 or low <= -1000) and (high is None or high >= 200)
 
 
 def _words(name, text):
@@ -231,15 +254,16 @@ def brief(schema, name=''):
         return {'type': 'object', 'description': f"{_words(name, schema['description'])} {_SHORT[0][1]['description']}"}
     out = {k: v for k, v in schema.items() if k not in _UNSAID}
     if 'description' in out:
-        out['description'] = _words(name, out['description'])
+        out['description'] = _words(name, schema.get('short') or out['description'])
         if not out['description']:
             del out['description']
     if out.get('type') == REF['type']:
         out['type'] = 'string'              # an id is taken as text too
-    if out.get('minimum', 2) <= 1:
+    if _range_goes_without_saying(schema):
+        out.pop('minimum', None)
+        out.pop('maximum', None)
+    elif 0 <= out.get('minimum', 2) <= 1 and out['maximum'] != 1:
         del out['minimum']
-    if out.get('maximum', 0) >= 200:
-        del out['maximum']
     fields_ = out.get('properties') or {}
     if 'same_as' in schema:
         del out['properties']

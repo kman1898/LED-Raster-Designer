@@ -54,11 +54,17 @@ function onThisComputer(host) {
     return Object.values(os.networkInterfaces()).some(list => (list || []).some(a => a.address === name));
 }
 
+function settings() {
+    try {
+        const said = JSON.parse(fs.readFileSync(settingsFile(), 'utf8'));
+        return said && typeof said === 'object' ? said : null;
+    } catch (_) { return null; }
+}
+
 // { url, key }, or { why } it cannot be reached.
 function findApp() {
-    let said;
-    try { said = JSON.parse(fs.readFileSync(settingsFile(), 'utf8')); } catch (_) { said = null; }
-    if (!said || typeof said !== 'object') return { why: OFF };
+    const said = settings();
+    if (!said) return { why: OFF };
     if (!said.url || !running(said.pid)) return { why: CLOSED };
     if (said.on !== true || !said.key) return { why: OFF };
     let url;
@@ -139,7 +145,7 @@ function offline(msg, why) {
     }
     const about = { capabilities: OFFLINE.capabilities, instructions: OFFLINE.instructions };
     const lists = {
-        'tools/list': { tools: OFFLINE.tools },
+        'tools/list': { tools: (settings() || {}).every_tool === true ? OFFLINE.everyTool : OFFLINE.tools },
         'resources/list': { resources: OFFLINE.resources },
         'resources/templates/list': { resourceTemplates: [] },
         'prompts/list': { prompts: OFFLINE.prompts },
@@ -173,6 +179,24 @@ function say(message) {
     process.stdout.write(JSON.stringify(message) + '\n');
 }
 
+// The list of tools is another one once the person picks the short or the
+// full one in the app, or the app is updated: a client that opened with a
+// handshake is told. (The newer protocol asks again by itself: ttlMs.)
+const LOOK_MS = 1000;
+let listFor = null;
+const listNow = () => { const s = settings(); return s && `${s.version} ${s.every_tool === true}`; };
+
+function watchList() {
+    if (listFor === null) fs.watchFile(settingsFile(), { interval: LOOK_MS, persistent: false }, () => {
+        const now = listNow();
+        // (null: the file is being written, or the app was never set up)
+        if (now === null || now === listFor) return;
+        listFor = now;
+        say({ jsonrpc: '2.0', method: 'notifications/tools/list_changed' });
+    });
+    listFor = listNow() || '';
+}
+
 async function take(line) {
     let msg;
     try { msg = JSON.parse(line); } catch (_) {
@@ -198,7 +222,11 @@ async function take(line) {
     if (got.why || got.status === 401 || got.status === 403) answer = offline(msg, got.why || OFF);
     else if (got.body && (got.body.result || got.body.error)) answer = got.body.result ? { result: got.body.result } : { error: got.body.error };
     else answer = failure(-32603, 'The app gave no answer');
-    if (msg.method === 'initialize' && answer.result) settled = answer.result.protocolVersion;
+    if (msg.method === 'initialize' && answer.result) {
+        settled = answer.result.protocolVersion;
+        answer.result.capabilities = { ...answer.result.capabilities, tools: { listChanged: true } };
+        watchList();
+    }
     say({ jsonrpc: '2.0', id: msg.id, ...answer });
 }
 

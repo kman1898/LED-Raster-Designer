@@ -18,6 +18,7 @@ import urllib.request
 from concurrent.futures import Future
 
 import assistant_link
+import assistant_schema
 import assistant_tools
 from conftest import replaces_show
 
@@ -73,6 +74,26 @@ class Assistant:
                 future.set_exception(err)
         threading.Thread(target=run, daemon=True).start()
         return future
+
+
+class ByTheShortList(Assistant):
+    """One that goes by the list it was given: a tool that is not on it is
+    found in plain words (assistant_searches.py), and run as it is told."""
+
+    def __init__(self, url):
+        super().__init__(url)
+        self.listed = {t['name'] for t in self.request('tools/list')['result']['tools']}
+        self.found = {}
+
+    def result(self, name, args):
+        if name in self.listed:
+            return super().result(name, args)
+        if name not in self.found:
+            from assistant_searches import SEARCHES
+            got = super().result('find_tools', {'words': SEARCHES[name][0]})['structuredContent']
+            self.found[name] = [t for t in got['tools'] if t['name'] == name][0]
+        assert assistant_schema.problem(args, self.found[name]['inputSchema']) is None, (name, args)
+        return super().result(self.found[name]['call'], {'tool': name, 'arguments': args})
 
 
 def reset():

@@ -29,7 +29,8 @@ TOOLS = [
                 name=text('What the batch does, for the undo history: "Prepare the pull sheet".',
                           minLength=1, maxLength=80),
                 dry_run=DRY_RUN),
-         CHANGE, batch=False, idempotent=False, seconds=180.0),
+         # (a deletion may be one of them)
+         CHANGE, batch=False, idempotent=False, destructive=True, seconds=180.0),
     act('undo', 'Undo',
         "Take back the last steps of the undo history, the person's own included: look at get_history first. It "
         "stops at a step that locked a screen.",

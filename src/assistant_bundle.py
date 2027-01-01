@@ -13,6 +13,7 @@ import os
 import sys
 import zipfile
 
+import assistant_finder
 import assistant_guide
 import assistant_tools
 import mcp_server
@@ -72,7 +73,8 @@ def offline():
         'modern': list(mcp_server.MODERN), 'legacy': list(mcp_server.LEGACY),
         'serverInfo': mcp_server.server_info(), 'capabilities': mcp_server._capabilities(),
         'instructions': assistant_guide.INSTRUCTIONS,
-        'tools': assistant_tools.listed(), 'resources': assistant_guide.resources(),
+        # (the script reads which of the two the person wants)
+        'tools': assistant_finder.listed(False), 'everyTool': assistant_finder.listed(True), 'resources': assistant_guide.resources(),
         'prompts': assistant_guide.prompts(),
     }
 

@@ -12,7 +12,8 @@ WHERE A TOOL IS WRITTEN. One area is two files, and nothing else is touched:
                                               handler})
 
 Both are found by their name. Read app-assistant.js for what a handler is
-given and gives back.
+given and gives back. A new area has its line in assistant_finder.py, which
+has the short list of tools and the way to the rest.
 
 HOW A CALL RUNS. The arguments are held to the tool's schema here. Then the
 app's own page does the work with the actions a hand uses, because the rules,
@@ -116,11 +117,14 @@ def all_tools():
 
 
 def find(name):
-    return all_tools().get(name)
+    import assistant_finder
+    return all_tools().get(name) or assistant_finder.TOOLS.get(name)
 
 
 def listed():
-    return [t.listed() for t in all_tools().values()]
+    """tools/list, as the person has it: short, or every tool."""
+    import assistant_finder
+    return assistant_finder.listed(assistant_link.every_tool())
 
 
 # ── The page that is asked ────────────────────────────────────────────────
@@ -306,14 +310,22 @@ def _failed(message):
 def call(name, args):
     """Run a tool: the result of a tools/call. What goes wrong is said in
     the result, in words the assistant can act on."""
+    import assistant_finder
     from app import log_event
     tool = find(name)
     if _too_many():
         return _failed(f'More than {CALLS_A_MINUTE} calls in a minute. Wait a little, and use the '
                        'tools that take a list or a filter, or run_batch.')
-    why = refusal(tool, args)
+    why, by = refusal(tool, args), {}
+    if not why and name in assistant_finder.RUNS:
+        # from here on it is the call of that tool, as if it was made directly
+        by = {'by': name}
+        inner, why = assistant_finder.through(name, args)
+        if not why:
+            tool, name, args = inner, inner.name, args.get('arguments') or {}
+            why = refusal(tool, args)
     if why:
-        log_event('assistant_call_refused', {'tool': name, 'why': why}, area='app')
+        log_event('assistant_call_refused', {'tool': name, 'why': why, **by}, area='app')
         return _failed(why)
     started = time.monotonic()
     if tool.run is not None:
@@ -327,7 +339,7 @@ def call(name, args):
         answer = ask_page(payload, tool.seconds)
     out = _result(answer)
     log_event('assistant_call', {
-        'tool': name, 'fields': sorted(args), 'ms': int((time.monotonic() - started) * 1000),
+        'tool': name, **by, 'fields': sorted(args), 'ms': int((time.monotonic() - started) * 1000),
         **({'steps': [s['tool'] for s in args['calls']][:40]} if name == 'run_batch' else {}),
         **({'error': out['content'][0]['text'][:300]} if out.get('isError') else {}),
     }, area='app')

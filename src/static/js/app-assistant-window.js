@@ -26,7 +26,7 @@ class _AssistantWindow {
         }, ASK_AGAIN_MS);
     }
 
-    // Reads the connection, or changes it ({on} or {new_key}); null and said
+    // Reads the connection, or changes it ({on}, {every_tool} or {new_key}); null and said
     // when the app would not (a page on another computer).
     async _assistantState(change = null, quiet = false) {
         try {
@@ -57,6 +57,11 @@ class _AssistantWindow {
             const state = await this._assistantState({ on: box.checked });
             if (state) this._showAssistantState(state); else box.checked = !box.checked;
         });
+        el('assistant-every-tool').addEventListener('change', async (e) => {
+            const box = e.target;
+            const state = await this._assistantState({ every_tool: box.checked });
+            if (state) this._showAssistantState(state); else box.checked = !box.checked;
+        });
         el('assistant-save').onclick = () => this.saveAssistantConnector();
         el('assistant-new-key').onclick = async () => {
             const yes = await this.appAsk({
@@ -83,6 +88,7 @@ class _AssistantWindow {
 
     _showAssistantState(state) {
         el('assistant-on').checked = state.on;
+        el('assistant-every-tool').checked = state.every_tool;
         el('assistant-set-up').style.display = state.on ? '' : 'none';
         const last = state.on && state.last;
         const name = (last && last.name) || _t('An assistant');

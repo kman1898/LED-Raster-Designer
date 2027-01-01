@@ -7,12 +7,13 @@ release.yml runs this against the packaged app its smoke test started:
 It turns the connection on, connects with the key, and proves the package
 has what the source has, where a file left out would show nowhere else:
 
-* every tool of every area (src/assistant_areas), word for word;
+* the short list of tools and the full one, every tool of every area
+  (src/assistant_areas), word for word;
 * each area's page file (src/static/js/assistant-<area>.js);
 * the connector file with its script, its icon and the same tools in it,
   and, where there is Node, that script run as a program runs it.
 
-The connection is off again after it. Exit 1 and a line for each thing that
+The connection is off again after it, and the list the short one. Exit 1 and a line for each thing that
 is missing. tests/test_assistant_connector.py runs it against the source on every
 CI run, so it cannot drift from the app.
 """
@@ -65,12 +66,13 @@ def by_the_script(connector):
     return {a.get('id'): a.get('result') for a in map(json.loads, out.stdout.decode('utf-8').splitlines())}
 
 
-def check(base, tools, areas):
-    """[what is missing] from the app at `base`, next to `tools` (as
-    tools/list has them) and the names of the areas."""
+def check(base, lists, areas):
+    """[what is missing] from the app at `base`, next to `lists` ({False:
+    the short list of tools, True: every tool}) and the names of the areas."""
     wrong = []
 
-    def same(name, got):
+    def same(name, every, got):
+        name, tools = f'{name}, {"full" if every else "short"} list', lists[every]
         got = {t['name']: t for t in got}
         for t in tools:
             if t['name'] not in got:
@@ -84,14 +86,6 @@ def check(base, tools, areas):
         wrong.append(f'the connection is not off to begin with: {status}')
     key = json.loads(ask(f'{base}/api/assistant', {'on': True})[1])['key']
     try:
-        answers = {}
-        for m in messages():
-            status, body = ask(f'{base}/mcp', m, key)
-            if status != 200:
-                wrong.append(f'{m["method"]}: {status} {body[:200]!r}')
-                return wrong
-            answers[m['id']] = json.loads(body)['result']
-        same('the app', answers[2]['tools'])
         for area in areas:
             status, body = ask(f'{base}/static/js/assistant-{area}.js')
             if status != 200 or b'export const tools' not in body:
@@ -101,24 +95,38 @@ def check(base, tools, areas):
         names = set(connector.namelist())
         wrong.extend(f'the connector file has no {n}' for n in ('manifest.json', 'server/index.js', 'server/offline.json', 'icon.png', 'LICENSE')
                      if n not in names)
-        same('the connector file', json.loads(connector.read('server/offline.json'))['tools'])
-        by_script = by_the_script(connector)
-        if by_script is None:
-            print('the connector script: no Node here to run it')
-        else:
-            same('the connector script', by_script[2]['tools'])
-            # (it found the running app, and its key, by itself)
-            if by_script[3] != answers[3]:
+        offline = json.loads(connector.read('server/offline.json'))
+        for every in (False, True):
+            ask(f'{base}/api/assistant', {'every_tool': every})
+            answers = {}
+            for m in messages():
+                status, body = ask(f'{base}/mcp', m, key)
+                if status != 200:
+                    wrong.append(f'{m["method"]}: {status} {body[:200]!r}')
+                    return wrong
+                answers[m['id']] = json.loads(body)['result']
+            same('the app', every, answers[2]['tools'])
+            same('the connector file', every, offline['everyTool' if every else 'tools'])
+            by_script = by_the_script(connector)
+            if by_script is None:
+                print('the connector script: no Node here to run it')
+            elif by_script[3] != answers[3]:
+                # (it finds the running app, and its key, by itself)
                 wrong.append(f'the connector script does not reach the app: {str(by_script[3])[:200]}')
+            else:
+                same('the connector script', every, by_script[2]['tools'])
     finally:
+        ask(f'{base}/api/assistant', {'every_tool': False})
         ask(f'{base}/api/assistant', {'on': False})
     return wrong
 
 
 def main():
     sys.path.insert(0, os.path.join(ROOT, 'src'))
+    import assistant_finder
     import assistant_tools
-    wrong = check(sys.argv[1].rstrip('/'), assistant_tools.listed(), sorted({t.area for t in assistant_tools.all_tools().values()}))
+    lists = {every: assistant_finder.listed(every) for every in (False, True)}
+    wrong = check(sys.argv[1].rstrip('/'), lists, sorted({t.area for t in assistant_tools.all_tools().values()}))
     for line in wrong:
         print(f'MISSING: {line}')
     return 1 if wrong else 0

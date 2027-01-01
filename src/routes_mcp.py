@@ -119,7 +119,7 @@ def _address():
 def _state():
     on = assistant_link.is_on()
     return {'ok': True, 'on': on, 'url': _address(), 'key': assistant_link.key() if on else None,
-            'last': assistant_tools.last_client()}
+            'every_tool': assistant_link.every_tool(), 'last': assistant_tools.last_client()}
 
 
 @mcp_bp.route('/api/assistant', methods=['GET'])
@@ -129,7 +129,7 @@ def assistant_state():
 
 @mcp_bp.route('/api/assistant', methods=['POST'])
 def assistant_set():
-    """{"on": true or false}, or {"new_key": true}."""
+    """{"on": true or false}, {"every_tool": true or false} or {"new_key": true}."""
     data = request.get_json(silent=True)
     data = data if isinstance(data, dict) else {}
     if isinstance(data.get('on'), bool):
@@ -139,6 +139,9 @@ def assistant_set():
                                    request.environ.get('SERVER_PORT'), request.is_secure)
         written = assistant_link.set_on(data['on'])
         log_event('assistant_on' if data['on'] else 'assistant_off', {'written': written})
+    elif isinstance(data.get('every_tool'), bool):
+        written = assistant_link.set_every_tool(data['every_tool'])
+        log_event('assistant_every_tool', {'every': data['every_tool'], 'written': written})
     elif data.get('new_key') is True:
         written = assistant_link.new_key()
         log_event('assistant_new_key', {'written': written})

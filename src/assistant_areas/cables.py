@@ -6,10 +6,14 @@ from assistant_tools import change, read
 KINDS = ('data', 'data_snake', 'power_in', 'power_multi', 'power_circuit', 'fiber', 'processor_patch', 'box_patch',
          'fan_out')
 KIND_WORDS = (
-    'The guide has what each kind is.')
+    "data: a port's home run, its extension where it rides a snake, or the one Cat cable to a breakout box. "
+    "data_snake: a snake of several ports. power_in: the cable that feeds a distro. power_multi: a multi's home run "
+    "from its distro. power_circuit: a circuit's own cable. fiber: a fiber cable or a Cat snake from a processor to "
+    'breakout boxes. processor_patch and box_patch: the short patch cables between an MTP breakout and the '
+    'processor, or the breakout box. fan_out: the fan-out or duplex patch of a TAC at the breakout box.')
 PICK = {
     'kinds': {'type': 'array', 'items': one_of('A kind of cable.', *KINDS), 'minItems': 1, 'maxItems': len(KINDS),
-              'description': 'Only these kinds. ' + KIND_WORDS},
+              'description': 'Only these kinds. ' + KIND_WORDS, 'short': 'Only these kinds. The guide has what each is.'},
     'name': text('Only the cables whose name fits; * stands for any letters: "MTP *".', minLength=1, maxLength=200),
     'screens': {**SCREENS, 'description': 'Only the cables that feed these screens, by name or id.'},
     'where': {**WHERE, 'description': 'Only the cables that feed the screens this takes.'},

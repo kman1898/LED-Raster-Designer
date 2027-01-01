@@ -6,13 +6,14 @@ Off until the person turns it on (Help > Connect an assistant). What is kept
 is one small file in the launcher's settings folder, assistant.json:
 
     {"on": true, "key": "...", "url": "http://127.0.0.1:8050/mcp",
-     "pid": 1234, "version": "1.8.0"}
+     "pid": 1234, "version": "1.8.0", "every_tool": false}
 
 The connector script (assistant_connector/server/index.js) reads the same
 file before every request, so an app started again, on another port even,
 just works. The key outlives a restart and turning the connection off, so a
 program set up once stays set up; New key ends it for every one of them.
-The key is never logged and never goes to a page on another computer
+every_tool: the person wants every tool on the list a program is given, not
+the short one (assistant_finder.py). The key is never logged and never goes to a page on another computer
 (routes_mcp).
 """
 import atexit
@@ -27,7 +28,7 @@ FILE_NAME = 'assistant.json'
 FILE = None            # the tests' own; None: in the launcher's settings folder
 
 _lock = threading.RLock()
-_state = None          # {'on', 'key'}, read from the file once
+_state = None          # {'on', 'key', 'every_tool'}, read from the file once
 _serving = {'url': None}
 # What "Allow until I quit" was answered to, this run of the app only.
 _allowed = set()
@@ -56,7 +57,8 @@ def _load():
             data = _read()
             key = data.get('key')
             _state = {'on': data.get('on') is True and bool(key),
-                      'key': key if isinstance(key, str) and len(key) >= 32 else None}
+                      'key': key if isinstance(key, str) and len(key) >= 32 else None,
+                      'every_tool': data.get('every_tool') is True}
             if not _state['key']:
                 _state['on'] = False
         return _state
@@ -67,7 +69,8 @@ def _write():
     can hold it on Windows, so it is tried a few times."""
     from updater import get_current_version
     data = {'on': _load()['on'], 'key': _load()['key'], 'url': _serving['url'],
-            'pid': os.getpid() if _serving['url'] else None, 'version': get_current_version()}
+            'pid': os.getpid() if _serving['url'] else None, 'version': get_current_version(),
+            'every_tool': _load()['every_tool']}
     target = file_path()
     try:
         # only this person's own account may read the key
@@ -100,6 +103,17 @@ def is_on():
 
 def key():
     return _load()['key']
+
+
+def every_tool():
+    return _load()['every_tool']
+
+
+def set_every_tool(every):
+    """List every tool, or the short list. True when it was written down."""
+    with _lock:
+        _load()['every_tool'] = bool(every)
+        return _write()
 
 
 def key_matches(sent):

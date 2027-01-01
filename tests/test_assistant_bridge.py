@@ -9,6 +9,7 @@ import re
 import pytest
 
 import app as app_module
+import assistant_finder
 import assistant_link
 import assistant_schema
 import assistant_tools
@@ -389,7 +390,9 @@ def test_every_changing_tool_refuses_a_locked_screen(page, a, show):
     plugged_into_the_roof(page, show[3])
     before = rig.show_json(page)
     for name, args in ON_A_LOCKED_SCREEN.items():
-        for said in (a.refused(name, **args), a.refused('run_batch', calls=[{'tool': name, 'arguments': args}])):
+        by = assistant_finder.run_with(assistant_tools.find(name))
+        for said in (a.refused(name, **args), a.refused('run_batch', calls=[{'tool': name, 'arguments': args}]),
+                     a.refused(by, tool=name, arguments=args)):
             assert re.search(r'Roof is locked\.', said), (name, said)
             assert 'Nothing was changed' in said and 'only if they ask' in said, (name, said)
     assert rig.show_json(page) == before and rig.steps(page) == []

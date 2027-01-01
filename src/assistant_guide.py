@@ -13,6 +13,8 @@ screens made of panels, their data and power cables, fiber, and the crew's paper
 works on the show that is open in the app right now, and the person sees each change as it lands.
 
 - Start with get_show, then list_screens. Read the guide (resource lrd://guide) for how the parts fit together.
+- If no tool on your list does what you need, find_tools finds it by plain words ("name circuits") and gives its \
+whole definition. Run it with the tool its `call` names; nothing else about it is different.
 - Everything is named by its name ("SL 1") or its id. If a name fits several, the error lists them.
 - Work in bulk: send a list, or `where`, a filter: {"name": "SL *"} (* is any letters), group, canvas, processor, \
 distro, locked, visible; {} is every screen. run_batch makes several calls one change.

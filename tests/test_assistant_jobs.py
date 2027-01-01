@@ -65,7 +65,10 @@ def took(answer, n=None):
     return answer
 
 
-def test_a_show_from_nothing_and_back(page, a, tmp_path):
+def test_a_show_from_nothing_and_back(page, a, e2e_server, tmp_path):
+    """By a program that has the short list: every tool that is not on it is
+    found in plain words and run as it is told (assistant_finder.py)."""
+    a = rig.ByTheShortList(e2e_server)
     rig.reset()
     show_file.reset()
     rig.make_screens(page, [{'name': 'Old'}])
@@ -143,6 +146,8 @@ def test_a_show_from_nothing_and_back(page, a, tmp_path):
     assert rig.steps(page) == [] and whole(page) == empty
     a.call('redo', steps=len(steps))
     assert a.call('list_cables', missing_length=True)['total'] == 0 and a.call('check_data')['problems'] == []
+
+    assert len(a.found) > 20 and {t['call'] for t in a.found.values()} >= {'use_read_tool', 'use_change_tool', 'use_delete_tool'}
 
 
 def test_the_same_to_many_at_once(page, a):
