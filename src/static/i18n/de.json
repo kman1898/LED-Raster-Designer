@@ -1443,6 +1443,7 @@
   "Delete {name} (after the barrel)": "{name} löschen (nach der Kupplung)",
   "Delete {name} (before the barrel)": "{name} löschen (vor der Kupplung)",
   "Delete {name} (this jump)": "{name} löschen (dieses Teilstück)",
+  "Delete {n} screen: {names}? || Delete {n} screens: {names}?": {"one": "{n} Screen löschen: {names}?", "other": "{n} Screens löschen: {names}?"},
   "Deleted preset \"{name}\".": "Preset „{name}“ gelöscht.",
   "Deleted {name}. Undo brings it back.": "{name} gelöscht. Rückgängig holt es zurück.",
   "Depth as a percent of width cannot be negative.": "Die Tiefe in Prozent der Breite darf nicht negativ sein.",

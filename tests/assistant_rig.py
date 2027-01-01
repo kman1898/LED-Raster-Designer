@@ -96,7 +96,6 @@ MAKE = replaces_show("""async ([specs, distros]) => {
     const app = window.app;
     app.project = await j('GET', '/api/project');
     app.dedupeProjectLayers('assistant_rig');
-    app.loadClientSideProperties({skipPreferences: true});   // as a show that is opened
     app.selectedLayerIds = new Set(); app.currentLayer = null;
     await app.refreshProcessors();
     app.renderLayers();

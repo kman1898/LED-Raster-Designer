@@ -1443,6 +1443,7 @@
   "Delete {name} (after the barrel)": "Supprimer {name} (après le coupleur)",
   "Delete {name} (before the barrel)": "Supprimer {name} (avant le coupleur)",
   "Delete {name} (this jump)": "Supprimer {name} (ce tronçon)",
+  "Delete {n} screen: {names}? || Delete {n} screens: {names}?": {"one": "Supprimer {n} écran : {names} ?", "other": "Supprimer {n} écrans : {names} ?", "many": "Supprimer {n} d'écrans : {names} ?"},
   "Deleted preset \"{name}\".": "Preset « {name} » supprimé.",
   "Deleted {name}. Undo brings it back.": "{name} supprimé. Annuler l'action le ramène.",
   "Depth as a percent of width cannot be negative.": "La profondeur en pourcentage de la largeur ne peut pas être négative.",

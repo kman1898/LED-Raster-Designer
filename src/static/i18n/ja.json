@@ -1443,6 +1443,7 @@
   "Delete {name} (after the barrel)": "{name}を削除（中継アダプターの後ろ側）",
   "Delete {name} (before the barrel)": "{name}を削除（中継アダプターの手前側）",
   "Delete {name} (this jump)": "{name}を削除（この区間）",
+  "Delete {n} screen: {names}? || Delete {n} screens: {names}?": {"other": "{n}面のスクリーンを削除しますか: {names}"},
   "Deleted preset \"{name}\".": "プリセット「{name}」を削除しました。",
   "Deleted {name}. Undo brings it back.": "{name}を削除しました。「元に戻す」で戻ります。",
   "Depth as a percent of width cannot be negative.": "幅に対する奥行きの%は負の値にできません。",
