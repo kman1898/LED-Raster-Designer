@@ -2,7 +2,7 @@
 // corners and lock positions. Written as app-assistant.js says. An angle here
 // has the sign the person sees under Angles: minus turns the pixels closer
 // together. The app keeps it the other way around.
-import { count, pick, same } from './app-assistant-hand.js';
+import { count, pick, same, worked } from './app-assistant-hand.js';
 
 const turned = (a) => Math.round(-a * 1000) / 1000 || 0;
 const ENTRY = { percent: 'percent', degrees: 'degrees', radius_m: 'radius' };
@@ -23,13 +23,6 @@ function freeWalls(ctx, layers) {
     const held = list.flatMap(w => w.all).filter(l => l.locked);
     if (held.length) ctx.refuseLocked(held);
     return list;
-}
-
-// A curve is worked out beside the page, then drawn.
-async function worked(ctx) {
-    await ctx.settled();
-    while (ctx.app.riggingCurveBusy()) await new Promise(r => setTimeout(r, 20));
-    await ctx.settled();
 }
 
 const settingsOf = (ctx, w) => (w.row ? ctx.app._curveRowSettings(w.row) : ctx.app.riggingCurveOf(w.layer));

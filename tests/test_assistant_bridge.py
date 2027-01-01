@@ -301,6 +301,8 @@ ON_A_LOCKED_SCREEN = {
     'set_angles': {'screen': 'Roof', 'angles': [{'after_panel': 1, 'degrees': 5}]},
     'set_corners': {'screen': 'Roof', 'corners': [{'at': 2.5, 'turn': 'interior'}]},
     'set_lock_positions': {'screens': ['Roof'], 'degrees': [5]},
+    'set_header_footer': {'screens': ['Roof'], 'bars': 'auto'},
+    'lay_bars': {'screen': 'Roof', 'bars': [{'from_panel': 1, 'size': 2}]},
 }
 # These reach no screen that is there: hardware, services, canvases, texts,
 # notes and beaches that are new or listed, and nothing a screen sits on (the
