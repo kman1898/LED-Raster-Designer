@@ -198,7 +198,8 @@ function holdApp(app) {
 export function trial(ctx, work, look) {
     const app = ctx.app, project = app.project, view = window.canvasRenderer;
     const said = heard(true);
-    const back = [holdApp(app), app._holdPowerRecords(),
+    const order = project.distros;              // (a new order is a new list)
+    const back = [holdApp(app), app._holdPowerRecords(), () => { project.distros = order; },
         hold(project, k => ['layers', 'distros', 'pullSheetEdits'].includes(k)),
         ...project.layers.map(l => hold(l, k => k.startsWith('power') || k === 'panels' || k === 'imageData'))];
     const hear = listen(app, said, true);
@@ -633,6 +634,21 @@ export const tools = {
             },
             work: (said) => jobs.forEach(j => setUp(ctx, said, j.id, j.values)),
             look: seeDistros(app), items: distroItems, count: (items) => items.filter(i => i.distro).length, refused,
+        });
+    },
+
+    order_distros(args, ctx) {
+        const app = ctx.app;
+        const ids = args.distros.map(w => distroOf(ctx, w).id);
+        const twice = ids.find((id, i) => ids.indexOf(id) !== i);
+        if (twice) ctx.refuse(`${app.distroLabel(app.getDistros().find(d => d.id === twice))} is in the list twice.`);
+        return planned(ctx, {
+            label: 'Reorder distros',
+            work: () => ids.forEach((id, i) => app._dockReorderDistros(id, i)),
+            look: () => new Map(app.getDistros().map((d, i) => [d.id, { name: app.distroLabel(d), place: i + 1 }])),
+            count: (items) => items.filter(i => i.distro).length,
+            items: (was, now) => [...now].filter(([id, d]) => d.place !== was.get(id).place)
+                .map(([id, d]) => ({ distro: id, name: d.name, place: [was.get(id).place, d.place] })),
         });
     },
 

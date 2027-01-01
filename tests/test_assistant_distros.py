@@ -252,3 +252,25 @@ def test_balancing_goes_around_a_locked_screen(page, a):
     assert back['refused'] == [held] and roof_now() == was
     # the person is shown no error for what was left alone as it should be
     assert page.evaluate("() => { delete window.app._toast; return window.__said.filter(m => /locked/.test(m)); }") == []
+
+
+def test_putting_the_distros_in_order(page, a):
+    """The list is what comes first; the rest follows as it was, and what is
+    plugged in, a locked screen's too, stays as it is."""
+    sl, sr, roof = power.build(page, plugged=True)
+    before = power.whole(page)
+    was = [power.circuits(page, s) for s in (sl, sr, roof)]
+    got = power.do(page, a, 'order_distros', distros=['PD 3'])
+    assert got['step'] == 'Assistant: Reorder distros' and got['changed'] == 3
+    assert got['items'] == [{'distro': 'd3', 'name': 'PD 3', 'place': [3, 1]}, {'distro': 'd1', 'name': 'PD 1', 'place': [1, 2]},
+                            {'distro': 'd2', 'name': 'PD 2', 'place': [2, 3]}]
+    assert [d['id'] for d in server_distros(page)] == ['d3', 'd1', 'd2']
+    assert [d['name'] for d in a.call('list_distros')['distros']] == ['PD 3', 'PD 1', 'PD 2']
+    assert [power.circuits(page, s) for s in (sl, sr, roof)] == was
+    power.do(page, a, 'order_distros', distros=['PD 2', 'd1', 'PD 3'])
+    assert [d['id'] for d in server_distros(page)] == ['d2', 'd1', 'd3']
+    assert a.call('order_distros', distros=['PD 2', 'PD 1'])['changed'] == 0       # that order already
+    assert 'PD 1 is in the list twice' in a.refused('order_distros', distros=['PD 1', 'd1'])
+    page.evaluate("() => window.app.undo()")
+    power.same_after_undo(page, before)
+    assert [d['id'] for d in server_distros(page)] == ['d1', 'd2', 'd3']
