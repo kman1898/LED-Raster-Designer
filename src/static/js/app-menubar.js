@@ -235,6 +235,7 @@ class _MenuBar {
             'preferences-modal': 'preferences-cancel',
             'export-modal': 'export-cancel',
             'about-modal': 'about-close',
+            'assistant-modal': 'assistant-close',
             'shortcuts-modal': 'shortcuts-close',
             'logs-modal': 'logs-close',
             'whatsnew-modal': 'whatsnew-close',
@@ -742,6 +743,9 @@ class _MenuBar {
                 break;
             case 'keyboard-shortcuts':
                 this.openShortcutsModal();
+                break;
+            case 'connect-assistant':
+                this.openAssistantWindow();
                 break;
             case 'show-logs':
                 this.openLogsModal();

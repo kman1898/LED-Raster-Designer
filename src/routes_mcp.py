@@ -19,6 +19,7 @@ import json
 
 from flask import Blueprint, Response, jsonify, request
 
+import assistant_bundle
 import assistant_link
 import assistant_tools
 import i18n
@@ -142,6 +143,14 @@ def assistant_set():
     else:
         return jsonify({'ok': False, 'error': i18n.say('Nothing to change was sent.')}), 400
     return jsonify({**_state(), 'written': written})
+
+
+@mcp_bp.route('/api/assistant/connector', methods=['GET'])
+def assistant_connector():
+    """The connector file, made now (assistant_bundle.py)."""
+    body = assistant_bundle.build()
+    log_event('assistant_connector_made', {'bytes': len(body)})
+    return Response(body, mimetype='application/zip', headers={'Cache-Control': 'no-store'})
 
 
 @mcp_bp.route('/api/assistant/answer', methods=['POST'])

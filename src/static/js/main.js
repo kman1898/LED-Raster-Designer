@@ -107,6 +107,7 @@ import './app-network.js';
 import './app-model-swap.js';
 // What an assistant on this computer asks of the show.
 import './app-assistant.js';
+import './app-assistant-window.js';
 import { registerGlobalClientLogging, sendClientLog, installFieldGuard } from './helpers.js';
 
 document.addEventListener('DOMContentLoaded', () => {

@@ -185,6 +185,7 @@
                 <div id="language-submenu" class="menu-submenu menu-checks"></div>
             </div>
             <div class="menu-divider"></div>
+            <div class="menu-option" data-action="connect-assistant" data-label="Connect an assistant…"></div>
             <div class="menu-option" data-action="keyboard-shortcuts" data-label="Keyboard Shortcuts"></div>
             <div class="menu-option" data-action="show-logs" data-label="Show Logs…"></div>
             <div class="menu-option" data-action="check-updates" data-label="Check for Updates…"></div>
@@ -4799,6 +4800,45 @@
                 </div>
                 <button id="logs-close" class="btn" style="background: #3a3a3a; padding: 6px 16px;">Close</button>
             </div>
+        </div>
+    </div>
+
+    <!-- Help > Connect an assistant (app-assistant-window.js): turns on the
+         app's MCP address for programs on this computer, saves the
+         connector file, and shows what a program set up by hand needs. -->
+    <div id="assistant-modal" class="modal" style="display: none;">
+        <div class="modal-content as-modal" role="dialog" aria-modal="true" aria-labelledby="assistant-title">
+            <h2 id="assistant-title">Connect an assistant</h2>
+            <div class="as-body">
+                <p>Let an assistant on this computer, such as Claude, read and change the show you have open. You see each change as it happens, and Undo takes it back.</p>
+                <label class="as-switch"><input type="checkbox" id="assistant-on"><span>Let an assistant connect</span></label>
+                <div id="assistant-status" class="as-status" role="status"></div>
+                <div id="assistant-set-up">
+                    <section>
+                        <h3>Claude on this computer</h3>
+                        <p>Save the connector file, then open it. Claude asks to install it, and that is all. After an update of this app, save it and open it again.</p>
+                        <button type="button" class="btn btn-primary" id="assistant-save">Save connector file…</button>
+                    </section>
+                    <section>
+                        <h3>Another program</h3>
+                        <p>Give it this address and key, or run the command.</p>
+                        <div class="as-row"><label for="assistant-url">Address</label><input type="text" id="assistant-url" readonly><button type="button" class="btn" data-assistant-copy="assistant-url">Copy</button></div>
+                        <div class="as-row"><label for="assistant-key">Key</label><input type="password" id="assistant-key" readonly autocomplete="off"><button type="button" class="btn" data-assistant-copy="assistant-key">Copy</button></div>
+                        <div class="as-row"><label for="assistant-command">Command</label><input type="password" id="assistant-command" readonly autocomplete="off"><button type="button" class="btn" data-assistant-copy="assistant-command">Copy</button></div>
+                        <div class="as-row"><span></span><div><button type="button" class="btn" id="assistant-show-key">Show key</button> <button type="button" class="btn" id="assistant-new-key">New key…</button></div></div>
+                    </section>
+                    <section>
+                        <h3>What it may do</h3>
+                        <ul>
+                            <li>Read and change the show that is open, one undo step at a time.</li>
+                            <li>It never changes a locked screen, and is told to unlock one only when you ask for it.</li>
+                            <li>It asks you here before it saves over a file, opens another show or deletes anything.</li>
+                            <li>It reaches nothing else on this computer, and nothing on another computer reaches it.</li>
+                        </ul>
+                    </section>
+                </div>
+            </div>
+            <div class="as-foot"><button type="button" id="assistant-close" class="btn">Close</button></div>
         </div>
     </div>
 

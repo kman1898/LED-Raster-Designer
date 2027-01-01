@@ -133,6 +133,8 @@ a = Analysis(
         (os.path.join('..', 'LICENSE'), '.'),  # repo-root LICENSE, served by /api/license (Help > License)
         (os.path.join('..', 'THIRD-PARTY-NOTICES'), '.'),  # served by /api/third-party-notices (Help > License)
         ('launcher_window.html', '.'),  # splash/control window UI
+        ('assistant_connector', 'assistant_connector'),  # the connector file's script (assistant_bundle.py)
+        ('icon.png', '.'),  # the connector file's icon
         (certifi.where(), 'certifi'),
     ] + ([('BUILD_TAG.txt', '.')] if os.path.exists(os.path.join(BASE_DIR, 'BUILD_TAG.txt')) else [])  # beta builds only (release.yml)
       + collect_data_files('webview'),  # pywebview bridge/runtime data files
