@@ -62,7 +62,7 @@ AREAS = {
     'fiber': 'Fiber cables and Cat snakes: add, change, copy and delete them, and bad strands.',
     'patch': 'Patch links onto fiber, Auto patch, barrels, fan-outs, Duplex or BiDi, and Cat cables.',
     'fiberplan': 'Where things are drawn on the Fiber Plan.',
-    'signals': 'Other signals on the fiber: cameras, SDI, network, intercom.',
+    'signals': 'Other signals on the fiber (cameras, SDI, network, intercom) and their patch cables.',
     'cables': 'Every cable of the show (home runs, snakes, circuits, fiber, patch cables) and its length.',
     'labels': 'Sticker labels for the cables.',
     'pullsheet': 'The pull sheet: gear and cables to pull, rows of your own, cable stock.',
@@ -159,7 +159,6 @@ _VERBS = set()              # (their plain forms, below)
 _ALSO = {
     'redraw_ports_as_one': 'combine merge ports', 'save_show': 'save my work', 'set_looks': 'show weight color labels on a wall',
     'set_fan_outs': 'patch at the box', 'update_processors': 'redundancy', 'update_screens': 'move to exact pixels',
-    'delete_signals': 'take off the fiber',
     'list_screens': 'walls', 'set_screen_power': 'soca breakouts custom', 'draw_circuits': 'custom wiring',
     'draw_ports': 'custom wiring', 'get_looks': 'labels shown number style', 'save_preset': 'keep for other shows',
     'clear_marks': 'start over', 'find_hardware': 'box models', 'make_snakes': 'combine home runs', 'unplug_ports': 'take off a processor',
