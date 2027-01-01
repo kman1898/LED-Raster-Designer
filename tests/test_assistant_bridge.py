@@ -304,6 +304,7 @@ ON_A_LOCKED_SCREEN = {
     'place_in_3d': {'screens': ['Roof'], 'set': {'yaw': 10}},
     'set_header_footer': {'screens': ['Roof'], 'bars': 'auto'},
     'lay_bars': {'screen': 'Roof', 'bars': [{'from_panel': 1, 'size': 2}]},
+    'put_screens_on_beach': {'screens': ['Roof'], 'beach': None},
 }
 # These reach no screen that is there: hardware, services, canvases, texts,
 # notes and beaches that are new or listed, and nothing a screen sits on (the
@@ -313,7 +314,7 @@ ON_NO_SCREEN = {
     'update_services', 'delete_services', 'order_distros', 'add_canvases',
     'update_canvases', 'order_canvases', 'duplicate_canvas',
     'create_screens', 'add_text', 'update_layers', 'duplicate_layers',
-    'delete_layers',
+    'delete_layers', 'set_beaches',
 }
 # Refused only where the new box takes over a port a locked screen is on:
 # test_assistant_processors.py, test_hardware_that_feeds_a_locked_screen.
