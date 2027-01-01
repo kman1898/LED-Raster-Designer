@@ -32,6 +32,14 @@ const NOT_SHOW_WRITES = new Set(['/api/project/unsaved', '/api/project/saved', '
     '/api/port-assignments/resolve', '/api/port-assignments/link-check']);
 export const LIVE_WRITES = { out: 0, landed: 0, pending: new Set(), onSettled: null, onGuideRefused: null };
 
+// THIS PAGE'S LAST WRITE OF THE PREFERENCES, ON ITS WAY (2026-12-31).
+// Every write is the whole set, and the server's preferences_updated says
+// whose it was. Until this page's last one comes back, a message is older
+// than what the page holds: taken in, a second quick change read as undone
+// (the paper size, then the frame). `held` is another page's, kept for
+// when the write does not land.
+export const PREFS_WRITE = { count: 0, last: null, held: null, onLost: null };
+
 // ONLY THE PAGE THAT MAKES A CHANGE WRITES IT (owner, 2026-11-10). The
 // running app is a live service and other tabs and devices follow along.
 // A page taking in another page's change (_adoptReplacedProject, a screen
@@ -110,6 +118,7 @@ const LONG_WORK = /^\/api\/(export|native-dialog)\//;
         let send = false;   // anything but a read or the page's log
         let ours = false;   // one of the app's own routes
         let long = false;   // an export, or its file being saved
+        let prefs = null;   // the number of a write of the Preferences
         try {
             const url = typeof input === 'string' ? input : (input instanceof URL ? input.href : null);
             if (url !== null) {
@@ -121,8 +130,12 @@ const LONG_WORK = /^\/api\/(export|native-dialog)\//;
                     // (what the server writes for this person: a file
                     // dialog's title, i18n.py page_language)
                     headers.set('X-LRD-Lang', lrdI18n.page());
-                    init = Object.assign({}, init, { headers });
                     const method = String((init && init.method) || 'GET').toUpperCase();
+                    if (method === 'PUT' && at.pathname === '/api/preferences') {
+                        prefs = String(PREFS_WRITE.count += 1);
+                        headers.set('X-LRD-Write', prefs);
+                    }
+                    init = Object.assign({}, init, { headers });
                     write = method !== 'GET' && method !== 'HEAD'
                         && SHOW_WRITE.test(at.pathname) && !NOT_SHOW_WRITES.has(at.pathname);
                     send = method !== 'GET' && method !== 'HEAD' && at.pathname !== '/api/log';
@@ -139,7 +152,16 @@ const LONG_WORK = /^\/api\/(export|native-dialog)\//;
             holdRefused(this, input, init);
             return Promise.reject(new TypeError(_t('LED Raster Designer is not running')));
         }
+        if (prefs) PREFS_WRITE.last = prefs;
         const raw = native.call(this, input, init);
+        if (prefs) {
+            const lost = () => {
+                if (PREFS_WRITE.last !== prefs) return;
+                PREFS_WRITE.last = null;
+                if (PREFS_WRITE.held && PREFS_WRITE.onLost) PREFS_WRITE.onLost(PREFS_WRITE.held);
+            };
+            raw.then((res) => { if (!res.ok) lost(); }, lost);
+        }
         if (long) {
             const over = () => { SERVER_LINK.working = Math.max(0, SERVER_LINK.working - 1); };
             SERVER_LINK.working += 1;
@@ -1027,6 +1049,8 @@ export class LEDRasterApp {
         this.socket.on('connect', () => {
             this._socketConnects = (this._socketConnects || 0) + 1;
             document.getElementById('status-message').textContent = _t('Connected');
+            // (a message sent while the connection was down never comes)
+            PREFS_WRITE.last = PREFS_WRITE.held = null;
             sendClientLog('socket_connect');
         });
         this.socket.on('disconnect', () => {
@@ -1188,13 +1212,22 @@ export class LEDRasterApp {
             this._guidePage = data && typeof data.page === 'string' ? data.page : null;
             sendClientLog('guide_state', { elsewhere: this._guideRunningElsewhere() });
         });
-        this.socket.on('preferences_updated', (prefs) => {
-            console.log('WEBSOCKET preferences_updated received');
+        const takePreferences = PREFS_WRITE.onLost = (prefs) => {
+            PREFS_WRITE.last = PREFS_WRITE.held = null;
             this._serverPreferences = prefs;
             // the Quick Palettes may now come from the user's own eight
             if (typeof this.renderQuickPalettes === 'function') this.renderQuickPalettes();
             // and the printed keys from the person's Controls
             if (typeof this.refreshControlLabels === 'function') this.refreshControlLabels();
+        };
+        this.socket.on('preferences_updated', (prefs, from) => {
+            console.log('WEBSOCKET preferences_updated received');
+            const own = !!from && from.page === PAGE_CLIENT_ID;
+            if (PREFS_WRITE.last !== null && !(own && from.write === PREFS_WRITE.last)) {
+                if (!own) PREFS_WRITE.held = prefs;
+                return;
+            }
+            takePreferences(prefs);
         });
         // The app quit or went away: the page dims and waits for it
         // (app-server-link.js). After the handlers above, so a connect

@@ -274,8 +274,10 @@ export const tools = {
     async set_binder_paper(args, ctx) {
         const app = ctx.app;
         if (args.sheet === undefined && args.frame === undefined) ctx.refuse('Say what to change: sheet or frame.');
-        if (args.sheet !== undefined) await app.setBinderSheet(args.sheet);
-        if (args.frame !== undefined) await app.setBinderTitleBlock(args.frame);
+        await app._setBinderPreferences({
+            ...(args.sheet !== undefined && { binderSheet: args.sheet }),
+            ...(args.frame !== undefined && { binderTitleBlock: args.frame }),
+        });
         app.syncBinderControls();
         redraw(app);
         return { sheet: app.getBinderSheet(), frame: app.getBinderTitleBlock() };
