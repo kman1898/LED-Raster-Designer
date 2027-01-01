@@ -155,6 +155,8 @@
   "A bar on a corner's panels made way for the Footer Bar, {piece}. || {n} bars on a corner's panels made way for the Footer Bar, {piece}.": {"one": "Une barre sur les dalles d'un angle à 90° a laissé la place à la barre basse, {piece}.", "other": "{n} barres sur les dalles d'un angle à 90° ont laissé la place à la barre basse, {piece}.", "many": "{n} de barres sur les dalles d'un angle à 90° ont laissé la place à la barre basse, {piece}."},
   "A bar on a corner's panels made way for the Header Bar, {piece}. || {n} bars on a corner's panels made way for the Header Bar, {piece}.": {"one": "Une barre sur les dalles d'un angle à 90° a laissé la place à la barre haute, {piece}.", "other": "{n} barres sur les dalles d'un angle à 90° ont laissé la place à la barre haute, {piece}.", "many": "{n} de barres sur les dalles d'un angle à 90° ont laissé la place à la barre haute, {piece}."},
   "A barrel": "Un coupleur",
+  "Remove {names} from the show? Every screen port plugged in there comes off.": "Retirer {names} du show ? Tous les ports d'écran qui y sont branchés sont débranchés.",
+  "Take apart {names}? The ports stay plugged in, each with its own home run.": "Défaire {names} ? Les ports restent branchés, chacun avec son propre câble de départ.",
   "a barrel": "un coupleur",
   "A barrel for every run here, all on one home run": "Un coupleur pour chaque parcours ici, tous sur un même câble de départ",
   "A barrel joins two different fibers of the show": "Un coupleur raccorde deux fibres différentes du show",

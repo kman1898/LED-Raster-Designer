@@ -155,6 +155,8 @@
   "A bar on a corner's panels made way for the Footer Bar, {piece}. || {n} bars on a corner's panels made way for the Footer Bar, {piece}.": {"other": "コーナーのパネルにあったバー{n}本を外し、下部バー{piece}を入れました。"},
   "A bar on a corner's panels made way for the Header Bar, {piece}. || {n} bars on a corner's panels made way for the Header Bar, {piece}.": {"other": "コーナーのパネルにあったバー{n}本を外し、上部バー{piece}を入れました。"},
   "A barrel": "中継アダプター",
+  "Remove {names} from the show? Every screen port plugged in there comes off.": "{names}をショーから削除しますか？そこに接続されているスクリーンのポートはすべて外れます。",
+  "Take apart {names}? The ports stay plugged in, each with its own home run.": "{names}を解除しますか？ポートは接続されたまま、それぞれ専用の幹線ケーブルになります。",
   "a barrel": "中継アダプター",
   "A barrel for every run here, all on one home run": "ここの全経路に中継アダプター、すべて1本の幹線ケーブルに",
   "A barrel joins two different fibers of the show": "中継アダプターは、ショーの2本の別々の光ファイバーをつなぐものです",

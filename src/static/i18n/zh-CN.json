@@ -155,6 +155,8 @@
   "A bar on a corner's panels made way for the Footer Bar, {piece}. || {n} bars on a corner's panels made way for the Footer Bar, {piece}.": {"other": "转角箱体上的 {n} 根横梁已让位给转角底梁 {piece}。"},
   "A bar on a corner's panels made way for the Header Bar, {piece}. || {n} bars on a corner's panels made way for the Header Bar, {piece}.": {"other": "转角箱体上的 {n} 根横梁已让位给转角吊梁 {piece}。"},
   "A barrel": "一个对接头",
+  "Remove {names} from the show? Every screen port plugged in there comes off.": "从演出中移除{names}？插在其上的所有屏体网口都会断开。",
+  "Take apart {names}? The ports stay plugged in, each with its own home run.": "拆开{names}？网口保持连接，各自使用自己的主干线。",
   "a barrel": "一个对接头",
   "A barrel for every run here, all on one home run": "此处每条走线各一个对接头，全部接到同一根主干线",
   "A barrel joins two different fibers of the show": "对接头连接演出中两根不同的光纤",

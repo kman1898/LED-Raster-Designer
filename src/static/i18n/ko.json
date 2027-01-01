@@ -155,6 +155,8 @@
   "A bar on a corner's panels made way for the Footer Bar, {piece}. || {n} bars on a corner's panels made way for the Footer Bar, {piece}.": {"other": "코너의 패널에 있던 바 {n}개가 하부 바 {piece}에 자리를 내주었습니다."},
   "A bar on a corner's panels made way for the Header Bar, {piece}. || {n} bars on a corner's panels made way for the Header Bar, {piece}.": {"other": "코너의 패널에 있던 바 {n}개가 상부 바 {piece}에 자리를 내주었습니다."},
   "A barrel": "커플러",
+  "Remove {names} from the show? Every screen port plugged in there comes off.": "쇼에서 {names}을(를) 제거할까요? 그곳에 연결된 스크린 포트가 모두 빠집니다.",
+  "Take apart {names}? The ports stay plugged in, each with its own home run.": "{names}을(를) 해제할까요? 포트는 연결된 상태로 유지되며 각각 자체 홈런 케이블을 사용합니다.",
   "a barrel": "커플러",
   "A barrel for every run here, all on one home run": "이곳의 모든 경로에 커플러를 넣고 홈런 케이블 하나로 모읍니다",
   "A barrel joins two different fibers of the show": "커플러는 쇼의 서로 다른 광케이블 두 개를 연결합니다",
