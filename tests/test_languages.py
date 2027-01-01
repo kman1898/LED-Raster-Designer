@@ -106,6 +106,23 @@ def test_a_language_s_file_fits_the_list(code):
     assert not out, '\n'.join(out[:40])
 
 
+# The other way to say "you" than the one the app uses in each language.
+OTHER_YOU = {
+    'de': r"\b([Dd]u|[Dd]ich|[Dd]ir|[Dd]eine?[mnrs]?)\b|(^|[.!?] )(Öffne|Prüfe|Markiere|Wähle|Klicke|Lass|Gib|Nimm|Kopiere)\b",
+    'fr': r"\b([Tt]u|[Tt]oi|[Tt]on|[Tt]es)\b",
+    'es': r"\b([Uu]sted(es)?|Haga|Elija|Abra|Pulse|Escriba|Seleccione)\b",
+    'it': r"\b(Lei|[Vv]oi|[Vv]ostr[oaie]|Scelga|Apra|Prema|Faccia)\b",
+    'pt-BR': r"\b([Tt]u|[Tt]eus?|[Tt]uas?|[Vv]ós)\b",
+    'zh-CN': '您',
+}
+
+
+@pytest.mark.parametrize('code', sorted(OTHER_YOU))
+def test_a_language_says_you_one_way(code):
+    wrong = {key: text for key, text in i18n.catalog(code).items() if re.search(OTHER_YOU[code], str(text))}
+    assert not wrong, wrong
+
+
 def test_the_languages_are_the_nine_and_english_is_first():
     langs = i18n.languages()
     assert list(langs) == ['en', 'es', 'fr', 'de', 'pt-BR', 'it', 'ja', 'zh-CN', 'ko']
