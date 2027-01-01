@@ -221,3 +221,34 @@ def test_presets_are_saved_and_deleted(page, a):
     out = power.allow(page, a.start('delete_distro_preset', name='Shop rack'), says='Shop rack')
     assert out['structuredContent'] == {'deleted': 'Shop rack'}
     assert not [p for p in a.call('list_distro_choices')['presets'] if p['saved']]
+
+
+def test_balancing_goes_around_a_locked_screen(page, a):
+    """SL and Roof on PD 2, Roof locked: SL's circuits move, Roof stays as it
+    is to the letter and is listed; a distro with only Roof on it refuses."""
+    sl, sr, roof = power.build(page, rows=False)
+    page.evaluate("""() => {
+        const app = window.app;
+        const [sl, sr, roof] = app.project.layers;
+        for (const l of [sl, sr, roof]) l.powerSocaDistro = {'1': 'd2'};
+        app.updateLayers([sl, sr, roof], false);
+        app.resetHistory('Initial State');
+    }""")
+
+    def roof_now():
+        shows = power.whole(page)
+        import json
+        return [next(l for l in json.loads(shows[k])['layers'] if l['id'] == roof) for k in ('page', 'server')], power.circuits(page, roof)
+    was = roof_now()
+    page.evaluate("""() => { const app = window.app, toast = app._toast; window.__said = [];
+        app._toast = function (m, ...r) { window.__said.push(String(m)); return toast.call(this, m, ...r); }; }""")
+    got = power.do(page, a, 'balance_distros', distros=['PD 2'])
+    item = got['items'][0]
+    assert item['distro'] == 'd2' and item['imbalance_percent'][1] < item['imbalance_percent'][0]
+    assert {i['name'] for i in got['items'][1:]} <= {'SL', 'SR'}
+    held = {'id': roof, 'name': 'Roof', 'why': 'locked, so its circuits stay where they are'}
+    assert got['refused'] == [held] and roof_now() == was
+    back = power.do(page, a, 'balance_distros', distros=['PD 2'], back_to_order=True)
+    assert back['refused'] == [held] and roof_now() == was
+    # the person is shown no error for what was left alone as it should be
+    assert page.evaluate("() => { delete window.app._toast; return window.__said.filter(m => /locked/.test(m)); }") == []

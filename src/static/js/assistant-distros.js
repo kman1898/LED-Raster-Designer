@@ -118,8 +118,15 @@ function listen(app, said, trying) {
             + 'Take them off first with unplug_circuits.');
         return Promise.resolve('cancel');
     });
+    // A locked screen the app holds still while the rest changes is listed
+    // as refused (stays); any other ends the change.
+    const shut = app._showLockedError;
+    put('_showLockedError', (layers, why, ...more) => {
+        if (said.stays && !why) return undefined;
+        if (!trying) return shut.call(app, layers, why, ...more);
+        return void said.locked.push(...(layers || []));
+    });
     if (trying) {
-        put('_showLockedError', (layers) => { said.locked.push(...(layers || [])); });
         put('appAsk', (o = {}) => {
             said.errors.push(`The app asks first: "${plain(o.message || o.title || '')}" The person has to do this one in the app.`);
             return new Promise(() => {});
@@ -134,7 +141,15 @@ function listen(app, said, trying) {
     return () => own.forEach((desc, name) => { if (desc) Object.defineProperty(app, name, desc); else delete app[name]; });
 }
 
-const heard = (trying = false) => ({ errors: [], notes: [], locked: [], repack: [], trying });
+const heard = (trying = false) => ({ errors: [], notes: [], locked: [], repack: [], held: [], trying });
+
+// `run` changes the rest and leaves the locked ones of `layers` as they are,
+// as the app does by hand: they go in the answer's refused, with `why`.
+function stays(app, said, layers, why, run) {
+    said.held.push(...layers.filter(l => app._layerLocked(l)).map(l => ({ id: l.id, name: l.name, why })));
+    said.stays = true;
+    try { return run(); } finally { said.stays = false; }
+}
 
 // Ends a change that did not happen, in the app's own words where it gave any.
 function stop(ctx, said, otherwise) {
@@ -244,6 +259,7 @@ export function planned(ctx, { label, work, look = () => null, items = () => [],
     const first = see();
     const t = trial(ctx, work, see);
     const list = tell(first, t.seen, t.result);
+    t.said.held.forEach(h => { if (!refused.some(r => r.id === h.id)) refused.push(h); });
     const asked = ask || (t.said.repack.length ? { kind: 'repack', message: repackAsk(app, t.said.repack) } : null);
     const plan = {
         label: typeof label === 'function' ? label(list) : label, items: list, refused,
@@ -268,6 +284,7 @@ export function planned(ctx, { label, work, look = () => null, items = () => [],
     return plan;
 }
 planned.stop = stop;
+planned.stays = stays;
 
 // ---- the distros -------------------------------------------------------------
 
@@ -672,16 +689,24 @@ export const tools = {
 
     balance_distros(args, ctx) {
         const app = ctx.app;
-        const { list, refused } = editable(ctx, args.distros);
+        const list = named(ctx, app.getDistros(), args.distros, 'distro', d => app.distroLabel(d)).all;
+        const refused = [];
         const found = args.back_to_order ? [] : list.map(d => [d, app.suggestPhaseBalance(d.id)]);
+        // a locked screen keeps its circuits where they are and the rest
+        // moves around it; with nothing else there, there is no rest
+        const shut = list.filter(d => lockedOn(ctx, d).length);
+        const only = (d) => ctx.allScreens.every(l => app._layerLocked(l) || !Object.values(l.powerSocaDistro || {}).includes(d.id));
+        if (shut.length && list.every(d => shut.includes(d) && only(d)) && !found.some(([, r]) => r.moves.length)) {
+            ctx.refuseLocked([...new Set(shut.flatMap(d => lockedOn(ctx, d)))]);
+        }
         found.filter(([, r]) => !r.moves.length).forEach(([d, r]) => refused.push({
             id: d.id, name: app.distroLabel(d), why: r.before === undefined || r.before === null ? 'nothing on it to balance' : app._balanceNoneText(r) }));
         return planned(ctx, {
             label: args.back_to_order ? 'Undo leg balance' : list.length === 1 ? `Balance ${app.distroLabel(list[0])}` : `Balance ${list.length} distros`,
-            work() {
+            work: (said) => stays(app, said, [...new Set(shut.flatMap(d => lockedOn(ctx, d)))], 'locked, so its circuits stay where they are', () => {
                 if (args.back_to_order) list.forEach(d => app.clearPhaseBalance(d.id));
                 found.filter(([, r]) => r.moves.length).forEach(([, r]) => app.applyPhaseBalance(r.moves));
-            },
+            }),
             look: () => new Map(app.getDistroLoads().filter(l => l.id).map(l => [l.id, l])), refused,
             items: (was, now) => list.map(d => d.id).filter(id => legText(was.get(id)) !== legText(now.get(id))).map(id => ({
                 distro: id, name: now.get(id).name, busiest_leg_amps: [fig(was.get(id).amps), fig(now.get(id).amps)],
