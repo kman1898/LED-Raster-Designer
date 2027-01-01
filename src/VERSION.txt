@@ -231,6 +231,10 @@ HEADER/FOOTER
   before.
 - CHANGE: When you set a joint of a curved wall by hand, a bar running
   across it moves out of the way. It used to refuse.
+- CHANGE: The angles a panel locks at read the same way as the angles on the
+  drawing, where they are listed and where you type them: -5 turns the
+  pixels closer together, +5 farther apart. They used to read the other way
+  round. Walls and panels you saved keep their angles.
 
 PATCHING
 

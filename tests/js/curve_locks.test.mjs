@@ -31,13 +31,14 @@ describe('a list of lock positions', () => {
         expect(locksForBend([-7.5, -5, 0, 2.5, 5], 'convex')).toEqual([5, 7.5]);
         expect(locksForBend([0, 5], 'convex')).toEqual([]);
     });
-    it('reads typed positions, signs kept', () => {
-        expect(parseLocks('-5, 0, +5')).toEqual([-5, 0, 5]);
-        expect(parseLocks('−2.5 7.5')).toEqual([-2.5, 7.5]);
+    it('reads typed positions in the sign they show in: -5 is the stored 5', () => {
+        expect(parseLocks('-5, 0, +5')).toEqual([5, 0, -5]);
+        expect(parseLocks('−2.5 7.5')).toEqual([2.5, -7.5]);
+        [-20, -7.5, 0, 2.5, 20].forEach(a => expect(parseLocks(formatLock(a))).toEqual([a]));
         expect(parseLocks('none')).toBe(null);
     });
-    it('reads as chips: -5°, 0°, +5°', () => {
-        expect(GRAPHITE.map(formatLock)).toEqual(['-5°', '0°', '+5°']);
+    it('reads as chips: closer together is -5°, farther apart +5°', () => {
+        expect(GRAPHITE.map(formatLock)).toEqual(['+5°', '0°', '-5°']);
     });
 });
 

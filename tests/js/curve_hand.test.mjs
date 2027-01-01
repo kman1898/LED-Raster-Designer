@@ -73,7 +73,7 @@ describe('joints set by hand', () => {
     it('are refused at an angle the panel does not lock at, in plain words', () => {
         const out = wall({ bars: singles, joints: { 3: 6 } });
         expect(out.joints).toEqual([]);
-        expect(out.errors[0]).toBe('The joint after panel 4 is set by hand to +6°, and this panel does not lock there for a concave curve. Pick another angle for it, or press Auto.');
+        expect(out.errors[0]).toBe('The joint after panel 4 is set by hand to -6°, and this panel does not lock there for a concave curve. Pick another angle for it, or press Auto.');
     });
     it('are refused bending the wrong way for the curve', () => {
         const out = wall({ bars: singles, joints: { 3: -5 } });
@@ -81,7 +81,7 @@ describe('joints set by hand', () => {
     });
     it('are refused bending under a bar, naming the bar', () => {
         const out = wall({ bars: [{ start: 0, size: 2 }, ...singles.slice(2)], joints: { 0: 5 } });
-        expect(out.errors).toEqual(['The joint after panel 1 is set by hand to +5°, but the bar over panels 1 to 2 holds it straight. Move the bar, or set the joint flat.']);
+        expect(out.errors).toEqual(['The joint after panel 1 is set by hand to -5°, but the bar over panels 1 to 2 holds it straight. Move the bar, or set the joint flat.']);
     });
     it('flat under a bar is fine', () => {
         const out = wall({ bars: [{ start: 0, size: 2 }, ...singles.slice(2)], joints: { 0: 0 } });

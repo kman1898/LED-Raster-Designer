@@ -2758,18 +2758,27 @@ export function locksForBend(list, bend) {
 
 /**
  * Lock positions as typed: every signed number in the text, "-5, 0, +5"
- * and "-5 5" both read. Null when there is no number at all.
+ * and "-5 5" both read. They are typed in the sign formatLock shows, and
+ * come back as the stored angles: "-5" is 5. Null when there is no number
+ * at all.
  */
 export function parseLocks(text) {
   const src = String(text == null ? '' : text).replace(/−/g, '-');
-  const out = (src.match(/[+-]?(?:\d+(?:\.\d+)?|\.\d+)/g) || []).map(Number).filter((n) => Number.isFinite(n));
+  const out = (src.match(/[+-]?(?:\d+(?:\.\d+)?|\.\d+)/g) || []).map(Number).filter((n) => Number.isFinite(n)).map((n) => -n || 0);
   return out.length ? out : null;
 }
 
-/** One position as a chip reads it: "-5°", "0°", "+5°". */
+/**
+ * One position or bend as the crew reads it (owner, 2026-12-25 and, for the
+ * lock positions, 2026-12-31): "-5°" turns the pixels closer together (the
+ * two sides come toward the audience, a stored positive angle), "+5°" turns
+ * them farther apart (the seam comes toward the audience, a stored negative
+ * one), "0°" is flat. Only the shown sign is flipped; the stored angles and
+ * the 3D are as they were.
+ */
 export function formatLock(a) {
   const n = Number(a) || 0;
-  return n > 0 ? `+${formatAngle(n)}` : formatAngle(n);
+  return n ? (n > 0 ? '-' : '+') + formatAngle(Math.abs(n)) : formatAngle(0);
 }
 
 /** The message a screen whose panel has no lock positions shows. */

@@ -2165,9 +2165,10 @@
                                         <div id="rigging-curve-lock-editor" style="display: none; margin-top: 4px; padding: 6px; background: #111; border: 1px solid #4a4a4a; border-radius: 4px;">
                                             <div id="rigging-curve-lock-draft" style="display: flex; flex-wrap: wrap; gap: 3px; margin-bottom: 4px;"></div>
                                             <div style="display: flex; gap: 4px; align-items: center; margin-bottom: 4px;">
-                                                <input type="text" id="rigging-curve-lock-input" autocomplete="off" placeholder="-5, 5" style="flex: 1; min-width: 0; padding: 3px 5px;" data-tooltip="Add positions, in degrees, up to 20 either way: plus bends concave, minus convex, like -5, 5.">
+                                                <input type="text" id="rigging-curve-lock-input" autocomplete="off" placeholder="-5, 5" style="flex: 1; min-width: 0; padding: 3px 5px;" data-tooltip="Add positions, in degrees, up to 20 either way, like -5, 5: - turns the pixels closer together, + turns them farther apart.">
                                                 <button type="button" id="rigging-curve-lock-add" class="btn btn-secondary" style="flex: none; padding: 2px 8px; font-size: 11px;">Add</button>
                                             </div>
+                                            <div class="rigging-curve-faint" style="margin-bottom: 4px;">- turns the pixels closer together; + turns them farther apart.</div>
                                             <div style="display: flex; gap: 4px; flex-wrap: wrap;">
                                                 <button type="button" id="rigging-curve-lock-save" class="btn btn-primary" style="padding: 2px 8px; font-size: 11px;">Save</button>
                                                 <button type="button" id="rigging-curve-lock-cancel" class="btn btn-secondary" style="padding: 2px 8px; font-size: 11px;">Cancel</button>

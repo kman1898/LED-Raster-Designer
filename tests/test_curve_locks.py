@@ -354,7 +354,7 @@ def test_an_old_curve_with_off_list_angles_opens_flagged_and_auto_lays_it_from_t
     assert joints_of(lay) == [old[str(j)] for j in range(15)]
     assert page.is_checked('#rigging-curve-on')
     note = settled(page, lambda: page.inner_text('#rigging-curve-note'), lambda t: 'does not lock at' in t)
-    assert note == 'This screen is laid at +7.5°, which this panel does not lock at. Press Auto to lay it again from its lock positions.'
+    assert note == 'This screen is laid at -7.5°, which this panel does not lock at. Press Auto to lay it again from its lock positions.'
     # 3D stands it as saved until then
     built = page.evaluate("""async (id) => {
         const m = await import('/static/js/app-stage3d.js');
@@ -396,4 +396,67 @@ def test_an_old_curve_whose_panel_has_no_positions_opens_and_keeps_its_angles(pa
     idle(page)
     table = (layer(page, ids[0]).get('stage3d') or {}).get('jointsCol') or {}
     assert {k: v for k, v in table.items() if v} == {'3': 5, '7': 5}
+    assert page.errors == []
+
+
+# ── The sign: a position reads like the angles ───────────────────────────
+#
+# The owner, 2026-12-31: "-" turns the pixels closer together, "+" farther
+# apart, as the angles read. Display and typing only: what is stored, and
+# what the 3D builds, is what it was.
+
+SHAPE = """async (id) => {
+    const m = await import('/static/js/app-stage3d.js');
+    const l = window.app.project.layers.find(x => x.id === id);
+    return m.s3dBuild(l, window.app._s3dPlacementOf(l)).colJ;
+}"""
+
+
+def test_minus_5_typed_reads_minus_5_and_the_wall_cups(page):
+    ids = reset(page, [GRAPHITE], locks=None)
+    open_rigging(page)
+    singles_only(page)
+    act(page, lambda: page.check('#rigging-curve-on'))
+    was = joints_of(layer(page, ids[0]))
+    act(page, lambda: edit_locks(page, '-5'))
+    # the lock a concave curve takes is the one it always was
+    assert locks_of(page, ids[0]) == [0, 5]
+    assert chips(page) == ['-5°', '0°']
+    assert joints_of(layer(page, ids[0])) == was and set(was) == {0, 5}
+    assert set(page.evaluate(SHAPE, ids[0])) == {0, 5}      # toward the audience: the wall cups
+    # the strip, and what a joint can be set to, say the same
+    strip = page.eval_on_selector_all('#rigging-curve-sheet [data-angle]', 'els => els.map(e => e.textContent)')
+    assert strip and set(strip) == {'-5°'}
+    page.evaluate("() => { const d = document.getElementById('rigging-curve-more'); if (d && !d.open) d.open = true; }")
+    page.click('#rigging-curve-lock-edit')
+    assert page.inner_text('#rigging-curve-lock-draft [data-draft-lock="5"]').startswith('-5°')
+    assert page.get_attribute('#rigging-curve-lock-draft [data-remove-lock]', 'aria-label') == 'Remove -5°'
+    assert 'closer together' in page.inner_text('#rigging-curve-lock-editor')
+    page.fill('#rigging-curve-lock-input', '+2.5 -30')
+    page.click('#rigging-curve-lock-add')
+    assert toast_says(page, '-30° is past the 20°')
+    page.fill('#rigging-curve-lock-input', '+2.5')
+    page.click('#rigging-curve-lock-add')
+    assert page.evaluate("[...document.querySelectorAll('#rigging-curve-lock-draft [data-draft-lock]')].map(e => Number(e.dataset.draftLock))") \
+        == [5, 0, -2.5]
+    page.click('#rigging-curve-lock-cancel')
+    assert locks_of(page, ids[0]) == [0, 5]
+    assert page.errors == []
+
+
+def test_a_show_saved_before_has_the_same_wall_and_list(page):
+    ids = reset(page, [GRAPHITE], locks=None)
+    open_rigging(page)
+    singles_only(page)
+    act(page, lambda: page.evaluate("([key]) => window.app.setPanelCurveLocks(key, [-10, 0, 2.5, 5])", [GRAPHITE_ID]))
+    act(page, lambda: page.check('#rigging-curve-on'))
+    saved = lambda: page.evaluate("async () => (await (await fetch('/api/project')).json())")   # noqa: E731
+    keep = lambda p: (p['panelCurveLocks'], [(x['riggingCurve'], x['stage3d'], x['riggingBars']) for x in p['layers']])   # noqa: E731
+    was, built = keep(saved()), page.evaluate(SHAPE, ids[0])
+    assert was[0] == {GRAPHITE_ID: [-10, 0, 2.5, 5]}
+    open_app(page)
+    open_rigging(page)
+    select(page, ids[0])
+    assert chips(page) == ['-5°', '-2.5°', '0°', '+10°']
+    assert page.evaluate(SHAPE, ids[0]) == built and keep(saved()) == was
     assert page.errors == []
