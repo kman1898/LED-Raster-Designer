@@ -55,10 +55,14 @@ export const tools = {
             out.push(note('not_plugged_in', `${s.name}: circuit${s.numbers.length === 1 ? '' : 's'} ${span(s.numbers)} of ${s.total} ${s.numbers.length === 1 ? 'is' : 'are'} on no distro.`,
                 { screen: { id: s.layerId, name: s.name }, circuits: s.numbers }));
         }
-        // red and amber as the legs on the distro's header are
+        // red and amber as the legs on the distro's header are, and what
+        // Balance has to offer: nothing, once it is as even as its multis let it be
         for (const d of app.getDistroLoads().filter(x => x.id && x.legs && x.imbalancePct > 10)) {
+            const even = app.suggestPhaseBalance(d.id);
             out.push((d.imbalancePct > 20 ? problem : note)('unbalanced',
-                `${d.name}: its legs are ${fig(d.imbalancePct, 0)}% out of balance (${d.legs.names.map((k, i) => `${d.legs.labels[i]} ${fig(d.legs[k].amps)} A`).join(', ')}). balance_distros can help.`,
+                `${d.name}: its legs are ${fig(d.imbalancePct, 0)}% out of balance (${d.legs.names.map((k, i) => `${d.legs.labels[i]} ${fig(d.legs[k].amps)} A`).join(', ')}). ${even.moves.length
+                    ? `balance_distros takes that to ${fig(even.after, 0)}%.`
+                    : 'Moving its circuits does not even them out more; filling its short multis would.'}`,
                 { distro: { id: d.id, name: d.name } }));
         }
         const rank = (x) => (x.level === 'problem' ? 0 : 1);

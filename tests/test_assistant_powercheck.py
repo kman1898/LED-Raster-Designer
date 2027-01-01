@@ -73,6 +73,8 @@ def test_a_circuit_over_and_legs_out_of_balance(page, a):
     a.call('plug_circuits', plugs=[{'screen': 'SL', 'circuits': [1], 'distro': 'PD 1', 'output': 1, 'socket': 1}])
     got = [p for p in a.call('check_power', limit=100)['problems'] if p['kind'] == 'unbalanced']
     assert 'PD 1' in [p['distro']['name'] for p in got if p['level'] == 'problem'], got
+    # one circuit alone is as even as it gets; two pairs of legs are not
+    assert 'Moving its circuits does not even them out more' in got[0]['message'], got
     # drawn by hand, they stay as drawn when the panels draw more: 8 x 900 W
     # at 208 V is 34.62 A
     a.call('draw_circuits', drawings=[{'screen': 'SR', 'custom': True, 'circuits': [
