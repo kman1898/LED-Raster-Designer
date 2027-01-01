@@ -18,6 +18,7 @@ from flask import Blueprint, request, jsonify
 
 import app
 import i18n
+import locked_hardware
 import port_assignment
 import processor_catalog
 import show_file
@@ -1176,6 +1177,7 @@ def put_fiber_plan():
         return jsonify({'error': (
             'This show still holds an older fiber plan that could not be '
             'brought in. Open the show again, or ask for help with it.')}), 409
+    locked_hardware.watch()
     plan = dict(plan) if isinstance(plan, dict) else {}
     old = plan.get('autoPatch') if isinstance(plan.get('autoPatch'), dict) else {}
     ap = data.get('autoPatch')
@@ -1327,6 +1329,9 @@ def put_fiber_plan():
     app.current_project['fiberPlan'] = plan
     processor_catalog.settle_leg_checks(app.current_project)
     processor_catalog.settle_lifted_ends(app.current_project)
+    refused = locked_hardware.refusal()
+    if refused:
+        return refused
     plan = app.current_project['fiberPlan']
     log_event('fiber_plan_settings', {'fiberPlan': plan})
     return jsonify({'fiberPlan': plan})
@@ -1520,6 +1525,7 @@ def delete_beach(beach_id):
         and barrels == sum(
             1 for b in processor_catalog.fiber_plan_barrels(app.current_project)
             if b.get('beachId') == beach_id)
+    locked_hardware.watch()
     if barrels and unpatch:
         gone = processor_catalog.drop_fiber_barrels_at(app.current_project,
                                                        beach_id)
@@ -1532,12 +1538,17 @@ def delete_beach(beach_id):
     processor_catalog.clear_fiber_places(app.current_project, beach_id)
     app.current_project['beaches'] = [
         b for b in app.current_project.get('beaches') or [] if b is not beach]
-    cleared = 0
-    for rec in app._beach_records(app.current_project):
-        if rec.get('beachId') == beach_id:
-            rec['beachId'] = None
-            cleared += 1
-    log_event('beach_delete', {'id': beach_id, 'cleared': cleared})
+    cleared = [rec for rec in app._beach_records(app.current_project)
+               if rec.get('beachId') == beach_id]
+    for rec in cleared:
+        rec['beachId'] = None
+    # (gear a locked screen is fed from stands there too)
+    refused = locked_hardware.refusal()
+    if refused:
+        for rec in cleared:
+            rec['beachId'] = beach_id
+        return refused
+    log_event('beach_delete', {'id': beach_id, 'cleared': len(cleared)})
     return _beach_response()
 
 
