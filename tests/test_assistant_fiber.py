@@ -6,6 +6,7 @@ import pytest
 
 import assistant_link
 import assistant_rig as rig
+import assistant_tools
 import fiber_plan_rig as fpr
 from conftest import open_app
 from test_hidden_screen_binder import FEED_JS
@@ -344,23 +345,30 @@ def test_things_move_on_the_plan(page, a, sx):
 
 # ── signals ──────────────────────────────────────────────────────────────
 
-def test_signals(page, a, sx):
-    got = a.call('add_signals', add=[{'type': 'sdi', 'name': 'Cam 1', 'from': {'at': 'FOH', 'device': 'Desk'}, 'to': {'at': 'Truss'},
-                                      'run': [{'fiber': 'TAC B', 'strands': [2]}], }, {'type': 'network', 'from': {'at': 'FOH'}, 'to': {'at': 'Truss'}}])
-    assert got['changed'] == 2 and len(rig.steps(page)) == 1
+def add_signal(page, **body):
+    """A signal as an older show holds one: nothing in the app makes one."""
+    page.evaluate("(b) => window.app._processorRequest('/api/fiber-signals', 'POST', b, 'Add Signal')", body)
+
+
+def test_signals_are_read_and_their_patch_cables_changed(page, a, sx):
+    foh, truss = page.evaluate("() => ['FOH', 'Truss'].map(n => window.app.getBeaches().find(b => b.name === n).id)")
+    add_signal(page, type='sdi', name='Cam 1', legs=[{'cable': sx['cables'][1], 'strands': [2]}],
+               **{'from': {'place': foh, 'device': 'Desk'}, 'to': {'place': truss}})
+    add_signal(page, type='network', legs=[{'cable': sx['cables'][3]}], **{'from': {'place': foh}, 'to': {'place': truss}})
     cam, net = a.call('list_signals')['signals']
     assert cam == {'id': cam['id'], 'name': 'Cam 1', 'type': 'sdi', 'strands': 1, 'from': {'at': 'FOH', 'device': 'Desk'}, 'to': {'at': 'Truss'},
                    'run': [{'fiber': 'TAC B', 'strands': [2]}]}
-    assert net['name'] == 'Network'
-    a.call('update_signals', updates=[{'signal': 'Cam 1', 'name': 'Cam 2', 'run': [{'fiber': 'HOME'}]}])
-    assert a.call('list_signals')['signals'][0]['run'] == [{'fiber': 'HOME', 'strands': [1]}]
-    # its strand is taken, so a link goes past it
-    a.call('patch_fiber', patch=[{'link': links(a)[0]['id'], 'fiber': 'HOME'}])
-    assert links(a)[0]['strands'] == [3, 4] or links(a)[0]['strands'] == [2, 3]
-    later = a.start('delete_signals', signals=['Cam 2'])
-    assert allow(page, later)['structuredContent']['changed'] == 1
-    assert [s['name'] for s in a.call('list_signals')['signals']] == ['Network']
-    assert 'There is no signal called' in a.refused('delete_signals', signals=['Cam 9'])
+    assert net['name'] == 'Network' and net['run'][0]['fiber'] == 'MTP A'
+    before = len(rig.steps(page))
+    assert a.call('update_signals', updates=[{'signal': 'Network', 'start_patch': '4', 'end_patch': '25 ft'}])['changed'] == 1
+    now = a.call('list_signals')['signals'][1]
+    assert (now['from']['patch'], now['to']['patch']) == (4, 25) and len(rig.steps(page)) == before + 1
+    a.call('update_signals', updates=[{'signal': 'Network', 'end_patch': ''}])
+    assert 'patch' not in a.call('list_signals')['signals'][1]['to']
+    assert 'does not meet an MTP there' in a.refused('update_signals', updates=[{'signal': 'Cam 1', 'end_patch': '3'}])
+    # the app has no button that makes, renames or deletes one
+    assert not {'add_signals', 'delete_signals'} & set(assistant_tools.all_tools())
+    assert 'name' in a.refused('update_signals', updates=[{'signal': 'Cam 1', 'name': 'Cam 2'}])
 
 
 # ── locked screens ───────────────────────────────────────────────────────
@@ -382,9 +390,7 @@ ON_A_LOCKED_SCREEN = {
     'remove_barrels': {'barrels': ['bar1']},
     'move_on_fiber_plan': {'moves': [{'unit': 'XD A', 'location': 'FOH'}]},
     'align_on_fiber_plan': {'units': ['XD A', 'MAIN'], 'how': 'top'},
-    'add_signals': {'add': [{'type': 'sdi', 'from': {'at': 'FOH'}, 'to': {'at': 'FEED MAIN'}}]},
-    'update_signals': {'updates': [{'signal': 'Feed', 'name': 'X'}]},
-    'delete_signals': {'signals': ['Feed']},
+    'update_signals': {'updates': [{'signal': 'Feed', 'end_patch': '3'}]},
 }
 # These only make fibers nothing is on.
 ON_NO_SCREEN = {'add_fibers', 'duplicate_fibers'}
@@ -402,7 +408,9 @@ def test_the_fiber_of_a_locked_screen_stays_as_it_is(page, a, sx):
     feed(page)
     a.call('patch_fiber', patch=[{'link': 'XD A X1', 'fiber': 'TAC A'}])
     a.call('add_barrels', add=[{'from': 'HOME', 'to': 'TAC A', 'location': 'Truss'}])
-    a.call('add_signals', add=[{'type': 'sdi', 'name': 'Feed', 'from': {'at': 'FOH'}, 'to': {'at': 'FEED MAIN'}}])
+    screen = page.evaluate("() => `screen:${window.app.project.layers[0].id}`")
+    add_signal(page, type='sdi', name='Feed', legs=[{'cable': sx['cables'][3]}],
+               **{'from': {'place': page.evaluate("() => window.app.getBeaches()[0].id")}, 'to': {'place': screen}})
     a.call('set_screens_locked', screens=['FEED MAIN'], locked=True)
     was, before = server(page), rig.steps(page)
     for tool, args in ON_A_LOCKED_SCREEN.items():
