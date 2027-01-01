@@ -133,7 +133,8 @@ def test_unplugging(page, a, wall):
     assert sl[2] is None and sl[1] == ('ONE', 1)
     _, (sl, imag) = back(ports=[{'on': 'ONE', 'ports': [1]}])
     assert sl[1] is None and sl[2]
-    _, (sl, imag) = back(on=['ONE'])
+    got, (sl, imag) = back(on=['ONE'])
+    assert got['items'] == [{'id': got['items'][0]['id'], 'name': 'ONE', 'unplugged': 'everything on it'}]
     assert set(sl.values()) | set(imag.values()) == {None}
     assert a.call('unplug_ports', on=['TWO'])['changed'] == 0
     assert 'Say what to unplug' in a.refused('unplug_ports')
@@ -222,6 +223,25 @@ def test_a_locked_screen_keeps_its_ports(page, a, wall):
             'update_snakes': {'updates': [{'snake': 'SL', 'name': 'X'}]}, 'unsnake': {'snakes': ['SL']}}.items():
         assert 'SL 1 is locked.' in a.refused(name, **args), name
     assert rig.hardware(page) == before
+    # a whole unit: the rest comes off, the locked one stays plugged in
+    a.call('patch_ports', screens=['IMAG', 'SR 1'], to=['ONE'])
+    a.call('make_snakes', snakes=[{'ports': [{'on': 'ONE', 'ports': [len(where(a, 'SL 1')) + 1]}], 'name': 'IMAG'}])
+    mixed = rig.hardware(page)
+    args = {'on': ['ONE', 'TWO']}
+    dry = a.call('unplug_ports', **args, dry_run=True)
+    assert rig.hardware(page) == mixed
+    got = a.call('unplug_ports', **args)
+    assert got['refused'] == dry['refused'] == [{'id': wall[0], 'name': 'SL 1', 'why': 'locked'}] and got['changed'] == 1
+    assert got['items'][0]['unplugged'] == 'everything on it but SL 1'
+    assert [i['snake'] for i in got['items'][1:]] == ['IMAG']
+    now = rig.hardware(page)
+    assert {p['layerId'] for p in now['pins']} == {str(wall[0])} and now['pins'] == before['pins'] and now['snakes'] == before['snakes']
+    a.call('undo')
+    assert rig.hardware(page) == mixed
+    a.call('undo')
+    a.call('undo')
+    assert rig.hardware(page) == before
+    assert 'SL 1 is locked.' in a.refused('unplug_ports', on=['ONE'])
     # a filter leaves it out and says so
     got = a.call('patch_ports', where={}, to=['ONE'])
     assert {'id': wall[0], 'name': 'SL 1', 'why': 'locked'} in got['refused'] and got['changed'] == 2
