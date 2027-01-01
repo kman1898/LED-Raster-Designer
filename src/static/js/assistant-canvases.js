@@ -1,6 +1,6 @@
 // The canvases (src/assistant_areas/canvases.py): the list, adding, size and
 // place, order, a copy, deleting. Written as app-assistant.js says.
-import { colorOk, count, forPerson, inView, same } from './app-assistant-hand.js';
+import { colorOk, count, forPerson, inView, same } from './hand-controls.js';
 
 const canvases = (ctx) => (ctx.app.project.canvases || []);
 const canvas = (ctx, wanted) => ctx.find(canvases(ctx), wanted, 'canvas');

@@ -1,7 +1,7 @@
 // Building the wall (src/assistant_areas/build.py): the panel library, new
 // screens, copies, deleting, and the cabinets inside a screen. Written as
 // app-assistant.js says.
-import { around, boxOf, count, forPerson, pick, same, type } from './app-assistant-hand.js';
+import { around, boxOf, count, forPerson, pick, same, type } from './hand-controls.js';
 import { tools as screenTools } from './assistant-screens.js';
 
 const SAVED = 'saved|';

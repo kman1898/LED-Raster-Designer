@@ -1,4 +1,4 @@
-// app-assistant-hand: an assistant's tools at the app's own controls
+// hand-controls: an assistant's tools at the app's own controls
 // (assistant-<area>.js). A tool picks the screens and sets the real field or
 // presses the real button, so every rule the app has for a hand holds for it
 // too; what the app then kept is read back, never taken for done.

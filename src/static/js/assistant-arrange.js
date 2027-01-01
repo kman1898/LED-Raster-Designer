@@ -1,7 +1,7 @@
 // Where the screens are (src/assistant_areas/arrange.py): moving, lining up,
 // turning, their order, hidden or shown, and the canvas they are on. Written
 // as app-assistant.js says.
-import { around, boxOf, count, field, pick, settingsPlan } from './app-assistant-hand.js';
+import { around, boxOf, count, field, pick, settingsPlan } from './hand-controls.js';
 import { tools as screenTools } from './assistant-screens.js';
 
 const TURN = {

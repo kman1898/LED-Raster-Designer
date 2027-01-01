@@ -1,6 +1,6 @@
 // Beaches (src/assistant_areas/beaches.py): the places gear is pulled to.
 // Written as app-assistant.js says.
-import { count, pick } from './app-assistant-hand.js';
+import { count, pick } from './hand-controls.js';
 
 const beach = (ctx, wanted) => ctx.find(ctx.app.getBeaches(), wanted, 'beach');
 

@@ -1,6 +1,6 @@
 // Screen groups (src/assistant_areas/groups.py): the list, making, changing
 // and taking apart. Written as app-assistant.js says.
-import { count, pick, same } from './app-assistant-hand.js';
+import { count, pick, same } from './hand-controls.js';
 
 const TABS = { pixel_map: 'pixel-map', cabinet_id: 'cabinet-id', show_look: 'show-look', data: 'data-flow', power: 'power', header_footer: 'rigging' };
 const SETTING = { processorType: 'processor type', bitDepth: 'bit depth', frameRate: 'frame rate', lowLatency: 'low latency',
