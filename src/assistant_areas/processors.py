@@ -11,6 +11,9 @@ NET = {
     'network_note': text('A few words beside the addresses, like "VLAN 20". "" clears it.', maxLength=300),
 }
 
+BEACH = {'type': ['string', 'null'], 'maxLength': 200,
+         'description': 'The beach it stands on, one of the show\'s, by its name or its id. null for none.'}
+
 TOOLS = [
     read('list_processors', 'List the processors',
          'The processors in the order of the tray: name, model, redundancy, IP address, and each card with its slot, '
@@ -35,8 +38,8 @@ TOOLS = [
                                 cards={'type': 'array', 'minItems': 1, 'maxItems': 20, 'items': MODEL,
                                        'description': 'Card models, for the slots from the first on.'})}),
     change('update_processors', 'Change processors',
-           'Change names, models, IP addresses, redundancy, the backup processor and the order of processors, one '
-           'entry a processor. A new model keeps the screens, boxes, cables and IP, and unplugs only what it cannot '
+           'Change names, models, IP addresses, redundancy, the backup processor, the beach and the order of processors, '
+           'one entry a processor. A new model keeps the screens, boxes, cables and IP, and unplugs only what it cannot '
            'take. `network_for_all` is the subnet and gateway every processor uses unless it has its own.',
            destructive=True,
            updates={'type': 'array', 'minItems': 1, 'maxItems': 200, 'description': 'One entry a processor.',
@@ -59,7 +62,8 @@ TOOLS = [
                             'properties': {'name': text('Its name. "" is the name of the main one and BU.', maxLength=200), **NET},
                             'description': 'A second processor that mirrors this one whole: {} adds it, null takes it away '
                                            '(the person is asked).'},
-                        position=integer('Its place in the tray, 1 is the first.', minimum=1, maximum=1000))},
+                        position=integer('Its place in the tray, 1 is the first.', minimum=1, maximum=1000),
+                        beach=BEACH)},
            network_for_all=fields(subnet=NET['subnet'], gateway=NET['gateway'])),
     change('remove_processors', 'Remove processors',
            'Remove processors, with their cards and boxes. Every screen port on them comes off and is not placed '

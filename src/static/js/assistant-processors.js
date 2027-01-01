@@ -6,8 +6,8 @@
 // gear's own functions), so the server's rules and its refusals are the ones
 // a person meets.
 import {
-    askRemove, cardModels, cardsOf, en, findModel, findProcessor, findUnit, isOneUnit, lockedOn, modelCheck, procName,
-    processorModels, processors, putCard, refuseIfLocked, units,
+    askRemove, beachChange, beachName, cardModels, cardsOf, en, findModel, findProcessor, findUnit, isOneUnit, lockedOn, modelCheck,
+    procName, processorModels, processors, putCard, refuseIfLocked, units,
 } from './hardware-tree.js';
 
 const NET = { ip: 'ip', subnet: 'subnet', gateway: 'gateway', network_note: 'note' };
@@ -24,7 +24,8 @@ function sayBox(app, u) {
     return {
         id: u.id, name: u.name, model: b.deviceName, inputs: b.trunksIn,
         ports: usedOf(app, u.card.id, b.id) || { of: (b.ports || []).length },
-        ...(b.copyRole ? { copy_output: b.copyRole } : {}),
+        ...(b.inputLabels ? { uplink: b.inputLabels[b.trunksIn] } : {}),
+        ...(b.copyRole ? { copy_output: b.copyRole } : {}), ...(beachName(app, b) ? { beach: beachName(app, b) } : {}),
         ...(app.boxPastTrunks(b) ? { not_delivered: 'there is no output left on the card for it' } : {}),
     };
 }
@@ -57,7 +58,7 @@ function sayProcessor(app, proc) {
     const empty = (proc.slots || []).filter(s => !s.card).map(s => s.index + 1);
     return {
         id: proc.id, name: procName(app, proc), model: proc.deviceName,
-        redundancy: levelOf(app, proc),
+        redundancy: levelOf(app, proc), ...(beachName(app, proc) ? { beach: beachName(app, proc) } : {}),
         ...(proc.redundancy && proc.redundancyPairs ? { backup_pairs: proc.redundancyPairs } : {}),
         ...sayNetwork(app, proc.id, 'main'),
         ...(proc.backupUnit ? { backup_processor: { name: proc.backupUnit.name || `${procName(app, proc)} BU`, ...sayNetwork(app, proc.id, 'bu') } } : {}),
@@ -222,9 +223,15 @@ export const tools = {
                     });
                 }
             }
+            const beach = u.beach === undefined ? null : beachChange(ctx, proc, u.beach);
+            if (beach) {
+                from_to.beach = beach.from_to;
+                send({ beachId: beach.id }, 'Set Processor Location');
+            }
             if (!Object.keys(from_to).length) continue;
             // Addresses and the order change nothing on a screen; the rest
-            // can change what its ports are called, or what backs them up.
+            // can change what its ports are called, what backs them up, or
+            // where its cables are pulled from.
             if (Object.keys(from_to).some(k => k !== 'position' && !(k.replace(/^backup_/, '') in NET))) {
                 refuseIfLocked(ctx, heldBy(app, proc));
             }

@@ -163,6 +163,16 @@ export async function placing(ctx, run) {
     ctx.refuse(`${lrdI18n.toEnglish(String(why))} Nothing was changed.`);
 }
 
+// The beach a processor or a box stands on, by name, and the one asked for:
+// { id, from_to } where it is another.
+export const beachName = (app, rec) => (app.beachById(rec.beachId) || {}).name || null;
+export function beachChange(ctx, rec, wanted) {
+    const to = wanted === null ? null : ctx.find(ctx.app.getBeaches(), wanted, 'beach');
+    const was = ctx.app.beachById(rec.beachId);
+    return (was ? was.id : null) === (to ? to.id : null) ? null
+        : { id: to ? to.id : null, from_to: [was ? was.name : null, to ? to.name : null] };
+}
+
 // A model of the catalog by its name or its id. `offered` are the ones that
 // fit where it goes.
 export const findModel = (ctx, offered, wanted, where) => {

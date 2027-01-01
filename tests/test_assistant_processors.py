@@ -32,6 +32,7 @@ def page(pw_browser, e2e_server, a):
     context.close()
 
 ASK = '#assistant-ask'
+HELIOS, RS12 = 'megapixel-helios-8k', 'megapixel-rs12'
 
 
 @pytest.fixture()
@@ -222,6 +223,79 @@ def test_a_card_backs_up_another(page, a, wall):
     a.call('update_processors', updates=[{'processor': 'MAIN', 'redundancy': 'mixed'}])
     a.call('update_cards', updates=[{'card': c2, 'redundancy': 'every_other_port'}])
     assert a.call('list_ports', on=[c2], limit=1)['ports'][0]['backup']['port'] == 2
+
+
+BEACHES = """async (names) => {
+    const app = window.app;
+    for (const name of names) await app.createBeach(name, null);
+    await app._assistantSettled();
+    app.resetHistory('Initial State');
+}"""
+
+
+def test_where_processors_and_boxes_stand(page, a, wall):
+    page.evaluate(BEACHES, ['FOH', 'Deck'])
+    rig.plug_in(page, 'novastar-vx1000', 'VX')
+    a.call('add_boxes', add=[{'on': 'VX', 'model': 'CVT10-S', 'name': 'SL'}])
+    before = rig.hardware(page)
+    n = len(rig.steps(page))
+    got = a.call('update_processors', updates=[{'processor': 'VX', 'beach': 'FOH'}])
+    assert got['items'][0]['from_to'] == {'beach': [None, 'FOH']} and one(a, 'VX')['beach'] == 'FOH'
+    a.call('update_boxes', updates=[{'box': 'SL', 'beach': 'deck'}])
+    assert one(a, 'VX')['cards'][0]['boxes'][0]['beach'] == 'Deck'
+    assert len(rig.steps(page)) == n + 2
+    assert a.call('update_boxes', updates=[{'box': 'SL', 'beach': 'Deck'}])['changed'] == 0
+    assert 'There is no beach called "SR"' in a.refused('update_boxes', updates=[{'box': 'SL', 'beach': 'SR'}])
+    a.call('run_batch', calls=[{'tool': 'update_processors', 'arguments': {'updates': [{'processor': 'VX', 'beach': None}]}},
+                               {'tool': 'update_boxes', 'arguments': {'updates': [{'box': 'SL', 'beach': None}]}}])
+    assert 'beach' not in one(a, 'VX') and 'beach' not in one(a, 'VX')['cards'][0]['boxes'][0]
+    for _ in range(3):
+        a.call('undo')
+    assert rig.hardware(page) == before
+
+
+def test_a_switch_has_an_uplink(page, a, wall):
+    rig.plug_in(page, HELIOS, 'HX')
+    a.call('add_boxes', add=[{'on': 'HX', 'model': RS12, 'name': 'SWITCH'}])
+    def uplink():
+        box = one(a, 'HX')['cards'][0]['boxes'][0]
+        return box['inputs'], box['uplink']
+    assert uplink()[0] == 1 and '10G' in uplink()[1]
+    before = rig.hardware(page)
+    a.call('update_boxes', updates=[{'box': 'SWITCH', 'inputs': 2}])
+    assert uplink()[0] == 2 and '20G' in uplink()[1]
+    a.call('undo')
+    assert rig.hardware(page) == before
+
+
+def test_a_box_takes_the_channel_of_a_cat_snake_it_is_told(page, a, wall):
+    rig.plug_in(page, 'brompton-sx40', 'SX')   # (it comes with its XDs)
+    a.call('add_fibers', add=[{'type': 'cat-snake', 'strands': 4, 'name': 'Snake'}])
+    def links():
+        return a.call('list_fiber_links', processor='SX')['links']
+    name = links()[0]['name']
+    for channel in (3, 2):
+        a.call('patch_fiber', patch=[{'link': name, 'fiber': 'Snake', 'strand': channel}])
+        assert links()[0]['strands'] == [channel]
+
+
+def test_a_dry_run_finds_the_locked_screen_a_box_would_reach(page, a, wall):
+    rig.plug_in(page, 'novastar-vx1000', 'ONE', [wall[0]])
+    a.call('set_screens_locked', screens=['SL 1'], locked=True)
+    box = {'on': 'ONE', 'model': 'CVT10-S'}
+    assert re.search(r'SL 1 is locked\.', a.refused('add_boxes', add=[box], dry_run=True))
+    a.call('set_screens_locked', screens=['SL 1'], locked=False)
+    assert 'not_checked' not in a.call('add_boxes', add=[box], dry_run=True)['items'][0]
+    # on a port the first box leaves alone: what the next one takes is only
+    # known as it goes on, and the dry run says so
+    rig.plug_in(page, 'novastar-mctrl4k', 'TWO')
+    a.call('patch_ports', patches=[{'screen': 'SR 1', 'screen_port': 1, 'on': 'TWO', 'port': 16}])
+    a.call('set_screens_locked', screens=['SR 1'], locked=True)
+    before = rig.hardware(page)
+    dry = a.call('add_boxes', add=[{'on': 'TWO', 'model': 'CVT10-S', 'count': 2}], dry_run=True)
+    assert all(i['not_checked'].startswith('SR 1 is locked and plugged into TWO itself') for i in dry['items'])
+    assert 'SR 1 is locked.' in a.refused('add_boxes', add=[{'on': 'TWO', 'model': 'CVT10-S', 'count': 2}])
+    assert rig.hardware(page) == before
 
 
 def test_hardware_that_feeds_a_locked_screen(page, a, wall):
