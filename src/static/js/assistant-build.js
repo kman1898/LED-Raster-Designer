@@ -17,15 +17,9 @@ function panelOut(app, p) {
     };
 }
 
-// What a hand's pick of a panel gives a screen.
-async function panelData(ctx, id) {
+// A panel of the library by its id.
+export async function panelOf(ctx, id) {
     const app = ctx.app;
-    if (id.startsWith(SAVED)) {
-        const name = id.slice(SAVED.length);
-        const data = await app.fetchPreset(name).catch(() => null);
-        if (!data) ctx.refuse(`There is no saved preset called "${name}". search_panels with saved true lists them.`);
-        return { ...data, _presetName: name };
-    }
     await app._ensurePanelCatalogData();
     const all = app._panelCatalogFlat || [];
     const want = id.trim().toLowerCase();
@@ -35,6 +29,19 @@ async function panelData(ctx, id) {
         ctx.refuse(`There is no panel "${id}" in the library. ${near.length ? `Is it one of: ${near.map(x => app.catalogModelId(x._mfr, x)).join(', ')}?`
             : 'Find its id with search_panels.'}`);
     }
+    return p;
+}
+
+// What a hand's pick of a panel gives a screen.
+async function panelData(ctx, id) {
+    const app = ctx.app;
+    if (id.startsWith(SAVED)) {
+        const name = id.slice(SAVED.length);
+        const data = await app.fetchPreset(name).catch(() => null);
+        if (!data) ctx.refuse(`There is no saved preset called "${name}". search_panels with saved true lists them.`);
+        return { ...data, _presetName: name };
+    }
+    const p = await panelOf(ctx, id);
     if (!(p.pixels_w > 0 && p.pixels_h > 0)) ctx.refuse(`The library has no pixel size for ${id}, so a screen cannot be made of it. Pick another.`);
     return app._pickedPanelPresetData(p);
 }
@@ -64,6 +71,7 @@ export const tools = {
         }
         await app._ensurePanelCatalogData();
         const all = (app._panelCatalogFlat || []).filter(p => words.every(w => p._searchKey.replace(/_/g, ' ').includes(w))
+            && (!args.favorites || app._isCatalogFavorited(p._mfr, p.name))
             && near(p.pitch_mm, args.pitch_mm) && near(p.width_mm, args.width_mm) && near(p.height_mm, args.height_mm));
         return ctx.page(all, args, 'panels', p => panelOut(app, p));
     },

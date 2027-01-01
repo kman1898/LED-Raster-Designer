@@ -58,8 +58,7 @@ class _Colors {
         }
     }
 
-    _gradientStops() {
-        const l = this._gradientLayer();
+    _gradientStops(l = this._gradientLayer()) {
         const stops = l && Array.isArray(l.gradientStops) ? l.gradientStops : [];
         return stops.length >= 2 ? stops : [{ pos: 0, color: '#1d9e75' }, { pos: 1, color: '#2145dc' }];
     }
@@ -441,8 +440,7 @@ class _Colors {
                     x.style.cssText = 'background:transparent; border:none; color:#999; font-size:14px; cursor:pointer; padding:0 4px;';
                     x.addEventListener('click', (e) => {
                         e.stopPropagation();
-                        this._setUserGradientPresets(this._userGradientPresets().filter(u => u.name !== p.name));
-                        this.refreshGradientPresetDropdown();
+                        this.removeGradientPreset(p.name);
                     });
                     row.appendChild(x);
                 }
@@ -493,7 +491,11 @@ class _Colors {
         if (!l) return;
         const name = ((await this.appPrompt(_t('Save gradient preset as:'), '',
             { id: 'gradient-preset-name-modal', title: _t('Save gradient preset'), okLabel: _t('Save') })) || '').trim();
-        if (!name) return;
+        if (name) this.storeGradientPreset(l, name);
+    }
+
+    // The gradient of screen `l` under `name`, in place of one of that name.
+    storeGradientPreset(l, name) {
         const preset = {
             name,
             gradientType: l.gradientType || 'linear',
@@ -505,11 +507,16 @@ class _Colors {
             gradientRadialCenterX: (l.gradientRadialCenterX != null) ? l.gradientRadialCenterX : 0.5,
             gradientRadialCenterY: (l.gradientRadialCenterY != null) ? l.gradientRadialCenterY : 0.5,
             gradientRadialRadius: (l.gradientRadialRadius != null) ? l.gradientRadialRadius : 1,
-            gradientStops: this._gradientStops().map(s => ({ pos: s.pos, color: s.color })),
+            gradientStops: this._gradientStops(l).map(s => ({ pos: s.pos, color: s.color })),
         };
         const users = this._userGradientPresets().filter(p => p.name !== name);
         users.push(preset);
         this._setUserGradientPresets(users);
+        this.refreshGradientPresetDropdown();
+    }
+
+    removeGradientPreset(name) {
+        this._setUserGradientPresets(this._userGradientPresets().filter(u => u.name !== name));
         this.refreshGradientPresetDropdown();
     }
 
