@@ -1616,7 +1616,8 @@ class _Rigging {
         const fresh = misfits.filter(m => !waits(m) && m.layers.some(l => touched.has(l.id)) && !said.has(key(m)));
         this._riggingFitSaid = new Set(misfits.filter(m => !waits(m) || said.has(key(m))).map(key));
         if (fresh.length && typeof this._toast === 'function') {
-            this._toast(this.riggingFitWarning(fresh), true, 8000);
+            // (a warning: the change it follows is made)
+            this._toast(this.riggingFitWarning(fresh), true, 8000, { warns: true });
         }
         if (fresh.length) {
             const rows = lrdI18n.english(() => fresh.slice(0, 8).map(m => this.riggingMisfitLine(m)));

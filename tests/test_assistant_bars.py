@@ -63,3 +63,14 @@ def test_a_group_s_row_is_one_wall(page, a, show):
     walls = a.call('get_header_footer', screens=['SL 1', 'SL 2'])['walls']
     assert len(walls) == 1 and walls[0]['name'] == 'Wall' and walls[0]['panels_across'] == 8
     assert [(b['from_panel'], b['size']) for b in walls[0]['bars']] == [(1, 3), (4, 2), (6, 3)]
+
+
+def test_a_wall_its_bars_no_longer_fit_is_changed_and_said(page, a, show):
+    """As by hand: the app warns that the bars no longer fit, and the change
+    stays."""
+    a.call('lay_bars', screen='SL 1', bars=[{'from_panel': 1, 'size': 3}, {'from_panel': 4, 'size': 1}])
+    got = a.call('update_screens', screens=['SL 1'], set={'columns': 3})
+    assert got['changed'] == 1 and 'no longer fit' in got['notes'][0], got
+    assert rig.show_json(page)['server'][0]['columns'] == 3
+    assert 'past the wall' in a.call('get_header_footer', screens=['SL 1'])['walls'][0]['does_not_fit']
+    assert 'notes' not in a.call('update_screens', screens=['SL 2'], set={'columns': 3})

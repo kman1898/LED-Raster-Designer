@@ -409,7 +409,7 @@ class _Assistant {
             await this._assistantAsk(call, asks);
             await this._assistantTurn(call);
         }
-        const plans = [];
+        const plans = [], notes = [];
         const label = await this._assistantOneStep(async (check) => {
             for (let i = 0; i < work.length; i++) {
                 const p = await plan(i);
@@ -429,8 +429,8 @@ class _Assistant {
             if (!call.steps) return plans[0].label;
             const made = plans.filter((p, i) => steps[i].kind === 'change' && p.items.length);
             return call.args.name || (made.length === 1 ? made[0].label : `${made.length} changes`);
-        }, { unlocks: call.tool === 'set_screens_locked' });
-        const out = answer(plans, label);
+        }, { unlocks: call.tool === 'set_screens_locked', notes });
+        const out = { ...answer(plans, label), ...(notes.length ? { notes: [...new Set(notes)] } : {}) };
         if (out.changed && !label) {
             throw new Refused('LED Raster Designer did not take that change. Nothing was changed.');
         }
@@ -466,14 +466,15 @@ class _Assistant {
     // Runs `work` and makes one undo step of all it did, or puts the show
     // back as it was and throws. Resolves to the step's name, or null when
     // nothing changed. `work` is given a check to call after each action.
-    async _assistantOneStep(work, { unlocks = false } = {}) {
+    // `notes` takes what the app warned of without refusing anything.
+    async _assistantOneStep(work, { unlocks = false, notes = [] } = {}) {
         const history = this.history.slice();
         const index = this.historyIndex;
         const tip = history[index];
         const held = unlocks ? null : this._assistantLockedShow();
         const picked = this._assistantSelection();
         const said = [];
-        const end = this._assistantHold(said);
+        const end = this._assistantHold(said, notes);
         const check = async () => {
             await this._assistantSettled();
             if (said.length) {
@@ -534,7 +535,7 @@ class _Assistant {
     // While an assistant's change runs: the person's hand is held off, what
     // the app would refuse on screen is collected in `said`, and a question
     // it would ask is one the tool should have settled first.
-    _assistantHold(said) {
+    _assistantHold(said, notes) {
         holdInput(true);
         const shield = document.createElement('div');
         shield.id = 'assistant-working';
@@ -542,9 +543,10 @@ class _Assistant {
         document.body.appendChild(shield);
         const own = ['_toast', 'appAsk'].map(k => [k, Object.getOwnPropertyDescriptor(this, k)]);
         const toast = this._toast;
-        this._toast = (msg, isError, ms) => {
+        this._toast = (msg, isError, ms, { warns = false } = {}) => {
             if (!isError) return toast.call(this, msg, isError, ms);
             const text = lrdI18n.toEnglish(String(msg));
+            if (warns) { notes.push(text); return toast.call(this, msg, isError, ms); }
             said.push(text);
             sendClientLog('assistant_refusal', { message: text.slice(0, 500) }, { area: 'app' });
             return document.createElement('div');
