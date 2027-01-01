@@ -274,3 +274,29 @@ def test_putting_the_distros_in_order(page, a):
     page.evaluate("() => window.app.undo()")
     power.same_after_undo(page, before)
     assert [d['id'] for d in server_distros(page)] == ['d1', 'd2', 'd3']
+
+
+def test_the_output_types_a_distro_offers(page, a):
+    """PD 2 has no fixed outputs: what it offers is set as the gear's list
+    of boxes does. PD 1 has rows, which say it themselves."""
+    sl, *_ = power.build(page, rated=True)
+    before = power.whole(page)
+    assert [t['id'] for t in a.call('list_distro_choices')['offers']] == ['soca208', 'soca120', 'l2130', 'l2130e']
+    assert a.call('get_distro', distro='PD 2')['settings']['offers'] == ['soca208', 'soca120', 'l2130']
+    assert 'offers' not in a.call('get_distro', distro='PD 1')['settings']
+    got = power.do(page, a, 'update_distros', distros=['PD 2'], set={'offers': ['l2130e', 'l2130']})
+    assert got['items'] == [{'distro': 'd2', 'name': 'PD 2', 'from_to': {'offers': [['soca208', 'soca120', 'l2130'], ['l2130', 'l2130e']]}}]
+    assert server_distros(page)[1]['outputs'] == ['l2130', 'l2130e']
+    # the list of the gear shows it
+    page.evaluate("() => { window.app.renderHardwareDock(); }")
+    assert page.evaluate("() => window.app.distroOutputs(window.app.getDistros()[1]).map(t => t.id)") == ['l2130', 'l2130e']
+    assert a.call('update_distros', distros=['PD 2'], set={'offers': ['l2130e', 'l2130', 'l2130']})['changed'] == 0
+    power.do(page, a, 'update_distros', distros=['PD 2'], set={'offers': []})
+    assert server_distros(page)[1]['outputs'] == []
+    said = a.refused('update_distros', distros=['PD 1'], set={'offers': ['l2130']})
+    assert 'offers is for a distro with no fixed outputs, and PD 1 has rows of them' in said
+    got = a.call('update_distros', distros=['PD 1'], set={'outputs': [], 'offers': ['soca208']})
+    assert got['changed'] == 1 and server_distros(page)[0]['outputs'] == ['soca208']
+    for _ in range(2):
+        page.evaluate("() => window.app.undo()")
+    power.same_after_undo(page, before)
