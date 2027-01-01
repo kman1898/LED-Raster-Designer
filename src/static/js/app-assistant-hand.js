@@ -98,6 +98,14 @@ export function settingsPlan(ctx, { layers, refused = [], set, table, label, thi
     };
 }
 
+// Everything landed, a curve too: it is worked out beside the page, then
+// drawn.
+export async function worked(ctx) {
+    await ctx.settled();
+    while (ctx.app.riggingCurveBusy()) await new Promise(r => setTimeout(r, 20));
+    await ctx.settled();
+}
+
 // The drawing read as another tab draws it (sizes and places differ between
 // the Pixel Map and the Show Look). Nothing is drawn.
 export function inView(view, build) {

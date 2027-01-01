@@ -271,6 +271,8 @@ ON_A_LOCKED_SCREEN = {
     'set_angles': {'screen': 'Roof', 'angles': [{'after_panel': 1, 'degrees': 5}]},
     'set_corners': {'screen': 'Roof', 'corners': [{'at': 2.5, 'turn': 'interior'}]},
     'set_lock_positions': {'screens': ['Roof'], 'degrees': [5]},
+    'set_header_footer': {'screens': ['Roof'], 'bars': 'auto'},
+    'lay_bars': {'screen': 'Roof', 'bars': [{'from_panel': 1, 'size': 2}]},
 }
 # These change no screen that is there: a canvas's own name and size, things added.
 NO_SCREEN = {'add_canvases', 'update_canvases', 'order_canvases', 'duplicate_canvas', 'create_screens'}
