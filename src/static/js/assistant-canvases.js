@@ -1,6 +1,6 @@
 // The canvases (src/assistant_areas/canvases.py): the list, adding, size and
 // place, order, a copy, deleting. Written as app-assistant.js says.
-import { count, forPerson, inView, same } from './app-assistant-hand.js';
+import { colorOk, count, forPerson, inView, same } from './app-assistant-hand.js';
 
 const canvases = (ctx) => (ctx.app.project.canvases || []);
 const canvas = (ctx, wanted) => ctx.find(canvases(ctx), wanted, 'canvas');
@@ -29,10 +29,6 @@ function on(ctx, c, work) {
     try { return work(); } finally { p.active_canvas_id = was; }
 }
 const fits = (ctx, c, view) => on(ctx, c, () => inView(view, () => ctx.app._matchScreensSize()));
-
-function colorOk(ctx, value, where) {
-    if (value !== undefined && !/^#[0-9a-f]{6}$/i.test(value)) ctx.refuse(`${where}: "${value}" was sent; a color like #33AAFF is allowed.`);
-}
 
 async function put(ctx, c, values) {
     const app = ctx.app;

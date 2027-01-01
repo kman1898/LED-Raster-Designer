@@ -294,6 +294,9 @@ ON_A_LOCKED_SCREEN = {
     'make_groups': {'groups': [{'screens': ['Roof', 'SL 1']}]},
     'update_groups': {'updates': [{'group': 'Any', 'add': ['Roof']}]},
     'ungroup': {'screens': ['Roof']},
+    'set_looks': {'screens': ['Roof'], 'fill': {'color1': '#101010'}},
+    'place_labels': {'screens': ['Roof'], 'tab': 'data', 'x': 9},
+    'reset_show_look': {'screens': ['Roof']},
 }
 # These reach no screen that is there: hardware, services, canvases, texts,
 # notes and beaches that are new or listed, and nothing a screen sits on (the
