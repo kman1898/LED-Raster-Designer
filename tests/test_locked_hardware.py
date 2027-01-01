@@ -31,6 +31,7 @@ sys.path.insert(0, os.path.join(HERE, '..', 'src'))
 sys.path.insert(0, HERE)
 
 import app as app_module  # noqa: E402
+import routes_processors  # noqa: E402
 from test_copy_mode import _ok, pin, screen  # noqa: E402
 from test_fiber_strands import _cable, _link, _sx40  # noqa: E402
 
@@ -221,6 +222,26 @@ def test_the_words_name_every_locked_screen_it_would_change(client):
     # one strand of it, and only the screen on it is named
     resp = client.put(f'/api/fiber-cables/{rig.tac}/strands/1', json={'bad': True})
     assert resp.get_json()['error'] == SAID
+
+
+def test_a_refusal_keeps_the_edit_it_waited_for(client, monkeypatch):
+    """Two fiber edits at once: the second waits its turn, is refused, and
+    puts the show back as the first one left it."""
+    rig = Rig(client)
+    lock()
+
+    class Turn:
+        def __enter__(self):
+            next(c for c in app_module.current_project['fiberCables'] if c['id'] == rig.spare)['name'] = 'FIRST'
+
+        def __exit__(self, *_):
+            return False
+
+    monkeypatch.setattr(routes_processors, '_fiber_turn', Turn())
+    resp = client.put(f'/api/fiber-cables/{rig.tac}/strands/1', json={'bad': True})
+    assert resp.status_code == 409
+    names = [c['name'] for c in client.get('/api/project').get_json()['fiberCables']]
+    assert 'FIRST' in names, names
 
 
 def test_every_request_that_writes_hardware_is_watched():
