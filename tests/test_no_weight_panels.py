@@ -65,6 +65,7 @@ SEED_JS = replaces_show("""async () => {
     const p = await j('GET', '/api/project');
     app.project = p;
     app.dedupeProjectLayers('no_weight_seed');
+    app.project.layers.forEach(l => app._fillLayerDefaults(l));   // as a show that loads
     // the browser's copy of the screen, as adding it in the app keeps it
     app.saveClientSideProperties();
     const wall = app.project.layers.find(l => l.name === 'WALL');

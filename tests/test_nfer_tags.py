@@ -31,7 +31,7 @@ import os
 import sys
 
 import pytest
-from conftest import open_app, replaces_show
+from conftest import open_app, replaces_show, settled
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), '..', 'src'))
 
@@ -198,7 +198,8 @@ def test_a_fresh_screen_draws_the_tag_and_no_bracket(page):
     """Default ON: a screen that never had the key draws its 2fer tag - the
     checkbox shows checked, no bracket line under the runs, the pill says 2fer."""
     state = page.evaluate(STATE_JS)
-    assert state['flag'] is True, state
+    # (and picking it writes nothing into it: tests/test_select_writes_nothing.py)
+    assert state['flag'] is None, state
     assert state['visible'] and state['checked'], (
         f'the switch must sit checked under Show Circuit Info: {state}')
     out = page.evaluate(BRACKET_PASS_JS)
@@ -252,12 +253,12 @@ def test_unticking_hides_the_text(page):
     page.evaluate('() => window.app.undo()')
     page.wait_for_timeout(900)
     state = page.evaluate(STATE_JS)
-    assert state['flag'] is True and state['checked'], (
+    assert state['flag'] is None and state['checked'], (
         f'undo must restore the flag and the checkbox with it: {state}')
     out = page.evaluate(BRACKET_PASS_JS)
     assert out['under'] == 0 and out['texts'] == ['2fer'], out
-    served = _served_flag(page, layer_id, True)
-    assert served and served['flag'] is True, served
+    served = settled(page, lambda: page.evaluate(SERVED_FLAG_JS, layer_id), lambda s: s and not s['present'])
+    assert served == {'present': False, 'flag': None}, served
 
     page.evaluate('() => window.app.redo()')
     page.wait_for_timeout(900)
@@ -319,7 +320,7 @@ def test_an_over_gang_still_says_over_with_the_tags_off(page):
     assert built['runIds'] == [[1, 2], [3]], built
     page.wait_for_timeout(400)
     page.evaluate('(id) => { window.__nferLayerId = id; }', built['id'])
-    assert page.evaluate(STATE_JS)['flag'] is True
+    assert page.evaluate(STATE_JS)['flag'] is None
     assert page.evaluate(OVER_TEXTS_JS) == ['2fer']
 
 

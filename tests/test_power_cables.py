@@ -81,6 +81,7 @@ SEED_JS = replaces_show("""async () => {
     const p = await (await fetch('/api/project')).json();
     app.project = p;
     app.dedupeProjectLayers('cables_setup');
+    app.project.layers.forEach(l => app._fillLayerDefaults(l));   // as a show that loads
     const wall = app.project.layers[0];
     app.selectLayer(wall);
     const d = app.addDistro({name: 'SR'});

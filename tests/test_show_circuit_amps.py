@@ -306,7 +306,8 @@ def test_the_box_saves_undoes_reloads_and_copies(page):
     a reload keeps it; a copy of the screen carries it."""
     pg, errors, server = page
     build(pg, amps_wall())
-    pg.evaluate("""() => { const a = window.app; a.selectLayer(a.project.layers[0]); a.loadLayerToInputs();
+    pg.evaluate("""() => { const a = window.app; a.project.layers.forEach(l => a._fillLayerDefaults(l));
+                         a.selectLayer(a.project.layers[0]); a.loadLayerToInputs();
                          a.resetHistory('Show Circuit Amps'); }""")
     pg.locator('#show-power-circuit-amps').click()
     pg.wait_for_timeout(900)

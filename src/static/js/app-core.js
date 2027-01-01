@@ -1553,6 +1553,7 @@ export class LEDRasterApp {
         this.project.layers.forEach(layer => {
             if (typeof this.applyMissingLayerDefaults === 'function') this.applyMissingLayerDefaults(layer);
             if (typeof this.normalizeLoadedPowerFlowPattern === 'function') this.normalizeLoadedPowerFlowPattern(layer);
+            if (typeof this._fillLayerDefaults === 'function') this._fillLayerDefaults(layer);
         });
         // A group change this page still has on its way answers for the
         // project before this one: let go (app-screen-groups
@@ -2510,6 +2511,7 @@ export class LEDRasterApp {
                 this._noteShowReplaced();
                 this.project = data;
                 this.dedupeProjectLayers('new_project');
+                this.project.layers.forEach(layer => this._fillLayerDefaults(layer));
                 this.syncRasterFromProject();
                 sendClientLog('new_project');
                 this.updateUI();
