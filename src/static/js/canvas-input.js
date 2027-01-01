@@ -2339,12 +2339,11 @@ Object.assign(CanvasRenderer.prototype, {
             return;
         }
 
-        // On the Fiber Plan no key works on a screen: the one picked on
-        // another tab shows nowhere there, and an arrow drew its next
-        // cabinet, Duplicate copied it. Duplicate, Copy and Paste are the
-        // fibers' (app-fiber-plan.js _fpEdit).
-        const onPlan = this.viewMode === 'fiber-plan';
-        if (!isTyping && !arrowsOwned && !onPlan && window.app && window.app.handleCustomArrowKey(e)) {
+        // The arrows draw the picked screen's custom path, on the Data and
+        // Power tabs alone (app-custom-runs.js). On the Fiber Plan no key
+        // works on a screen: Duplicate, Copy and Paste are the fibers' there
+        // (app-fiber-plan.js _fpEdit).
+        if (!isTyping && !arrowsOwned && window.app && window.app.handleCustomArrowKey(e)) {
             e.preventDefault();
             return;
         }

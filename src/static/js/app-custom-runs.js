@@ -724,7 +724,8 @@ class _CustomRuns {
     _stepPathFromLastEntry(ownerLayer, path, dir) {
         if (!Array.isArray(path) || path.length === 0) return false;
         const last = this.resolvePathEntry(ownerLayer, path[path.length - 1]);
-        if (!last) return null;
+        // (the end of it on a hidden screen shows nowhere either)
+        if (!last || last.layer.visible === false) return null;
         const drow = dir === 'ArrowUp' ? -1 : (dir === 'ArrowDown' ? 1 : 0);
         let dcol = dir === 'ArrowLeft' ? -1 : (dir === 'ArrowRight' ? 1 : 0);
         // Issue #111: in Rear view the arrows walked the cable backwards -
@@ -825,11 +826,17 @@ class _CustomRuns {
         return { x: g.cx + (dx * cos - dy * sin), y: g.cy + (dx * sin + dy * cos) };
     }
 
+    // The arrow keys draw a custom circuit on the Power tab and a custom
+    // data port on the Data tab, where the person sees it. On every other
+    // tab the key is not ours: it drew the next cabinet of a port nothing
+    // there showed (owner, 2026-12-31).
     handleCustomArrowKey(e) {
         const dir = e.code;
         if (!['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(dir)) return false;
         if (!this.currentLayer) return false;
-        const isPower = window.canvasRenderer && window.canvasRenderer.viewMode === 'power';
+        const view = window.canvasRenderer && window.canvasRenderer.viewMode;
+        if (view !== 'data-flow' && view !== 'power') return false;
+        const isPower = view === 'power';
         if (isPower) {
             if (!this.isCustomPowerEditing(this.currentLayer)) return false;
             // Read, never ensure*: the step itself (addPanelToCustomPowerPath)
