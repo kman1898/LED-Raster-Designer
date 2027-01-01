@@ -1,7 +1,7 @@
 // Building the wall (src/assistant_areas/build.py): the panel library, new
 // screens, copies, deleting, and the cabinets inside a screen. Written as
 // app-assistant.js says.
-import { count, forPerson, pick, same, type } from './app-assistant-hand.js';
+import { around, boxOf, count, forPerson, pick, same, type } from './app-assistant-hand.js';
 import { tools as screenTools } from './assistant-screens.js';
 
 const SAVED = 'saved|';
@@ -39,8 +39,6 @@ async function panelData(ctx, id) {
     return app._pickedPanelPresetData(p);
 }
 const panelName = (d) => d.panelModelName || d._presetName || null;
-
-const box = (l) => window.canvasRenderer._withTurn('pixel', () => window.canvasRenderer.getLayerFootprintBounds(l));
 
 // What other tools' handlers plan, done here as part of this one.
 async function also(ctx, updates) {
@@ -128,7 +126,7 @@ export const tools = {
                     await also(ctx, [{ screen: made.id, ...(j.name ? { name: j.name } : {}), ...(j.x === undefined ? {} : { x: j.x, y: j.y }) }]);
                     const l = ctx.allScreens.find(x => x.id === made.id);
                     if (l.columns !== j.columns || l.rows !== j.rows || l.canvas_id !== canvas.id) ctx.refuse('The app made another screen than was asked for.');
-                    const b = box(l);
+                    const b = boxOf(l);
                     items[i] = Object.assign(items[i], ctx.ref(l), { x: b.x, y: b.y });
                 }
                 if (was !== canvas.id) await app.setActiveCanvas(was);
@@ -209,9 +207,7 @@ export const tools = {
         const far = args.dx !== undefined || args.dy !== undefined;
         if (args.direction && far) ctx.refuse('Send direction and gap, or dx and dy.');
         if (args.gap !== undefined && !args.direction) ctx.refuse('gap needs a direction.');
-        const boxes = list.map(box);
-        const wide = Math.max(...boxes.map(b => b.x + b.width)) - Math.min(...boxes.map(b => b.x));
-        const high = Math.max(...boxes.map(b => b.y + b.height)) - Math.min(...boxes.map(b => b.y));
+        const { width: wide, height: high } = around(list.map(l => boxOf(l)));
         const gap = args.gap || 0;
         const [dx, dy] = args.direction
             ? { right: [wide + gap, 0], left: [-wide - gap, 0], down: [0, high + gap], up: [0, -high - gap] }[args.direction]
@@ -234,7 +230,7 @@ export const tools = {
                         const unit = units[u];
                         const had = new Set(ctx.layers.map(l => l.id));
                         const src = unit.of.map(o => ctx.allScreens.find(l => l.id === o.id));
-                        const at = { x: Math.min(...src.map(l => box(l).x)), y: Math.min(...src.map(l => box(l).y)) };
+                        const at = around(src.map(l => boxOf(l)));
                         if (unit.group) await app.duplicateGroup(unit.group);
                         else { pick(ctx, src); await app.duplicateLayer(src[0]); }
                         await ctx.settled();
