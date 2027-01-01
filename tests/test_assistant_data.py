@@ -161,6 +161,62 @@ def test_emptied_ports_wait_to_be_drawn(page, a, wall):
     assert now['ports'][0] == {**was['ports'][0], 'drawn': True}
 
 
+def test_a_mirror_is_matched_when_asked(page, a, wall):
+    a.call('unplug_ports', screens=['SR 1'])
+    a.call('set_screen_data', screens=['SR 1'], set={'frame_rate': 30, 'pattern': 'br-v'})
+    before, n = rig.show_json(page)['server'], len(rig.steps(page))
+    for dry in (True, False):
+        said = a.refused('set_screen_data', screens=['SR 1'], set={'mirror_of': 'SL 1'}, dry_run=dry)
+        assert 'SR 1 cannot mirror SL 1 while their settings differ: SR 1 runs at 30 fps and SL 1 at 60' in said and 'match: true' in said
+    assert 'from the screen it copies' in a.refused('set_screen_data', screens=['SR 1'], set={'mirror_of': 'SL 1', 'match': True, 'frame_rate': 50})
+    assert 'match goes with mirror_of' in a.refused('set_screen_data', screens=['SR 1'], set={'match': True})
+    assert '4 x 3' in a.refused('set_screen_data', screens=['IMAG'], set={'mirror_of': 'SL 1', 'match': True})
+    got = a.call('set_screen_data', screens=['SR 1'], set={'mirror_of': 'SL 1', 'match': True})
+    assert len(got['items'][0]['from_to']['matched'][0]) == 2
+    now = data(a, 'SR 1')
+    assert (now['mirror_of'], now['frame_rate'], now['pattern']) == ('SL 1', 60, 'tl-h') and len(rig.steps(page)) == n + 1
+    a.call('undo')
+    assert rig.show_json(page)['server'] == before
+
+
+def test_ports_redrawn_as_one(page, a, wall):
+    # three short ports drawn by hand, the first two made one
+    rows = [{'port': n, 'cabinets': [f'R{n}C1-R{n}C4']} for n in (1, 2, 3)]
+    a.call('draw_ports', drawings=[{'screen': 'IMAG', 'custom': True, 'ports': rows}])
+    before, n = rig.show_json(page)['server'], len(rig.steps(page))
+    args = {'redraws': [{'screen': 'IMAG', 'ports': [2, 1]}]}
+    assert a.call('redraw_ports_as_one', **args, dry_run=True)['items'][0]['from_to'] == {'ports': [[1, 2], 1]}
+    assert rig.show_json(page)['server'] == before
+    got = a.call('redraw_ports_as_one', **args)
+    assert got['items'][0]['cabinets'] == 8 and got['items'][0]['ports_needed'] == 2 and len(rig.steps(page)) == n + 1
+    assert [p['runs'] for p in data(a, 'IMAG', with_cabinets=True)['ports']] == [['R1C1-R1C4', 'R2C1-R2C4'], ['R3C1-R3C4']]
+    a.call('undo')
+    assert rig.show_json(page)['server'] == before
+    # in an order of its own, and with some left out
+    snake = ['R1C1-R1C4', 'R2C4-R2C2']
+    got = a.call('redraw_ports_as_one', redraws=[{'screen': 'IMAG', 'ports': [1, 2], 'cabinets': snake}])
+    assert got['items'][0]['cabinets_with_no_port'] == 1
+    assert data(a, 'IMAG', with_cabinets=True)['ports'][0]['runs'] == snake
+    a.call('undo')
+    assert rig.show_json(page)['server'] == before
+    assert 'has no port 9' in a.refused('redraw_ports_as_one', redraws=[{'screen': 'IMAG', 'ports': [1, 9]}])
+    assert 'one port takes' in a.refused('redraw_ports_as_one', redraws=[{'screen': 'SL 1', 'ports': [1, 2]}])
+    assert 'already wired' in a.refused('redraw_ports_as_one', redraws=[{'screen': 'IMAG', 'ports': [1, 2], 'cabinets': ['R1C1-R1C4', 'R3C1']}])
+    assert rig.show_json(page)['server'] == before and not page.evaluate('() => !!window.app._mergeRedraw')
+
+
+def test_ports_of_an_automatic_screen_redrawn_as_one(page, a, wall):
+    a.call('draw_ports', drawings=[{'screen': 'SL 1', 'ports': [{'port': n, 'cabinets': [f'R{n}C1-R{n}C4']} for n in (1, 2)]}])
+    was = data(a)
+    before, plugged = rig.show_json(page)['server'], rig.hardware(page)
+    a.call('redraw_ports_as_one', redraws=[{'screen': 'SL 1', 'ports': [1, 2]}])
+    now = data(a, with_cabinets=True)
+    assert now['ports_needed'] == was['ports_needed'] - 1 and now['ports'][0]['drawn']
+    assert now['ports'][0]['runs'] == ['R1C1-R1C4', 'R2C1-R2C4']
+    a.call('undo')
+    assert rig.show_json(page)['server'] == before and rig.hardware(page) == plugged
+
+
 def test_a_mirror_and_a_group(page, a, wall):
     a.call('unplug_ports', screens=['SR 1'])
     a.call('set_screen_data', screens=['SR 1'], set={'mirror_of': 'SL 1'})
