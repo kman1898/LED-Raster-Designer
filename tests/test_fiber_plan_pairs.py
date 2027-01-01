@@ -8,6 +8,8 @@ fiber's own positions (an 8 fiber MTP's third pair is 9-10).
   several outputs at once, a strand held on the way through a fiber;
 * where the pair's other strand is bad or in use, the free one beside it, as
   before; BiDi takes the one strand; a fiber's box, its first free pair;
+* a strand let go on a barrel's row takes its pair onto that row's pair, a
+  link's two strands stay together, and BiDi takes the one row;
 * what lights up during the drag is what gets patched.
 
 Run:
@@ -243,3 +245,130 @@ def test_a_barrel_let_go_on_the_next_fibers_strand(page, n):
     barr = page.evaluate("() => document.querySelector('#fp-stage [data-fp-dot^=\"barr:\"]').getAttribute('data-fp-dot')")
     drag(page, dot(barr), strand(jump, n))
     assert ends(page) == {out: [home, [1, 2]]} and links(page) == {inp: [jump, PAIR[n]]} and page.errors == []
+
+
+# ---- a strand let go on a barrel's row -------------------------------------
+
+def barrel(page, rows, to=None, land=1, size=8, links=(), **kw):
+    """HOME and JUMP, and a barrel `b1` at Truss with `rows` of HOME, on to
+    JUMP from `land` on where `to`; HOME's strands all drawn."""
+    ids = rig.build(page, {
+        'beaches': ['Truss'], 'procs': [{'name': 'MAIN', 'device': SX40}],
+        'cables': [{'kind': 'tac', 'strands': size, 'name': 'HOME'}, {'kind': 'tac', 'strands': size, 'name': 'JUMP'}], **kw})
+    home, jump = ids['cables']
+    for i, strands in enumerate(links):
+        drag(page, dot(outs(page)[i][0]), strand(home, strands[0]))
+        assert ends(page)[outs(page)[i][0]] == [home, strands]
+    page.evaluate("""async ([h, j, rows, land]) => { const a = window.app, b = a.project.beaches[0];
+        const bar = {id: 'b1', from: h, to: j, beachId: b.id, fromStrands: rows, ...(j && land > 1 ? {toStart: land} : {})};
+        const r = await fetch('/api/project/fiber-plan', {method: 'PUT', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({barrels: [bar]})});
+        const d = await r.json(); if (!r.ok || d.error) throw new Error(JSON.stringify(d));
+        a.project = await fetch('/api/project').then(x => x.json()); a._fpRender(); a.resetHistory('Initial State'); }""",
+                  [home, jump if to else None, list(rows), land])
+    quiet(page)
+    page.evaluate("() => window.app._fpRender()")     # (a show just put up folds what stood open)
+    unfold(page, home)
+    unfold(page, jump)
+    return ids
+
+
+def onto(page, cable, n, row):
+    """A real drag of strand `n`'s far end onto row `row` (from 1) of `b1`;
+    the strands of `cable` lit just before it was let go."""
+    spot = page.evaluate("""(row) => { const a = window.app, k = a._fp.layout.barrels.find(x => x.bar.id === 'b1');
+        const r = document.querySelector('[data-fp-kind="barrel"][data-fp-id="b1"]').getBoundingClientRect();
+        return [r.x + r.width / 2, r.y + r.height / 2 + (a._fpBarrelRowY(k, row) - k.node.y) * a._fp.zoom]; }""", row)
+    return drag(page, strand(cable, n, 'r'), tuple(spot), hold=lambda: page.evaluate("""(c) => [...document.querySelectorAll('.fp-dot-will')]
+        .map(e => e.getAttribute('data-fp-dot').split(':')).filter(p => p[0] === 'cab' && p[1] === c && p[2] === 'r').map(p => Number(p[3]) + 1).sort((a, b) => a - b)""", cable))
+
+
+def rows(page):
+    """{barrel: [from, to, its rows, the first strand it lands on]}."""
+    return {b['id']: [b['from'], b.get('to'), b['fromStrands'], b.get('toStart') or 1] for b in
+            page.evaluate("() => window.app.project.fiberPlan.barrels || []")}
+
+
+@pytest.mark.parametrize('to', [False, True], ids=['open', 'closed'])
+@pytest.mark.parametrize('row', [1, 2, 3, 4])
+@pytest.mark.parametrize('n', [5, 6])
+def test_a_strand_on_a_barrels_row_brings_its_pair(page, n, row, to):
+    ids = barrel(page, [1, 2, 3, 4], to=to)
+    home, jump = ids['cables']
+    seen = onto(page, home, n, row)
+    want = [5, 6, 3, 4] if row < 3 else [1, 2, 5, 6]
+    assert rows(page) == {'b1': [home, jump if to else None, want, 1]} and seen == [5, 6]
+    assert lit(page) == [] and steps(page) == 1
+    undo(page)
+    assert rows(page)['b1'][2] == [1, 2, 3, 4] and page.errors == []
+
+
+@pytest.mark.parametrize('n, row', [(7, 1), (7, 2), (8, 1), (8, 2)])
+def test_a_duplex_link_at_a_barrel_goes_on_to_the_pair_of_the_strand(page, n, row):
+    """An output on 1-2, through the barrel: strand 7 or 8 let go on either
+    row puts it on 7-8, where one of its two strands was left behind."""
+    ids = barrel(page, [1, 2], to=True, links=[[1, 2]])
+    home, jump = ids['cables']
+    out = outs(page)[0][0]
+    seen = onto(page, home, n, row)
+    assert rows(page) == {'b1': [home, jump, [7, 8], 1]} and seen == [7, 8]
+    assert steps(page) == 1 and page.errors == []
+    undo(page)
+    assert rows(page) == {'b1': [home, jump, [1, 2], 1]} and ends(page) == {out: [home, [1, 2]]}
+
+
+@pytest.mark.parametrize('bad, n, takes', [(5, 6, [6, 7]), (6, 5, [5]), (8, 7, [6, 7])])
+def test_on_a_barrels_row_beside_a_bad_strand(page, bad, n, takes):
+    """The pair's other strand bad: the free one beside it; with none, the
+    strand by itself, as before."""
+    ids = barrel(page, [1, 2, 3, 4], to=True)
+    home, jump = ids['cables']
+    page.evaluate("""async ([c, n]) => { const a = window.app;
+        for (const s of n) await fetch(`/api/fiber-cables/${c}/strands/${s}`, {method: 'PUT', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({bad: true})});
+        a.project = await fetch('/api/project').then(r => r.json()); a._fpRender(); a.resetHistory('Initial State'); }""", [home, [bad]])
+    quiet(page)
+    rig.redrawn(page)
+    seen = onto(page, home, n, 1)
+    assert rows(page)['b1'][2] == (takes + [1, 2, 3, 4][len(takes):]) and seen == takes and page.errors == []
+
+
+def test_on_a_barrels_row_beside_a_strand_in_use(page):
+    """An output on 5-6: strand 7 goes with 8, and what is patched stays."""
+    ids = barrel(page, [1, 2, 3, 4], to=True, links=[[5, 6]])
+    home, jump = ids['cables']
+    assert onto(page, home, 7, 2) == [7, 8]
+    assert rows(page)['b1'][2] == [7, 8, 3, 4] and ends(page) == {outs(page)[0][0]: [home, [5, 6]]} and page.errors == []
+
+
+@pytest.mark.parametrize('n', [3, 4])
+def test_strands_that_are_at_the_barrel_change_places_in_pairs(page, n):
+    ids = barrel(page, [1, 2, 3, 4], to=True)
+    home = ids['cables'][0]
+    assert onto(page, home, n, 1) == [3, 4]
+    assert rows(page)['b1'][2] == [3, 4, 1, 2] and page.errors == []
+
+
+def test_a_bidi_strand_takes_the_one_row(page):
+    """The toolbar on BiDi with nothing patched, and a row with one BiDi
+    output's strand on it whatever the toolbar says."""
+    ids = barrel(page, [1, 2, 3, 4], to=True)
+    home = ids['cables'][0]
+    rig.mode(page, 'bidi')
+    assert onto(page, home, 6, 2) == [6]
+    assert rows(page)['b1'][2] == [1, 6, 3, 4]
+    rig.mode(page, 'duplex')
+    ids = barrel(page, [1, 2], to=True, bidi=[0], procs=NOVA['procs'])
+    home = ids['cables'][0]
+    out = of_box(page, ids, 0)[0]
+    page.evaluate("""([c, out]) => { const a = window.app; return a._fpSaveEnds([{out, cable: c, strands: [1]}], 'x'); }""", [home, out])
+    quiet(page)
+    rig.redrawn(page)
+    assert onto(page, home, 6, 1) == [6]
+    assert rows(page)['b1'][2] == [6, 2] and page.errors == []
+
+
+def test_another_fibers_strand_on_a_row_brings_its_pair(page):
+    ids = barrel(page, [1, 2, 3, 4])
+    home, jump = ids['cables']
+    assert onto(page, jump, 6, 4) == [5, 6]
+    got = sorted((v[0], v[2]) for v in rows(page).values())
+    assert got == sorted([(home, [1, 2]), (jump, [5, 6])]) and page.errors == []

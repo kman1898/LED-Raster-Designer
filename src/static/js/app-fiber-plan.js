@@ -3369,11 +3369,24 @@ class _FiberPlan {
         const c = this._fpStrandAt(el);
         const dot = el && el.closest('[data-fp-dot]');
         const port = dot && L.dots.has(dot.getAttribute('data-fp-dot')) ? dot.getAttribute('data-fp-dot') : null;
-        const key = c ? `${c.cable.id}:${c.slot}` : port;
+        // (a strand drawn on from its output goes through the location, a
+        // barrel of its own there: _fpDropLink)
+        const at = c || port || drag.thru || drag.group ? null : this._fpRowDrop(drag.from, el, e);
+        const key = c ? `${c.cable.id}:${c.slot}` : at ? `row:${at.bar.id}:${at.row}` : port;
         if (key === (drag.will || null)) return;
         drag.will = key || null;
         document.querySelectorAll('.fp-dot-will').forEach(n => n.classList.remove('fp-dot-will'));
-        for (const [id, strands] of key ? this._fpWillTake(drag, c, port) : []) this._fpLight('fp-dot-will', id, strands);
+        for (const [id, strands] of at ? this._fpWillSwap(at) : key ? this._fpWillTake(drag, c, port) : []) this._fpLight('fp-dot-will', id, strands);
+    }
+
+    // [[fiber, strands]] a strand let go on a barrel's row takes: its own,
+    // and the ones of the next fiber they run on to ([] where it is refused).
+    _fpWillSwap({ bar, row, cable, strand }) {
+        if (bar.to === cable.id) return [];
+        const { strands, row: r0 } = this._fpOnRows(bar, row, cable, strand);
+        const there = (b) => b.from === cable.id && this._fpBarrelMap(b).some(s => strands.includes(Number(s)));
+        if (cable.id !== bar.from && this._fpAllBarrels().some(there)) return [];
+        return [[cable.id, strands], ...(bar.to ? [[bar.to, this._fpBarrelLands(bar).slice(r0, r0 + strands.length).map(Number)]] : [])];
     }
 
     // [[fiber, strands]] a drag let go on strand dot `c`, or on `port`,
@@ -3735,8 +3748,8 @@ class _FiberPlan {
             if (k && k.cable && !this._fpIsSnake(k.cable) && on && !on.closest('[data-fp-dot]')) {
                 const add = on.closest('[data-fp-barrel-add]');
                 if (add) return this._fpOpenBarrelAt(k.cable, k.slot, add.getAttribute('data-fp-beach') || null);
-                const hit = this._fpBarrelAt(this._fpStagePoint(e));
-                if (hit && on.closest('[data-fp-kind="barrel"]')) return this._fpStrandOntoBarrel(hit.bar, hit.row, k.cable, k.slot + 1);
+                const hit = this._fpRowDrop(drag.from, on, e);
+                if (hit) return this._fpStrandOntoBarrel(hit.bar, hit.row, hit.cable, hit.strand);
             }
         }
         const under = this._fpUnder(e);
@@ -3821,16 +3834,61 @@ class _FiberPlan {
         return null;
     }
 
+    // The strands of the link on strand `n` of a fiber (an output's, or the
+    // box input's or signal's whose run crosses it), or null.
+    _fpLinkOn(cable, n) {
+        const end = this.fiberPlanEnds().find(e => e.cable === cable.id && e.strands.map(Number).includes(n));
+        if (end) return end.strands.map(Number);
+        const who = this.fiberStrandHolders(cable.id).get(n);
+        return who && !who.barrel ? who.strands : null;
+    }
+
+    // What strand `strand` of `cable` let go on row `row` of a barrel takes:
+    // { strands, row }, the strands and the first row they go on. A Duplex
+    // link takes the strand's own pair (owner, 2026-12-31: always 1-2, 3-4;
+    // else the free strand beside it, _fpStrandsFor) onto the pair that row
+    // is of. BiDi takes the one strand onto the one row, and so does a
+    // strand with none beside it, or a row beside another link's.
+    _fpOnRows(bar, row, cable, strand) {
+        const up = this.getFiberCable(bar.from), down = bar.to ? this.getFiberCable(bar.to) : null;
+        const map = this._fpBarrelMap(bar).map(Number), lands = this._fpBarrelLands(bar).map(Number);
+        const one = { strands: [strand], row };
+        const mine = this._fpLinkOn(cable, strand), held = this._fpLinkOn(up, map[row]);
+        const width = mine ? mine.length : held ? held.length : this.fiberPlanSettings().autoPatch.mode === 'bidi' ? 1 : 2;
+        if (width !== 2 || map.length < 2) return one;
+        // the row's pair: its link's two rows, else its strand's pair, else
+        // the pair it lands on
+        const pairOf = (c, n) => (c && fiberStrandPairs(c).find(p => p.includes(n))) || [];
+        const r0 = [[map, held || []], [map, pairOf(up, map[row])], [lands, pairOf(down, lands[row])]]
+            .map(([list, p]) => (p.length === 2 && list.includes(p[0]) && list.indexOf(p[1]) === list.indexOf(p[0]) + 1 ? list.indexOf(p[0]) : -1))
+            .find(r => r >= 0);
+        if (mine) return { strands: mine, row: r0 != null ? r0 : Math.max(0, Math.min(map.length - 2, row - mine.indexOf(strand))) };
+        if (r0 == null) return one;
+        const beside = map[row === r0 ? r0 + 1 : r0], other = this._fpLinkOn(up, beside);
+        if (other && !(held && held.includes(beside))) return one;
+        // taken: a strand with a link on it, or at a barrel this one is not at
+        const on = (s) => this._fpAllBarrels().find(b => b.from === cable.id && this._fpBarrelMap(b).map(Number).includes(s)) || null;
+        const busy = new Set(this.fiberStrandPositions(cable).filter(s => this._fpLinkOn(cable, s) || on(s) !== on(strand)));
+        const got = this._fpStrandsFor(cable, 2, busy, { at: strand });
+        return got ? { strands: got, row: r0 } : one;
+    }
+
+    // The barrel row a strand's far end is let go on: { bar, row, cable,
+    // strand }, or null.
+    _fpRowDrop(from, el, e) {
+        const k = typeof from === 'string' && from.startsWith('cab:') && from.includes(':r:') ? this._fpState().layout.cdots.get(from) : null;
+        if (!k || !k.cable || this._fpIsSnake(k.cable) || !el || el.closest('[data-fp-dot]') || !el.closest('[data-fp-kind="barrel"]')) return null;
+        const hit = this._fpBarrelAt(this._fpStagePoint(e));
+        return hit ? { ...hit, cable: k.cable, strand: k.slot + 1 } : null;
+    }
+
     // A strand's far end onto a barrel that is there already swaps the
     // strand: it takes the place of the one on that row, and what runs on
     // from the row stays. A strand that was on another row changes places
-    // with it; both strands of a pair an output is on go onto two rows.
+    // with it; a pair goes onto two rows (_fpOnRows).
     _fpStrandOntoBarrel(bar, row, cable, strand) {
         if (bar.to === cable.id) { this._toast(_t('A barrel joins two different fibers.'), true, 4000); return; }
-        const rows = this._fpBarrelMap(bar).length;
-        const end = this.fiberPlanEnds().find(e => e.cable === cable.id && e.strands.map(Number).includes(strand));
-        const pair = end && end.strands.length === 2 && rows >= 2 ? end.strands.map(Number) : [strand];
-        const r0 = Math.max(0, Math.min(rows - pair.length, row - pair.indexOf(strand)));
+        const { strands: pair, row: r0 } = this._fpOnRows(bar, row, cable, strand);
         const list = this._fpAllBarrels().map(b => ({ ...b, fromStrands: this._fpBarrelMap(b).map(Number) }));
         const mine = list.find(b => b.id === bar.id);
         return this._fpGesture('Swap Strand', async () => {
