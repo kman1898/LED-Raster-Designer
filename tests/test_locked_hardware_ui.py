@@ -131,10 +131,21 @@ def test_the_data_tabs_tray(locked):
 
 def test_the_processors_own_settings(locked):
     pg, ids = locked
+    pg.evaluate("() => window.app.closeStrands()")
     was = pg.evaluate(PROCS_JS)
     pid = ids['pids']['USR']
     for body in ({'name': 'X'}, {'redundancy': False}, {'backupUnit': {'name': 'BU'}}):
         refused(pg, lambda: pg.evaluate("([p, b]) => window.app._processorRequest(`/api/processors/${p}`, 'PUT', b, 'Edit')", [pid, body]), was)
+    # the name typed over the unit, and over its box
+    for key in (f'processor-name-{pid}', f"processor-cvt-name-{ids['xds']['USR'][0]}"):
+        name = pg.locator(f'[data-lrd-field="{key}"]').first
+        old = name.input_value()
+
+        def typed():
+            name.fill('X')
+            name.press('Enter')
+        refused(pg, typed, was)
+        assert settled(pg, name.input_value, lambda v: v == old) == old
     steps = _steps(pg)[0]
     pg.evaluate("(p) => window.app.setUnitNetworkField(p, 'main', 'ip', '10.0.0.5')", pid)
     settled(pg, lambda: _steps(pg)[0], lambda n: n == steps + 1)
