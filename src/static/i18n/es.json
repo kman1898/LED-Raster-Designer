@@ -155,6 +155,8 @@
   "A bar on a corner's panels made way for the Footer Bar, {piece}. || {n} bars on a corner's panels made way for the Footer Bar, {piece}.": {"one": "Una barra sobre los paneles de una esquina dejó su lugar a la barra inferior, {piece}.", "other": "{n} barras sobre los paneles de una esquina dejaron su lugar a la barra inferior, {piece}.", "many": "{n} de barras sobre los paneles de una esquina dejaron su lugar a la barra inferior, {piece}."},
   "A bar on a corner's panels made way for the Header Bar, {piece}. || {n} bars on a corner's panels made way for the Header Bar, {piece}.": {"one": "Una barra sobre los paneles de una esquina dejó su lugar a la barra superior, {piece}.", "other": "{n} barras sobre los paneles de una esquina dejaron su lugar a la barra superior, {piece}.", "many": "{n} de barras sobre los paneles de una esquina dejaron su lugar a la barra superior, {piece}."},
   "A barrel": "Un acoplador",
+  "Remove {names} from the show? Every screen port plugged in there comes off.": "¿Quitar {names} del show? Se desconectan todos los puertos de pantalla que haya ahí.",
+  "Take apart {names}? The ports stay plugged in, each with its own home run.": "¿Deshacer {names}? Los puertos siguen conectados, cada uno con su propio cable principal (home run).",
   "a barrel": "un acoplador",
   "A barrel for every run here, all on one home run": "Un acoplador para cada recorrido de aquí, todos en un solo cable principal",
   "A barrel joins two different fibers of the show": "Un acoplador une dos fibras distintas del show",
