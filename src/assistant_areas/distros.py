@@ -40,7 +40,7 @@ SETTINGS = {
     'rating_a': RATING,
     'breakers_100_rated': yes_no('true where its circuit breakers are 100% rated: circuits then fill to the whole '
                                  'breaker. false holds them to 80% (North America). Changing it can lay the circuits of '
-                                 'its screens out again; the answer says how many they had and have.'),
+                                 'its screens out again; the answer says which.'),
     'main_100_rated': yes_no('true where its main is 100% rated: the legs may carry the whole rating, not 80%.'),
     'neutral_200': yes_no('true where its power in has a 200% neutral.'),
     'accept_overload': yes_no('true to accept that it is over its limit: it then reads amber, not red. Only when the '
@@ -95,7 +95,8 @@ TOOLS = [
     change('update_distros', 'Change distros',
            'Change settings of distros. Either `set` one set of values on several (`distros`), or send `updates`, one '
            'entry a distro. A distro that feeds a locked screen is refused. A change that lays circuits out again says '
-           'so for each screen: circuits [before, after].',
+           'so for each screen, in a dry_run too: laid_out_again, with the circuits that were and the ones there are now '
+           '([name, cabinets]). Tell the person: the cabling changes.',
            distros=DISTROS, set=fields(**SETTINGS),
            updates={'type': 'array', 'minItems': 1, 'maxItems': 200, 'description': 'One entry a distro.',
                     'items': fields('distro', distro=DISTRO, name=NAME, **SETTINGS)}),
