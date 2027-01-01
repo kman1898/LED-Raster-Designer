@@ -97,6 +97,7 @@ pytest.importorskip("playwright.sync_api", reason="playwright not installed")
 
 from test_languages_ui import CUT_JS, _open  # noqa: E402
 from test_whats_new import _wait_modal  # noqa: E402
+from guide_suite import card_faults  # noqa: E402
 
 # A guide's own name is a text with nothing to translate; the pretend
 # language marks only texts of the list.
@@ -111,13 +112,10 @@ def _guard(server_project_guard):
 STEP_JS = r"""() => {
     const c = document.getElementById('qs-callout'), q = window.QuickStart.state(), r = c.getBoundingClientRect();
     const t = (sel) => { const e = c.querySelector(sel); return e ? e.textContent : ''; };
-    const over = (a) => Math.max(0, Math.min(a.right, r.right) - Math.max(a.left, r.left))
-        * Math.max(0, Math.min(a.bottom, r.bottom) - Math.max(a.top, r.top)) / Math.max(1, a.width * a.height);
     return { index: q.index, key: q.steps[q.index], state: c.getAttribute('data-qs-state'),
         busy: q.running || q.moving, fail: !!c.querySelector('.qs-result-fail'),
         words: { title: t('h3'), body: t('p'), note: t('.qs-result'), progress: t('.qs-prog'),
                  skip: t('#qs-skip'), next: t('#qs-next') },
-        covered: Math.max(0, ...window.QuickStart.ringed().map(e => over(e.getBoundingClientRect()))),
         // texts and buttons that stand past the card's own edge
         spill: [...c.querySelectorAll('h3, p, button, input, span, .qs-result')].filter(e => e.getClientRects().length)
             .filter(e => { const b = e.getBoundingClientRect(); return b.left < r.left + 2 || b.right > r.right - 2 || b.bottom > r.bottom - 2; })
@@ -148,9 +146,12 @@ def _settled(pg, i, timeout=120):
     raise AssertionError(f'step {i + 1} never settled: {st}')
 
 
+@pytest.mark.parametrize('code, size', [('qps', (1600, 950)), ('en', (1366, 768))], ids=['longer', 'small window'])
 @pytest.mark.parametrize('guide', GUIDES)
-def test_every_step_takes_and_fits_in_a_longer_language(e2e_server, pw_browser, guide):
-    pg = _open(pw_browser, e2e_server + '/?lang=qps')
+def test_every_step_takes_and_fits(e2e_server, pw_browser, guide, code, size):
+    """In a language longer than any, and in a laptop's window in English,
+    where the card used to stand on half of a tall popover."""
+    pg = _open(pw_browser, f'{e2e_server}/?lang={code}', viewport=size)
     pg.route('**/api/native-dialog/*', lambda r: r.fulfill(
         status=200, content_type='application/json', body='{"ok": false, "cancelled": true}'))
     problems = []
@@ -162,10 +163,12 @@ def test_every_step_takes_and_fits_in_a_longer_language(e2e_server, pw_browser, 
             where = f"{guide} step {i + 1} ({st['key']})"
             # (its check wants the page's language marked in Help >
             # Language, and the pretend one is in no menu: the test below)
-            if st['key'] != 'language' and st['fail']:
+            if (st['key'] != 'language' or code == 'en') and st['fail']:
                 problems.append(f"{where} did not take: {st['words']['note']}")
-            problems += [f'{where}: its {what} is still English: {text!r}' for what, text in st['words'].items()
-                         if (re.search('[A-Za-z]{2}', _unmarked(text)) or '{' in text) and text.strip() not in NO_MARK]
+            problems += [f'{where}: {line}' for line in card_faults(pg)]
+            if code != 'en':
+                problems += [f'{where}: its {what} is still English: {text!r}' for what, text in st['words'].items()
+                             if (re.search('[A-Za-z]{2}', _unmarked(text)) or '{' in text) and text.strip() not in NO_MARK]
             cut = pg.evaluate(CUT_JS, '#qs-callout')
             if cut:
                 problems.append(f'{where}: cut off: {cut}')
@@ -173,12 +176,29 @@ def test_every_step_takes_and_fits_in_a_longer_language(e2e_server, pw_browser, 
                 problems.append(f"{where}: past the card's edge: {st['spill']}")
             if st['out']:
                 problems.append(f'{where}: the card is outside the window')
-            if st['covered'] > 0.05:
-                problems.append(f"{where}: the card covers {st['covered']:.0%} of what it rings")
             if i < count - 1:
                 pg.locator('#qs-next').click()
         assert not problems, '\n'.join(problems)
         assert not pg.errors, pg.errors
+    finally:
+        pg.evaluate("() => window.QuickStart.end()")
+        pg.wait_for_function(DONE, timeout=60000)
+        pg.context.close()
+
+
+@pytest.mark.parametrize('spacing', [0, 0.4, 1.3])
+def test_a_longer_result_line_moves_the_card_off_its_button(e2e_server, pw_browser, spacing):
+    """The card stands just above Add beach in a small window. Where its
+    letters are a little wider (another computer's font), the result takes a
+    line more than the room kept for it, and the card grew 8 px down over a
+    button 28 px tall and stayed there, the move being small."""
+    pg = _open(pw_browser, e2e_server, viewport=(1366, 768))
+    try:
+        pg.add_style_tag(content='#qs-callout p, #qs-callout .qs-result{letter-spacing:%spx !important;}' % spacing)
+        pg.evaluate("() => { window.QuickStart.setSpeed(8); window.QuickStart.startSteps(['addBeach']); }")
+        st = _settled(pg, 0)
+        assert st['state'] == 'done' and not st['fail'] and not st['out'], st
+        assert card_faults(pg) == []
     finally:
         pg.evaluate("() => window.QuickStart.end()")
         pg.wait_for_function(DONE, timeout=60000)

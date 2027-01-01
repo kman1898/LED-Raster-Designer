@@ -122,6 +122,33 @@ def check_start(page, guide, want, via='snapshot'):
     assert page.evaluate("() => window.app.historyIndex") <= 0
 
 
+# What the card hides of what the step rings: the largest part of one ringed
+# element, and every button and field of them it stands on.
+COVERED_JS = r"""() => {
+    const r = document.getElementById('qs-callout').getBoundingClientRect();
+    const over = (a) => Math.max(0, Math.min(a.right, r.right) - Math.max(a.left, r.left))
+        * Math.max(0, Math.min(a.bottom, r.bottom) - Math.max(a.top, r.top));
+    const ringed = window.QuickStart.ringed();
+    const rects = [r, ...ringed.map(e => e.getBoundingClientRect())].map(b => [b.left, b.top, b.right, b.bottom].map(Math.round));
+    return { rects, part: Math.max(0, ...ringed.map(e => { const b = e.getBoundingClientRect(); return over(b) / Math.max(1, b.width * b.height); })),
+        controls: ringed.flatMap(e => [...e.querySelectorAll('button, input, select, a')])
+            .filter(e => over(e.getBoundingClientRect()) > 0).map(e => e.id || e.textContent.trim() || e.tagName) };
+}"""
+
+
+def card_faults(page):
+    """The card stands clear of what its step points at. A dialog as wide
+    as the window leaves no clear spot: a strip of it may go under the card,
+    never a button or a field."""
+    c = page.evaluate(COVERED_JS)
+    out = []
+    if c['part'] > 0.1:
+        out.append(f"the card covers {c['part']:.0%} of what it rings: {c['rects']}")
+    if c['controls']:
+        out.append(f"the card covers {c['controls']}: {c['rects']}")
+    return out
+
+
 def drive_whole_guide(page, guide):
     """The guide from its first step to its last by Next: every step's
     anchor resolves and is visible once its act settled, its check
@@ -146,6 +173,7 @@ def drive_whole_guide(page, guide):
         elif res['found'] and not res['visible']:
             problems.append(f"{where}: {res['target']!r} is 0x0 in this step's view")
         problems += [f'{where}: the ring: {line}' for line in ring_faults(page, st['qs']['steps'][i])]
+        problems += [f'{where}: {line}' for line in card_faults(page)]
         if st['state'] == 'failed' or st['fail']:
             problems.append(f"{where}: check() returned null - {st['note']!r}")
         elif st['state'] == 'done' and not st['note'].strip():

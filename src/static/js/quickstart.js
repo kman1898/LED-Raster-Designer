@@ -2024,6 +2024,14 @@
         return !(box.x + cw < r.left - pad || box.x > r.right + pad
             || box.y + ch < r.top - pad || box.y > r.bottom + pad);
     }
+    // Over `r` in earnest: a ring the size of the canvas may reach a few
+    // pixels under the card, and a few pixels are a fifth of a button.
+    function stands(box, cw, ch, r) {
+        if (!r) return false;
+        var x = Math.min(box.x + cw, r.right) - Math.max(box.x, r.left);
+        var y = Math.min(box.y + ch, r.bottom) - Math.max(box.y, r.top);
+        return x > Math.min(12, (r.right - r.left) / 10) && y > Math.min(12, (r.bottom - r.top) / 10);
+    }
     function pointRect(p, pad) { return { left: p.x - pad, right: p.x + pad, top: p.y - pad, bottom: p.y + pad }; }
 
     // Everything the callout must keep clear of: the cursor's destination
@@ -2098,10 +2106,10 @@
             moved.clear = clear(moved) && !(r && hits(moved, cw, ch, r, 8));
             return moved;
         };
-        // The steps are fitted to that column in English. Another
-        // language's card is taller, and where no height in the column is
-        // left for it, it stands just left of the sidebar for the step
-        // rather than over the control.
+        // Where no height in the sidebar's column is left for the card (the
+        // control is as wide as the column, a popover hangs over it, or
+        // another language's card is taller), it stands just left of the
+        // sidebar for the step rather than over what the step points at.
         var besideColumn = function (at) {
             var side = $('#right-sidebar');
             if (!side) return null;
@@ -2117,6 +2125,39 @@
                 }
             }
             return null;
+        };
+        // No clear spot in the whole window (a dialog as wide as it is):
+        // the spot over the fewest buttons and fields of what is ringed,
+        // and then the least of the places the step works in. The column
+        // wins a tie.
+        var leastOver = function (at) {
+            var share = function (b, q) {
+                return Math.max(0, Math.min(b.x + cw, q.right) - Math.max(b.x, q.left))
+                     * Math.max(0, Math.min(b.y + ch, q.bottom) - Math.max(b.y, q.top));
+            };
+            var part = function (b, q) { return share(b, q) / Math.max(1, (q.right - q.left) * (q.bottom - q.top)); };
+            var controls = [];
+            ringed().forEach(function (e) {
+                $$('button, input, select, a', e).forEach(function (c) {
+                    var q = c.getBoundingClientRect();
+                    if (q.width && q.height) controls.push(q);
+                });
+            });
+            var cost = function (b) {
+                return controls.filter(function (q) { return share(b, q) > 0; }).length
+                    + keep.reduce(function (sum, q) { return sum + 10 * part(b, q); }, 0) + (r ? part(b, r) : 0);
+            };
+            var best = at, least = cost(at);
+            if (least < 0.05) return at;      // the edge of a dialog, and nothing on it
+            [at.x, vw - cw - 12, 12, (vw - cw) / 2].forEach(function (x) {
+                [at.y, 12, vh - ch - 12, (vh - ch) / 2].forEach(function (y) {
+                    var b = { x: x, y: y, p: null }, c = cost(b);
+                    if (x < 12 || y < 12 || x + cw > vw - 12 + 0.5 || y + ch > vh - 12 + 0.5) return;
+                    if (c < least * 0.8) { best = b; least = c; }
+                });
+            });
+            best.less = best !== at;
+            return best;
         };
         var box;
         if (!r || step.center) {
@@ -2141,10 +2182,8 @@
             var locked = lockedBox(cw, ch, r, keep);
             if (locked) {
                 locked = inWindow(locked);
-                // (over it in earnest: a ring the size of the canvas reaches
-                // a few pixels under the card in every language)
-                if (!locked.clear && lrdI18n.page() !== 'en') {
-                    if ([r].concat(keep).some(function (q) { return hits(locked, cw, ch, q, -12); })) locked = besideColumn(locked) || locked;
+                if (!locked.clear) {
+                    if ([r].concat(keep).some(function (q) { return stands(locked, cw, ch, q); })) locked = besideColumn(locked) || leastOver(locked);
                     else locked.clear = true;      // (so a card that stepped aside comes home)
                 }
                 if (dry) return locked;
@@ -2325,11 +2364,13 @@
         // the slide.
         var better = place(step, null, true);
         // A box past the window's edge always moves (its Next may be out of
-        // reach); a box over the ring moves only to a clear spot, and only
-        // for a real move.
+        // reach); a box over the ring moves only to a clear spot (or, in
+        // a window with none, one that covers less), and only for a real
+        // move - any move, when it stands over the ring in earnest.
+        var least = stands({ x: c.left, y: c.top }, c.width, c.height, r) ? 1 : 40;
         var inside = better.x + c.width <= window.innerWidth - 12 + 0.5 && better.y + c.height <= window.innerHeight - 12 + 0.5;
         if (off ? inside && (better.x !== c.left || better.y !== c.top)
-                : better.clear && (Math.abs(better.x - c.left) > 40 || Math.abs(better.y - c.top) > 40)) place(step);
+                : (better.clear || better.less) && (Math.abs(better.x - c.left) > least || Math.abs(better.y - c.top) > least)) place(step);
     }
     // The ring through an act. It used to be measured when the act began
     // and again when it ended, and an act changes what is under it: "Mirror
