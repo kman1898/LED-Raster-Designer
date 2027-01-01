@@ -91,6 +91,10 @@ jobs:
           curl -sf -o /dev/null -w "GUI: %{http_code}\n" http://127.0.0.1:18750/
           curl -sf http://127.0.0.1:18750/api/project > /dev/null && echo "project API: ok"
           curl -sf http://127.0.0.1:18750/api/panel-catalog/info > /dev/null && echo "catalog API: ok"
+          # Every tool an assistant gets, and the connector file, are in the
+          # package: each area is a file found by name while the app runs,
+          # so one left out breaks nothing else.
+          .venv/bin/python scripts/assistant_smoke.py http://127.0.0.1:18750
           kill $APP_PID
 
       # The app reads a game controller by running itself with --pad-reader
@@ -269,7 +273,13 @@ jobs:
           Write-Host "GUI: $($gui.StatusCode)"
           Invoke-WebRequest -UseBasicParsing -Uri "http://127.0.0.1:18750/api/project" | Out-Null; Write-Host "project API: ok"
           Invoke-WebRequest -UseBasicParsing -Uri "http://127.0.0.1:18750/api/panel-catalog/info" | Out-Null; Write-Host "catalog API: ok"
+          # Every tool an assistant gets, and the connector file, are in the
+          # package: each area is a file found by name while the app runs,
+          # so one left out breaks nothing else.
+          .venv\Scripts\python.exe scripts\assistant_smoke.py http://127.0.0.1:18750
+          $smoke = $LASTEXITCODE
           Stop-Process -Id $proc.Id -Force
+          if ($smoke -ne 0) { Write-Error "the packaged app is missing something an assistant needs"; exit 1 }
 
       # The app reads a game controller by running itself with --pad-reader
       # (native_pad_reader.py, pygame/SDL). The spec keeps only the SDL

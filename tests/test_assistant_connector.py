@@ -90,6 +90,33 @@ def test_the_script_uses_nothing_but_node():
     assert 'console.log' not in text
 
 
+# ── The check release.yml runs on the packaged app ────────────────────────
+
+@needs_node
+def test_the_package_check(e2e_server, monkeypatch, capsys):
+    """scripts/assistant_smoke.py finds nothing missing here, and says so
+    where a tool, an area's page file or the script's way in is missing."""
+    monkeypatch.syspath_prepend(os.path.join(os.path.dirname(SRC), 'scripts'))
+    import assistant_smoke
+    monkeypatch.setenv('LRD_ASSISTANT_FILE', assistant_link.file_path())
+    assistant_link.set_on(False)
+    tools = assistant_tools.listed()
+    areas = sorted({t.area for t in assistant_tools.all_tools().values()})
+    assert assistant_smoke.check(e2e_server, tools, areas) == []
+    assert f'the connector script: {len(tools)} tools' in capsys.readouterr().out and not assistant_link.is_on()
+    more = tools + [{'name': 'not_packed', 'description': ''}]
+    assert assistant_smoke.check(e2e_server, more, areas + ['gone']) == [
+        'the app: no not_packed', 'assistant-gone.js: 404', 'the connector file: no not_packed', 'the connector script: no not_packed']
+    monkeypatch.setenv('LRD_ASSISTANT_FILE', os.path.join(SRC, 'nowhere.json'))
+    assert 'does not reach the app' in assistant_smoke.check(e2e_server, tools, areas)[0]
+
+
+def test_both_builds_run_the_package_check():
+    with open(os.path.join(os.path.dirname(SRC), '.github', 'workflows', 'release.yml'), encoding='utf-8') as fh:
+        mac, windows = fh.read().split('\n  build-windows:')
+    assert all(re.search(r'python(\.exe)? scripts[/\\]assistant_smoke\.py http://127\.0\.0\.1:18750', job) for job in (mac, windows))
+
+
 # ── The script, run ───────────────────────────────────────────────────────
 
 class Script:
