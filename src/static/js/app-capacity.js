@@ -4,7 +4,7 @@
 // walk, the rectangle constraint, and the Low Latency / bit depth UI
 // that reflects them.
 import { LEDRasterApp } from './app-core.js';
-import { sendClientLogOnChange } from './helpers.js';
+import { sendClientLog, sendClientLogOnChange } from './helpers.js';
 
 // floor(a / b) for non-negative safe integers, exactly. The float quotient
 // is corrected by one either way, so a quotient that lands a hair under a
@@ -441,31 +441,76 @@ class _Capacity {
         });
     }
 
-    // Update bit depth dropdown options based on selected processor
+    // The bit depths the selected screen's processor takes. This draws the
+    // list and nothing else: a screen is never changed by being looked at.
     updateBitDepthOptions() {
-        const bitDepthSelect = document.getElementById('bit-depth');
-        if (!bitDepthSelect || !this.currentLayer) return;
-        
-        const processorType = this.currentLayer.processorType || 'novastar-armor';
-        const supported = this.getSupportedBitDepths(processorType);
-        const currentBitDepth = this.currentLayer.bitDepth || 8;
-        
-        // Update options
-        bitDepthSelect.innerHTML = '';
-        supported.forEach(bd => {
+        const layer = this.currentLayer;
+        if (!layer) return;
+        this._processingOptions('bit-depth', this.getSupportedBitDepths(layer.processorType || 'novastar-armor'),
+            layer.bitDepth || 8, n => _t('{n}-bit', { n }), n => _t('{n}-bit (not supported)', { n }));
+    }
+
+    // A select of bit depths or frame rates, on the screen's own value. A
+    // value the processor does not take (a show saved that way) is shown as
+    // what it is, and cannot be picked again once left.
+    _processingOptions(id, offered, current, text, textOff) {
+        const select = document.getElementById(id);
+        if (!select) return;
+        select.innerHTML = '';
+        const add = (value, label, off) => {
             const opt = document.createElement('option');
-            opt.value = bd;
-            opt.textContent = `${bd}-bit`;
-            bitDepthSelect.appendChild(opt);
+            opt.value = value;
+            opt.textContent = label;
+            opt.disabled = off;
+            select.appendChild(opt);
+        };
+        if (!offered.includes(current)) add(current, textOff(current), true);
+        offered.forEach(value => add(value, text(value), false));
+        select.value = current;
+    }
+
+    // The processor was chosen for these screens: a bit depth or a frame rate
+    // it does not take moves to one it does, as part of the same step.
+    //
+    // The rate falls to the next published one DOWN: the processor cannot run
+    // the faster one at all, so the screen is really running a slower one and
+    // the published figure for THAT rate is the true figure. Never silent: a
+    // slower rate means more pixels a port, so fewer ports than were planned.
+    // Returns the screens whose rate moved, for _sayRateMoved.
+    settleProcessing(layers) {
+        const moved = [];
+        (layers || []).forEach(layer => {
+            if (!layer || (layer.type || 'screen') !== 'screen') return;
+            const processorType = layer.processorType || 'novastar-armor';
+            const depths = this.getSupportedBitDepths(processorType);
+            if (!depths.includes(layer.bitDepth || 8)) layer.bitDepth = depths[0];
+            const rates = this.getSelectableFrameRates(processorType);
+            const from = layer.frameRate || 60;
+            if (rates.includes(from)) return;
+            const below = rates.filter(r => r < from);
+            layer.frameRate = below.length ? Math.max(...below) : Math.min(...rates);
+            moved.push({ layer, processorType, from, to: layer.frameRate });
+            sendClientLog('frame_rate_snapped_to_published', {
+                layerId: layer.id, processorType, from, to: layer.frameRate,
+                direction: below.length ? 'down' : 'lowest-published',
+            });
         });
-        
-        // If current bit depth is still valid, keep it; otherwise pick the first
-        if (supported.includes(currentBitDepth)) {
-            bitDepthSelect.value = currentBitDepth;
-        } else {
-            bitDepthSelect.value = supported[0];
-            this.currentLayer.bitDepth = supported[0];
-        }
+        return moved;
+    }
+
+    // Said once, for the selected screen when it is one of them.
+    _sayRateMoved(moved) {
+        if (!moved || !moved.length) return;
+        const say = moved.find(m => m.layer === this.currentLayer) || moved[0];
+        // Name the processor the way the user sees it in the control -
+        // "NovaStar (Legacy)", not "novastar-armor".
+        const procSelect = document.getElementById('processor-type');
+        const procOpt = procSelect && Array.from(procSelect.options).find(o => o.value === say.processorType);
+        this._toast(
+            _t('{processor} has no published figure at {rate} Hz. '
+                + 'This screen is now {now} Hz, so check its port count.',
+               { processor: procOpt ? procOpt.textContent.trim() : say.processorType, rate: say.from, now: say.to }),
+            false, 7000);
     }
 }
 
