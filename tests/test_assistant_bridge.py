@@ -364,7 +364,11 @@ LOCKS = {'set_screens_locked', 'run_batch'}
 
 
 def plugged_into_the_roof(page, roof):
-    """Roof on port 1 of "Deck", a box on processor "FOH", on snake "A"."""
+    """Roof on port 1 of "Deck", a box on processor "FOH", on snake "A". It
+    is locked once that is done: what feeds a locked screen does not change."""
+    lock = """([id, locked]) => fetch(`/api/layer/${id}`, {method: 'PUT', headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({locked})}).then(async () => { window.app.project = await fetch('/api/project').then(r => r.json()); })"""
+    page.evaluate(lock, [roof, False])
     rig.plug_in(page, 'novastar-vx1000', 'FOH', [roof])
     page.evaluate("""async () => {
         const app = window.app;
@@ -377,8 +381,9 @@ def plugged_into_the_roof(page, roof):
         app.project = await fetch('/api/project').then(r => r.json());
         await app.refreshProcessors(); await app.refreshPortAssignment();
         await app._assistantSettled();
-        app.resetHistory('Initial State');
     }""")
+    page.evaluate(lock, [roof, True])
+    page.evaluate("async () => { await window.app._assistantSettled(); window.app.resetHistory('Initial State'); }")
 
 
 def test_every_changing_tool_refuses_a_locked_screen(page, a, show):
