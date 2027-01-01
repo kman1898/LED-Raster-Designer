@@ -28,6 +28,7 @@ Run: python scripts/run_tests.py --files tests/test_binder_fiber_page.py
 """
 
 import os
+import re
 import sys
 
 import pytest
@@ -377,7 +378,7 @@ def test_the_strand_maps_match_the_processor_pages(page):
         assert len(theirs) == len(spec['strands']), (cable, theirs)
         # strand -> "box · link" on the processor pages ("XD A · X1", with
         # an extension's note after it)
-        want = [t.split(' · ext ')[0] for t in theirs]
+        want = [re.split(' · (?:ext|MTP breakout) ', t)[0] for t in theirs]
         mine = [f"{x['box']} · {x['input']}" if x.get('box') else 'spare' for x in spec['strands']]
         assert mine == want, (spec['name'], mine, want)
         assert spec['spare'] == want.count('spare') and spec['used'] == len(want) - spec['spare'], spec
@@ -420,8 +421,8 @@ def test_the_sheets_draw_every_link_whole_and_strike_nothing(page):
                 assert head in sheet['texts'], (head, sheet['texts'][:40])
         texts = [t for p in pages for t in p['texts']]
         # XD A's fan-out, its length over the dashed line, beside MTP A's
-        # patch cables: the column is headed for both
-        assert 'EXTENSION' in drawings[0]['texts'] and "10'" in drawings[0]['texts'], drawings[0]['texts']
+        # breakouts, plugged straight in: the column is headed for it
+        assert 'FAN-OUT' in drawings[0]['texts'] and "10'" in drawings[0]['texts'], drawings[0]['texts']
         assert 'TAC 12 · ST' in texts and "500'" in texts, texts
         # one strand on its own carries both ways
         assert texts.count('TX/RX') == 2, texts

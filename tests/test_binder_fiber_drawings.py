@@ -487,10 +487,19 @@ def test_renamed_and_sub_unit_strands_and_an_extension_that_is_not_a_fan_out(pag
     assert 'EXTENSION' in first['texts'] and 'Duplex patch' in first['texts'], first['texts']
     assert first['texts'].count('no length') == 3, first['texts']
     assert first['bubble']['note'].startswith('Dashed: the extension at the breakout box.'), first['bubble']
-    # a page whose only extensions are an MTP's patch cables (owner,
-    # 2026-12-24) heads the column for them, and says the MTP breakouts
+    # a page whose only extensions are an MTP's ends with no patch cable
+    # length (owner, 2026-12-31): the MTP breakout alone, no dashed cable
     other = next(p for p in _pages(pg) if p['title'].startswith('Fiber · TAC B'))
-    assert 'EXTENSION' not in other['texts'] and 'PATCH CABLE' in other['texts'], other['texts']
+    assert 'EXTENSION' not in other['texts'] and 'PATCH CABLE' not in other['texts'], other['texts']
+    assert 'MTP BREAKOUT' in other['texts'] and 'MTP breakout' in other['texts'], other['texts']
+    assert 'no length' not in other['texts'], other['texts']
+    assert other['bubble']['note'].startswith('An MTP plugs into an MTP breakout at each end.'), other['bubble']
+    # with a length typed the column is headed for the patch cable (owner,
+    # 2026-12-24)
+    pg.evaluate("""async () => { const a = window.app;
+        for (const e of a.fiberMtpEnds()) if (e.end === 'box') for (const l of e.links) if (l.box) await a.setMtpPatchLength(l.box, l.key, 'box', 15); }""")
+    other = next(p for p in _pages(pg) if p['title'].startswith('Fiber · TAC B'))
+    assert 'PATCH CABLE' in other['texts'] and "15'" in other['texts'], other['texts']
     assert other['bubble']['note'].startswith(
         'Dashed: the patch cable at the breakout box. An MTP plugs into an MTP breakout at each end, '
         'and a patch cable runs on to each port.'), other['bubble']

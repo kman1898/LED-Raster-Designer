@@ -645,8 +645,8 @@ def test_the_text_helpers(page):
     """No length reads "no length"; an end left blank on a TAC with no ends
     names only the other; the one-line text the guide's note uses. A new
     extension's first pick reads LC duplex at both ends off an LC duplex
-    TAC and ST to LC duplex off an ST one; an MTP's is the patch cable off
-    its MTP breakout, "Patch cable · LC duplex"."""
+    TAC and ST to LC duplex off an ST one; an MTP's is its MTP
+    breakout alone, and the patch cable off it once that has a length."""
     pg, _ids = page
     out = pg.evaluate("""() => {
         const app = window.app;
@@ -663,6 +663,7 @@ def test_the_text_helpers(page):
             app.fiberExtensionText(tacFirst, lc),
             app.fiberExtensionText(tacFirst, st),
             app.fiberExtensionText(mtpFirst, mtp),
+            app.fiberExtensionText({...mtpFirst, ft: 10}, mtp),
         ];
     }""")
     assert out == ['Duplex patch · no length', "Duplex patch · to LC duplex · 10'",
@@ -670,7 +671,7 @@ def test_the_text_helpers(page):
                    'Fan-out · MTP / MPO to LC duplex',
                    'Fan-out · LC duplex to LC duplex · no length',
                    'Fan-out · ST to LC duplex · no length',
-                   'Patch cable · LC duplex · no length']
+                   'MTP breakout to LC duplex', "Patch cable · LC duplex · 10'"]
 
 
 # ── the ends read as dropdowns (owner, 2026-11-18) ───────────────────────

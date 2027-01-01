@@ -91,7 +91,9 @@ FIBER
   patched. Pick ST, opticalCON DUO or opticalCON QUAD for either end and
   give the patch cables their lengths on the fiber's panel or in the Data
   tab's hardware tray. One opticalCON QUAD patch cable carries two links
-  to the same box or processor. The Fiber Plan draws them, and the binder
+  to the same box or processor. One with no length is left off the pull
+  sheet and the binder: the breakout plugs straight in. The export window
+  says how many were left off. The Fiber Plan draws them, and the binder
   and the pull list count them. A show saved before gets them as it
   opens, and says how many.
 

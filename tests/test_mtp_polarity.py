@@ -448,8 +448,8 @@ def test_the_binder_prints_the_legs_the_mtp_delivers(page, count, polarity, leg_
     assert out['a']['p'] == '1 · 2' and out['a']['b'] == ' · '.join(leg_a), out['a']
     assert out['b']['p'] == '3 · 4' and out['b']['b'] == ' · '.join(leg_b), out['b']
     # each end then says its MTP breakout and patch cable
-    assert out['a']['pAll'] == '1 · 2 · Patch cable · no length · MTP breakout to LC duplex', out['a']
-    assert out['a']['bAll'] == ' · '.join(leg_a) + ' · ext Patch cable · no length · MTP breakout to LC duplex', out['a']
+    assert out['a']['pAll'] == '1 · 2 · MTP breakout to LC duplex', out['a']
+    assert out['a']['bAll'] == ' · '.join(leg_a) + ' · MTP breakout to LC duplex', out['a']
     # a cable labeled by number has no swatches, at either end
     assert [x['swatch'] for x in out['a']['bParts']] == [False, False], out['a']
     m = out['map']
@@ -457,9 +457,10 @@ def test_the_binder_prints_the_legs_the_mtp_delivers(page, count, polarity, leg_
     assert m['cols'] == ['strand', 'at the breakout', 'link', 'box ports'], m
     assert [r[0] for r in m['rows']] == ['1', '2', '3', '4'], m
     assert [r[1] for r in m['rows']] == legs, m
-    # each link with its patch cable off the MTP breakout at the box
-    assert [r[2] for r in m['rows']] == ['XD A · X1 · ext Patch cable · no length'] * 2 \
-        + ['XD B · X1 · ext Patch cable · no length'] * 2, m
+    # each link with the MTP breakout it comes off at the box, plugged
+    # straight in: no patch cable length is typed (owner, 2026-12-31)
+    assert [r[2] for r in m['rows']] == ['XD A · X1 · MTP breakout to LC duplex'] * 2 \
+        + ['XD B · X1 · MTP breakout to LC duplex'] * 2, m
     assert m['note'] == '', m
     assert out['page'] == [{'box': 'XD A', 'p': ['1', '2'], 'b': leg_a},
                            {'box': 'XD B', 'p': ['3', '4'], 'b': leg_b}], out['page']

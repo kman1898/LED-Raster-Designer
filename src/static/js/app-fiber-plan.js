@@ -6413,7 +6413,7 @@ class _FiberPlan {
             return head + `<p class="fp-muted fp-mtp-none">${_h('None yet. Each end of an MTP that plugs into a processor or a box gets an MTP breakout and a patch cable to each port. Where it meets another fiber at a barrel, the barrel joins them.')}</p>`;
         }
         const lenOf = (patch) => { const n = this.parseCableLength(patch && patch.ft); return Number.isFinite(n) && n > 0 ? String(n) : ''; };
-        let html = head + `<p class="fp-muted">${_h('An MTP cannot plug straight into a processor or a box: each end plugs into an MTP breakout, and a patch cable runs from it to each port.')}</p>`;
+        let html = head + `<p class="fp-muted">${_h('An MTP cannot plug straight into a processor or a box: each end plugs into an MTP breakout, and a patch cable runs from it to each port.')} ${_h('Blank = plugs straight in, no cable.')}</p>`;
         for (const end of ['processor', 'box']) {
             const mine = ends.filter(e => e.end === end);
             if (!mine.length) continue;
@@ -6526,7 +6526,7 @@ class _FiberPlan {
             // cables are (two links share an opticalCON QUAD)
             for (const e of this.fiberMtpEnds(cable.id)) {
                 count(`${this.fiberMtpBreakoutType(cable, e.end)} · ${e.end === 'box' ? _t('box end') : _t('processor end')}`);
-                for (const g of e.patches) count(this.fiberMtpPatchText(e, g));
+                for (const g of e.patches) if (this.fiberPatchHasLength(g)) count(this.fiberMtpPatchText(e, g));
             }
         }
         for (const u of users) {

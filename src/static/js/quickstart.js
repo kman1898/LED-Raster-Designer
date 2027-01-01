@@ -5990,7 +5990,7 @@
             // the link's row: there before + Extension and after it
             target: function () { var b = box(); return b ? '[data-lrd-fiber-link="' + b.id + ':p1"]' : '#hardware-dock-body .hw-dock-cable-fiber'; },
             place: 'top', title: 'Extend a TAC or MTP',
-            body: 'On a link, + Extension adds a fan-out to LC duplex off a TAC; give its length for the pull sheet and the binder. An MTP needs none: it always has an MTP breakout and a patch cable at each end.',
+            body: 'On a link, + Extension adds a fan-out to LC duplex off a TAC; give its length for the pull sheet and the binder. An MTP needs none: it always has an MTP breakout at each end, and a patch cable where you type its length.',
             before: function () { switchView('data-flow'); closePopover(); openBoxSheet(); },
             act: function (t) {
                 var b = box();
