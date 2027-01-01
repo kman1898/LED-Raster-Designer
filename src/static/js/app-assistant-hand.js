@@ -39,6 +39,11 @@ export const radio = (name, get) => ({
     },
 });
 
+// A color as #RRGGBB, or a refusal that names the field.
+export function colorOk(ctx, value, where) {
+    if (value !== undefined && !/^#[0-9a-f]{6}$/i.test(value)) ctx.refuse(`${where}: "${value}" was sent; a color like #33AAFF is allowed.`);
+}
+
 export const hexOf = (ctx, c) => (c && typeof c === 'object'
     ? ctx.app.rgbToHex(Number(c.r) || 0, Number(c.g) || 0, Number(c.b) || 0) : String(c || '')).toUpperCase();
 
@@ -59,10 +64,10 @@ export const forPerson = (build) => lrdI18n.within(lrdI18n.page(), build);
 export const readAll = (table, layer) => Object.fromEntries(
     Object.entries(table).map(([k, s]) => [k, s.get(layer)]).filter(([, v]) => v !== undefined));
 
-// A plan that sets the same settings on several layers. `label` takes
-// count()'s words.
+// A plan that sets the same settings on several layers, in the table's own
+// order. `label` takes count()'s words.
 export function settingsPlan(ctx, { layers, refused = [], set, table, label, thing = 'screen' }) {
-    const keys = Object.keys(set || {});
+    const keys = Object.keys(table).filter(k => k in (set || {}));
     if (!keys.length) ctx.refuse(`set: say what to change. It can be: ${Object.keys(table).join(', ')}.`);
     const items = [];
     for (const l of layers) {

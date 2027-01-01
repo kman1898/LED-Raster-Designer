@@ -264,6 +264,9 @@ ON_A_LOCKED_SCREEN = {
     'make_groups': {'groups': [{'screens': ['Roof', 'SL 1']}]},
     'update_groups': {'updates': [{'group': 'Any', 'add': ['Roof']}]},
     'ungroup': {'screens': ['Roof']},
+    'set_looks': {'screens': ['Roof'], 'fill': {'color1': '#101010'}},
+    'place_labels': {'screens': ['Roof'], 'tab': 'data', 'x': 9},
+    'reset_show_look': {'screens': ['Roof']},
 }
 # These change no screen that is there: a canvas's own name and size, things added.
 NO_SCREEN = {'add_canvases', 'update_canvases', 'order_canvases', 'duplicate_canvas', 'create_screens'}
