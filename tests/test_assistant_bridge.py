@@ -312,7 +312,8 @@ ON_NO_SCREEN = {
     'add_processors', 'add_cards', 'add_distro', 'add_service',
     'update_services', 'delete_services', 'order_distros', 'add_canvases',
     'update_canvases', 'order_canvases', 'duplicate_canvas',
-    'create_screens',
+    'create_screens', 'add_text', 'update_layers', 'duplicate_layers',
+    'delete_layers',
 }
 # Refused only where the new box takes over a port a locked screen is on:
 # test_assistant_processors.py, test_hardware_that_feeds_a_locked_screen.

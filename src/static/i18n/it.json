@@ -1443,6 +1443,7 @@
   "Delete {name} (after the barrel)": "Elimina {name} (dopo l'accoppiatore)",
   "Delete {name} (before the barrel)": "Elimina {name} (prima dell'accoppiatore)",
   "Delete {name} (this jump)": "Elimina {name} (questo tratto)",
+  "Delete {n} layer: {names}? || Delete {n} layers: {names}?": {"one": "Eliminare {n} livello: {names}?", "many": "Eliminare {n} livelli: {names}?", "other": "Eliminare {n} livelli: {names}?"},
   "Delete {n} screen: {names}? || Delete {n} screens: {names}?": {"one": "Eliminare {n} schermo: {names}?", "other": "Eliminare {n} schermi: {names}?", "many": "Eliminare {n} schermi: {names}?"},
   "Deleted preset \"{name}\".": "Preset “{name}” eliminato.",
   "Deleted {name}. Undo brings it back.": "{name} eliminato. Con Annulla azione torna.",
