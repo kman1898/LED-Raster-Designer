@@ -250,16 +250,55 @@ def test_bad_arguments_name_the_field(page, a, show):
 ON_A_LOCKED_SCREEN = {
     'update_screens': {'screens': ['Roof'], 'set': {'columns': 7}},
     'set_cable_lengths': {'screens': ['Roof'], 'kinds': ['power_circuit', 'data', 'power_multi'], 'length': '77'},
+    'update_processors': {'updates': [{'processor': 'FOH', 'name': 'X'}]},
+    'remove_processors': {'processors': ['FOH']},
+    'update_cards': {'updates': [{'card': 'FOH', 'mode': 'Copy'}]},
+    'update_boxes': {'updates': [{'box': 'Deck', 'name': 'X'}]},
+    'remove_cards_and_boxes': {'units': ['Deck']},
+    'patch_ports': {'screens': ['Roof'], 'to': ['FOH']},
+    'unplug_ports': {'on': ['FOH']},
+    'update_ports': {'updates': [{'on': 'Deck', 'port': 1, 'name': 'X'}]},
+    'set_screen_data': {'screens': ['Roof'], 'set': {'bit_depth': 10}},
+    'draw_ports': {'drawings': [{'screen': 'Roof', 'custom': True, 'ports': [{'port': 1, 'cabinets': ['R1C1']}]}]},
+    'clear_drawn_ports': {'screens': ['Roof'], 'to': 'empty', 'ports': [1]},
+    'make_snakes': {'snakes': [{'ports': [{'on': 'Deck', 'ports': [1]}]}]},
+    'update_snakes': {'updates': [{'snake': 'A', 'name': 'X'}]},
+    'unsnake': {'snakes': ['A']},
 }
+# These only add hardware nothing is plugged into: no screen is in reach.
+REACHES_NO_SCREEN = {'add_processors', 'add_cards'}
+# Refused only where the new box takes over a port a locked screen is on:
+# test_assistant_processors.py, test_hardware_that_feeds_a_locked_screen.
+TESTED_THERE = {'add_boxes'}
 # It is the one way a lock may change; its own tests are below.
 LOCKS = {'set_screens_locked', 'run_batch'}
+
+
+def plugged_into_the_roof(page, roof):
+    """Roof on port 1 of "Deck", a box on processor "FOH", on snake "A"."""
+    rig.plug_in(page, 'novastar-vx1000', 'FOH', [roof])
+    page.evaluate("""async () => {
+        const app = window.app;
+        const proc = app._processorsResolved[0], card = proc.slots[0].card;
+        const send = (url, body) => fetch(url, {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(body)});
+        await send(`/api/processors/${proc.id}/cards/${card.id}/cvts`, {deviceId: 'novastar-cvt10', name: 'Deck'});
+        await app.refreshProcessors(); await app.refreshPortAssignment();
+        const box = app._processorsResolved[0].slots[0].card.cvts[0];
+        await send('/api/snakes', {name: 'A', members: [{kind: 'cvt', id: box.id, socket: 1}]});
+        app.project = await fetch('/api/project').then(r => r.json());
+        await app.refreshProcessors(); await app.refreshPortAssignment();
+        await app._assistantSettled();
+        app.resetHistory('Initial State');
+    }""")
 
 
 def test_every_changing_tool_refuses_a_locked_screen(page, a, show):
     changing = {t.name for t in assistant_tools.all_tools().values() if t.kind == 'change'}
     # (the fiber's need fiber: test_assistant_fiber.py has them refused)
     fiber = set(fiber_tools.ON_A_LOCKED_SCREEN) | fiber_tools.ON_NO_SCREEN | fiber_tools.TESTED_HERE
-    assert changing - LOCKS - fiber - paper_tools.ON_NO_SCREEN == set(ON_A_LOCKED_SCREEN)
+    elsewhere = fiber | paper_tools.ON_NO_SCREEN | REACHES_NO_SCREEN | TESTED_THERE
+    assert changing - LOCKS - elsewhere == set(ON_A_LOCKED_SCREEN)
+    plugged_into_the_roof(page, show[3])
     before = rig.show_json(page)
     for name, args in ON_A_LOCKED_SCREEN.items():
         for said in (a.refused(name, **args), a.refused('run_batch', calls=[{'tool': name, 'arguments': args}])):

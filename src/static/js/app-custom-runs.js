@@ -530,6 +530,8 @@ class _CustomRuns {
             return;
         }
         owner.customPortPaths[portNum].push(this.makePathEntry(owner, source, panel));
+        // (an assistant draws a whole port at once: saved with its last step)
+        if (opts && opts.more) return;
         this.saveState('Custom Path Edit');
         this.saveClientSideProperties();
         // v0.8.2: PUT to server so per-panel port assignments persist.
