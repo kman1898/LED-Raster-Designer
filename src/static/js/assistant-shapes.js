@@ -27,19 +27,24 @@ function freeWalls(ctx, layers) {
 
 const settingsOf = (ctx, w) => (w.row ? ctx.app._curveRowSettings(w.row) : ctx.app.riggingCurveOf(w.layer));
 
+// How a curve, or one side of a wall with corners, came out.
+function builtOf(r) {
+    return !r ? {} : {
+        sweep_degrees: Math.round(r.achieved.sweep_deg * 10) / 10, off_the_drawing_mm: Math.round(r.max_arc_deviation_m * 1000),
+        build: r.chosen_option_id,
+        builds: r.options.map(o => ({ id: o.id, angles: o.used_angles_deg, off_the_drawing_mm: Math.round(o.deviation_m * 1000) })),
+    };
+}
+
 function curveOf(ctx, w) {
     const s = settingsOf(ctx, w);
     const out = s.on ? ctx.app.riggingCurveCached(w.row ? w.row.layers[0] : w.layer) : null;
-    const r = out && out.result;
     return {
         on: s.on, [Object.keys(ENTRY).find(k => ENTRY[k] === s.entry)]: Math.round(s.value * 1000) / 1000, bend: s.bend, fit: s.goal,
         build_from: s.from, close_enough_mm: Math.round(s.toleranceMm * 10) / 10,
         ...(out ? { bars: out.bars, ...(out.errors.length ? { not_laid: out.errors } : {}), ...(out.warnings.length ? { notes: out.warnings } : {}) } : {}),
-        ...(r ? {
-            sweep_degrees: Math.round(r.achieved.sweep_deg * 10) / 10, off_the_drawing_mm: Math.round(r.max_arc_deviation_m * 1000),
-            build: r.chosen_option_id,
-            builds: r.options.map(o => ({ id: o.id, angles: o.used_angles_deg, off_the_drawing_mm: Math.round(o.deviation_m * 1000) })),
-        } : {}),
+        ...builtOf(out && out.result),
+        ...(out && out.sides ? { sides: out.sides.map((sd, i) => ({ side: i + 1, panels: sd.panels, ...builtOf(sd.out.result) })) } : {}),
     };
 }
 
@@ -74,6 +79,7 @@ export const tools = {
         const want = { bend: args.bend, goal: args.fit, from: args.build_from, toleranceMm: args.close_enough_mm,
                        ...(amounts.length ? { entry: ENTRY[amounts[0]], value: args[amounts[0]] } : {}), on: args.on };
         const keys = Object.keys(want).filter(k => want[k] !== undefined);
+        if (args.side && args.build === undefined) ctx.refuse('side goes with build: the build to pick for that side.');
         if (!keys.length && args.build === undefined) ctx.refuse('Say what to change: on, one of percent, degrees and radius_m, bend, fit, build_from, close_enough_mm or build.');
         const todo = [];
         const items = [];
@@ -101,7 +107,7 @@ export const tools = {
                 for (let i = 0; i < todo.length; i++) {
                     const { id, change } = todo[i];
                     const w = () => wallOf(ctx, ctx.screen(id));
-                    const set = async (key, raw) => { pick(ctx, [ctx.screen(id)]); app.setRiggingCurveField(key, raw); await worked(ctx); };
+                    const set = async (key, raw, side = null) => { pick(ctx, [ctx.screen(id)]); app.setRiggingCurveField(key, raw, side); await worked(ctx); };
                     if (change.entry) {
                         // a flat amount has no radius to turn into
                         if (!settingsOf(ctx, w()).value) await set('value', 10);
@@ -112,9 +118,12 @@ export const tools = {
                     if (change.toleranceMm) await set('tolerance', inches ? want.toleranceMm / 25.4 : want.toleranceMm);
                     if (change.on) { pick(ctx, [ctx.screen(id)]); app.setRiggingCurveOn(want.on); await worked(ctx); }
                     if (change.build) {
-                        const builds = (curveOf(ctx, w()).builds || []).map(b => b.id);
-                        if (change.build !== 'auto' && !builds.includes(change.build)) ctx.refuse(`${w().name} has no build ${change.build}. It has: ${builds.join(', ')}.`);
-                        await set('pick', change.build);
+                        const { builds: whole, sides } = curveOf(ctx, w());
+                        if (sides && !args.side) ctx.refuse(`${w().name} has corners, and each of its ${sides.length} sides is built on its own. Send side with build.`);
+                        if (args.side && !(sides && sides[args.side - 1])) ctx.refuse(`${w().name} has ${sides ? `${sides.length} sides` : 'no corners, so no sides'}.`);
+                        const builds = ((args.side ? sides[args.side - 1].builds : whole) || []).map(b => b.id);
+                        if (change.build !== 'auto' && !builds.includes(change.build)) ctx.refuse(`${w().name} has no build ${change.build}. It has: ${builds.join(', ') || 'none'}.`);
+                        await set('pick', change.build, args.side ? args.side - 1 : null);
                     }
                     const now = settingsOf(ctx, w());
                     const off = keys.find(k => !(k === 'value' ? Math.abs(now.value - want.value) < 1e-3
@@ -122,7 +131,9 @@ export const tools = {
                     if (off) ctx.refuse(`${w().name}: the app kept ${off} at ${JSON.stringify(now[off])}.`);
                     const curve = curveOf(ctx, w());
                     if (curve.not_laid) ctx.refuse(`${w().name} was not curved: ${curve.not_laid.join(' ')}`);
-                    delete curve.builds;
+                    const built = args.side ? curve.sides[args.side - 1] : curve;
+                    if (change.build && change.build !== 'auto' && built.build !== change.build) ctx.refuse(`${w().name}: the app kept build ${built.build}.`);
+                    [curve, ...(curve.sides || [])].forEach(x => delete x.builds);
                     Object.assign(items[i], { curve, angles: anglesOf(ctx, w()) });
                 }
             },
