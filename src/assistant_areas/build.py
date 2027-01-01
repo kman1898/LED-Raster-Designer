@@ -25,6 +25,7 @@ TOOLS = [
          width_mm=number('Only cabinets this wide, in millimeters.', minimum=1, maximum=100000),
          height_mm=number('Only cabinets this high, in millimeters.', minimum=1, maximum=100000),
          saved=yes_no('true: the presets the person saved, in place of the library.'),
+         favorites=yes_no('true: only the person\'s favorites.'),
          limit=LIMIT, cursor=CURSOR),
     change('create_screens', 'Create screens',
            'Add screens. Send `screens`, one entry a screen, or `grid`, for many of the same size in rows. All get '

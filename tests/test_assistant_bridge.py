@@ -303,6 +303,7 @@ ON_A_LOCKED_SCREEN = {
     'set_lock_positions': {'screens': ['Roof'], 'degrees': [5]},
     'place_in_3d': {'screens': ['Roof'], 'set': {'yaw': 10}},
     'set_header_footer': {'screens': ['Roof'], 'bars': 'auto'},
+    'apply_palette': {'screens': ['Roof'], 'quick': 1},
     'mark_modules': {'screen': 'Roof', 'mark': 'x', 'modules': [{'column': 1, 'row': 1}]},
     'set_modules': {'screens': ['Roof'], 'across': 2},
     'clear_marks': {'screens': ['Roof']},
