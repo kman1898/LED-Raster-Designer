@@ -165,133 +165,7 @@ class _ClientProps {
         
         // Then, initialize defaults for any properties that are still undefined
         this.project.layers.forEach(layer => {
-            if (layer.arrowLineWidth === undefined) layer.arrowLineWidth = 4;
-            if (layer.arrowColor === undefined) layer.arrowColor = '#0042AA';
-            if (layer.dataFlowColor === undefined) layer.dataFlowColor = '#FFFFFF';
-            if (layer.dataFlowLabelSize === undefined) layer.dataFlowLabelSize = prefs.dataLabelSize || 30;
-            if (layer.primaryColor === undefined) layer.primaryColor = '#00FF00';
-            if (layer.primaryTextColor === undefined) layer.primaryTextColor = '#000000';
-            if (layer.backupColor === undefined) layer.backupColor = '#FF0000';
-            if (layer.backupTextColor === undefined) layer.backupTextColor = '#FFFFFF';
-            if (layer.flowPattern === undefined) layer.flowPattern = prefs.flowPattern || 'tl-h';
-            if (layer.bitDepth === undefined) layer.bitDepth = prefs.bitDepth;
-            if (layer.frameRate === undefined) layer.frameRate = prefs.frameRate;
-            if (layer.processorType === undefined) layer.processorType = prefs.processorType;
-            if (layer.processorType === 'novastar-1g') layer.processorType = 'novastar-coex-1g';
-            if (layer.processorType === 'novastar-armor-1g') layer.processorType = 'novastar-armor';
-            // v0.11.0: sets lowLatency itself when it fires, so it has to run
-            // before the default below or the migrated flag gets stamped out.
-            this.migrateLowLatencyProcessor(layer);
-            if (layer.lowLatency === undefined) layer.lowLatency = !!prefs.lowLatency;
-            if (layer.portMappingMode === undefined) layer.portMappingMode = 'organized';
-            if (layer.portLabelTemplatePrimary === undefined) layer.portLabelTemplatePrimary = 'P#';
-            if (layer.portLabelTemplateReturn === undefined) layer.portLabelTemplateReturn = 'R#';
-            if (typeof layer.portLabelTemplatePrimary === 'string' && layer.portLabelTemplatePrimary.includes('{n}')) {
-                layer.portLabelTemplatePrimary = layer.portLabelTemplatePrimary.replace('{n}', '#');
-            }
-            if (typeof layer.portLabelTemplateReturn === 'string' && layer.portLabelTemplateReturn.includes('{n}')) {
-                layer.portLabelTemplateReturn = layer.portLabelTemplateReturn.replace('{n}', '#');
-            }
-            if (layer.portLabelOverridesPrimary === undefined) layer.portLabelOverridesPrimary = {};
-            if (layer.portLabelOverridesReturn === undefined) layer.portLabelOverridesReturn = {};
-            if (layer.customPortPaths === undefined) layer.customPortPaths = {};
-            if (layer.customPortIndex === undefined) layer.customPortIndex = 1;
-            if (layer.customPortOverrides === undefined) layer.customPortOverrides = [];
-            if (layer.screenNameSizeCabinet === undefined) layer.screenNameSizeCabinet = 14;
-            if (layer.screenNameSizeDataFlow === undefined) layer.screenNameSizeDataFlow = 14;
-            if (layer.screenNameSizePower === undefined) layer.screenNameSizePower = 14;
-            if (layer.powerVoltage === undefined) this.setScreenVoltage(layer, prefs.powerVoltage);
-            if (layer.powerVoltageCustom === undefined) layer.powerVoltageCustom = prefs.powerVoltage;
-            if (layer.powerAmperage === undefined) layer.powerAmperage = prefs.powerAmperage;
-            if (layer.powerAmperageCustom === undefined) layer.powerAmperageCustom = prefs.powerAmperage;
-            if (layer.panelWatts === undefined) layer.panelWatts = prefs.powerWatts;
-            if (layer.powerMaximize === undefined) layer.powerMaximize = false;
-            if (layer.powerOrganized === undefined) layer.powerOrganized = true;
-            if (layer.powerCustomPath === undefined) layer.powerCustomPath = false;
-            if (layer.powerFlowPattern === undefined || layer.powerFlowPattern === null || layer.powerFlowPattern === '') {
-                layer.powerFlowPattern = layer.flowPattern || prefs.powerFlowPattern || 'tl-h';
-            }
-            if (layer.powerLineWidth === undefined) layer.powerLineWidth = 8;
-            if (layer.powerLineColor === undefined) layer.powerLineColor = '#FF0000';
-            if (layer.powerArrowColor === undefined) layer.powerArrowColor = '#0042AA';
-            if (layer.powerRandomColors === undefined) layer.powerRandomColors = false;
-            if (layer.powerColorCodedView === undefined) layer.powerColorCodedView = false;
-            layer.powerCircuitColors = this.normalizePowerCircuitColors(layer.powerCircuitColors);
-            this.normalizePowerBreakout(layer);   // a screen always carries an eligible breakout (2026-09-22)
-            if (layer.powerLabelSize === undefined) layer.powerLabelSize = prefs.powerLabelSize || 14;
-            if (layer.powerLabelBgColor === undefined) layer.powerLabelBgColor = '#D95000';
-            if (layer.powerLabelTextColor === undefined) layer.powerLabelTextColor = '#000000';
-            if (layer.powerLabelTemplate === undefined) layer.powerLabelTemplate = 'S1-#';
-            if (layer.powerLabelOverrides === undefined) layer.powerLabelOverrides = {};
-            // Per-circuit cables ({circuit: {ft, connector}}) - the
-            // paperwork's 10' True1 on circuit 1 (2026-09-06).
-            if (layer.powerCircuitCables === undefined) layer.powerCircuitCables = {};
-            // Per-screen jumper lengths (2026-09-25): a screen without them
-            // reads the preferences' figures (app-jumpers.js
-            // screenJumperLengths) - nothing is stamped on it.
-            if (layer.powerSocaNames === undefined) layer.powerSocaNames = {};
-            // Reads the template it just defaulted above, so it has to run
-            // after it: the shift it applies is the template's own start
-            // digit. Stamps the layer, so it is a no-op on every load after
-            // the first (see migrateSocaKeying).
-            this.migrateSocaKeying(layer);
-                if (layer.powerCustomPaths === undefined) layer.powerCustomPaths = {};
-            if (layer.powerCustomIndex === undefined) layer.powerCustomIndex = 1;
-            if (layer.powerCustomOverrides === undefined) layer.powerCustomOverrides = [];
-            // Power splitters (circuit sharing): off by default, 3fer max
-            // (2fer/3fer out of the box), no manual overrides. See
-            // getPowerSplitters for the normalized read.
-            if (layer.powerSplitters === undefined) {
-                layer.powerSplitters = {
-                    enabled: false, maxWays: 3,
-                    manual: { merge: [], split: [] },
-                };
-            }
-            if (layer.halfFirstColumn === undefined) layer.halfFirstColumn = false;
-            if (layer.halfLastColumn === undefined) layer.halfLastColumn = false;
-            if (layer.halfFirstRow === undefined) layer.halfFirstRow = false;
-            if (layer.halfLastRow === undefined) layer.halfLastRow = false;
-            if (layer.weight_unit === undefined) layer.weight_unit = prefs.weightUnit || 'kg';
-            // The server's own default weight (create_layer); the panel
-            // weight is no longer a preference (1.6.0).
-            if (layer.panel_weight === undefined) layer.panel_weight = 20;
-            if (layer.infoLabelSize === undefined) layer.infoLabelSize = 14;
-            if (layer.showDataFlowPortInfo === undefined) layer.showDataFlowPortInfo = false;
-            // v0.11.0: port load % defaults OFF - an existing project must open
-            // and export exactly as it did before.
-            if (layer.showDataFlowPortLoad === undefined) layer.showDataFlowPortLoad = false;
-            if (layer.showPowerCircuitInfo === undefined) layer.showPowerCircuitInfo = false;
-            // The 2fer / 3fer tag beside a shared circuit's label defaults ON;
-            // the switch exists because "i need a way to disable the
-            // twofer/3fer text on the screen if i dont want it there"
-            // (2026-09-06). A project saved before the switch keeps its tags.
-            if (layer.showPowerNferTags === undefined) layer.showPowerNferTags = true;
-            // The circuit's amps on its tag default OFF, saved shows
-            // included (owner, 2026-12-18): "the tags don't need to show
-            // how much amps ... maybe we add a check box for that".
-            if (layer.showPowerCircuitAmps === undefined) layer.showPowerCircuitAmps = false;
-            // The cable tag beside a circuit's label defaults OFF: it is
-            // ink for the docs - "i like having D as an option when doing
-            // the docs per screen" (2026-09-06) - not for the wall.
-            if (layer.showPowerCableTags === undefined) layer.showPowerCableTags = false;
-            // Its data twin - a port's snake name or own cable beside its
-            // label - defaults OFF for the same reason ("the same option
-            // for data homeruns", 2026-09-06).
-            if (layer.showDataCableTags === undefined) layer.showDataCableTags = false;
-            // Whether its Show Look place was set on its own (helpers.js
-            // showLookOwn): a show saved before the flag says so only by
-            // its numbers, read here once, before the place is filled in.
-            if (layer.showLookMoved !== true && layer.showLookMoved !== false) {
-                layer.showLookMoved = showLookOwn(layer);
-            }
-            // Show Look position, default to processor offset for older
-            // projects so they open looking identical to before.
-            if (layer.showOffsetX === undefined || layer.showOffsetX === null) {
-                layer.showOffsetX = layer.offset_x || 0;
-            }
-            if (layer.showOffsetY === undefined || layer.showOffsetY === null) {
-                layer.showOffsetY = layer.offset_y || 0;
-            }
+            this._fillLayerDefaults(layer, prefs);
             // v0.11.0 (step 6): last in the pass, once customPortPaths /
             // powerCustomPaths are guaranteed to exist. It validates against
             // group membership, which arrives with the server payload rather
@@ -420,6 +294,138 @@ class _ClientProps {
             arrowColor: this.project.layers[0]?.arrowColor,
             dataFlowLabelSize: this.project.layers[0]?.dataFlowLabelSize
         });
+    }
+
+    // What a layer without one of these fields stands for: the page's own
+    // figure for it, on this layer alone. Nothing is saved.
+    _fillLayerDefaults(layer, prefs = this.getPreferences()) {
+        if (layer.arrowLineWidth === undefined) layer.arrowLineWidth = 4;
+        if (layer.arrowColor === undefined) layer.arrowColor = '#0042AA';
+        if (layer.dataFlowColor === undefined) layer.dataFlowColor = '#FFFFFF';
+        if (layer.dataFlowLabelSize === undefined) layer.dataFlowLabelSize = prefs.dataLabelSize || 30;
+        if (layer.primaryColor === undefined) layer.primaryColor = '#00FF00';
+        if (layer.primaryTextColor === undefined) layer.primaryTextColor = '#000000';
+        if (layer.backupColor === undefined) layer.backupColor = '#FF0000';
+        if (layer.backupTextColor === undefined) layer.backupTextColor = '#FFFFFF';
+        if (layer.flowPattern === undefined) layer.flowPattern = prefs.flowPattern || 'tl-h';
+        if (layer.bitDepth === undefined) layer.bitDepth = prefs.bitDepth;
+        if (layer.frameRate === undefined) layer.frameRate = prefs.frameRate;
+        if (layer.processorType === undefined) layer.processorType = prefs.processorType;
+        if (layer.processorType === 'novastar-1g') layer.processorType = 'novastar-coex-1g';
+        if (layer.processorType === 'novastar-armor-1g') layer.processorType = 'novastar-armor';
+        // v0.11.0: sets lowLatency itself when it fires, so it has to run
+        // before the default below or the migrated flag gets stamped out.
+        this.migrateLowLatencyProcessor(layer);
+        if (layer.lowLatency === undefined) layer.lowLatency = !!prefs.lowLatency;
+        if (layer.portMappingMode === undefined) layer.portMappingMode = 'organized';
+        if (layer.portLabelTemplatePrimary === undefined) layer.portLabelTemplatePrimary = 'P#';
+        if (layer.portLabelTemplateReturn === undefined) layer.portLabelTemplateReturn = 'R#';
+        if (typeof layer.portLabelTemplatePrimary === 'string' && layer.portLabelTemplatePrimary.includes('{n}')) {
+            layer.portLabelTemplatePrimary = layer.portLabelTemplatePrimary.replace('{n}', '#');
+        }
+        if (typeof layer.portLabelTemplateReturn === 'string' && layer.portLabelTemplateReturn.includes('{n}')) {
+            layer.portLabelTemplateReturn = layer.portLabelTemplateReturn.replace('{n}', '#');
+        }
+        if (layer.portLabelOverridesPrimary === undefined) layer.portLabelOverridesPrimary = {};
+        if (layer.portLabelOverridesReturn === undefined) layer.portLabelOverridesReturn = {};
+        if (layer.customPortPaths === undefined) layer.customPortPaths = {};
+        if (layer.customPortIndex === undefined) layer.customPortIndex = 1;
+        if (layer.customPortOverrides === undefined) layer.customPortOverrides = [];
+        if (layer.screenNameSizeCabinet === undefined) layer.screenNameSizeCabinet = 14;
+        if (layer.screenNameSizeDataFlow === undefined) layer.screenNameSizeDataFlow = 14;
+        if (layer.screenNameSizePower === undefined) layer.screenNameSizePower = 14;
+        if (layer.powerVoltage === undefined) this.setScreenVoltage(layer, prefs.powerVoltage);
+        if (layer.powerVoltageCustom === undefined) layer.powerVoltageCustom = prefs.powerVoltage;
+        if (layer.powerAmperage === undefined) layer.powerAmperage = prefs.powerAmperage;
+        if (layer.powerAmperageCustom === undefined) layer.powerAmperageCustom = prefs.powerAmperage;
+        if (layer.panelWatts === undefined) layer.panelWatts = prefs.powerWatts;
+        if (layer.powerMaximize === undefined) layer.powerMaximize = false;
+        if (layer.powerOrganized === undefined) layer.powerOrganized = true;
+        if (layer.powerCustomPath === undefined) layer.powerCustomPath = false;
+        if (layer.powerFlowPattern === undefined || layer.powerFlowPattern === null || layer.powerFlowPattern === '') {
+            layer.powerFlowPattern = layer.flowPattern || prefs.powerFlowPattern || 'tl-h';
+        }
+        if (layer.powerLineWidth === undefined) layer.powerLineWidth = 8;
+        if (layer.powerLineColor === undefined) layer.powerLineColor = '#FF0000';
+        if (layer.powerArrowColor === undefined) layer.powerArrowColor = '#0042AA';
+        if (layer.powerRandomColors === undefined) layer.powerRandomColors = false;
+        if (layer.powerColorCodedView === undefined) layer.powerColorCodedView = false;
+        layer.powerCircuitColors = this.normalizePowerCircuitColors(layer.powerCircuitColors);
+        this.normalizePowerBreakout(layer);   // a screen always carries an eligible breakout (2026-09-22)
+        if (layer.powerLabelSize === undefined) layer.powerLabelSize = prefs.powerLabelSize || 14;
+        if (layer.powerLabelBgColor === undefined) layer.powerLabelBgColor = '#D95000';
+        if (layer.powerLabelTextColor === undefined) layer.powerLabelTextColor = '#000000';
+        if (layer.powerLabelTemplate === undefined) layer.powerLabelTemplate = 'S1-#';
+        if (layer.powerLabelOverrides === undefined) layer.powerLabelOverrides = {};
+        // Per-circuit cables ({circuit: {ft, connector}}) - the
+        // paperwork's 10' True1 on circuit 1 (2026-09-06).
+        if (layer.powerCircuitCables === undefined) layer.powerCircuitCables = {};
+        // Per-screen jumper lengths (2026-09-25): a screen without them
+        // reads the preferences' figures (app-jumpers.js
+        // screenJumperLengths) - nothing is stamped on it.
+        if (layer.powerSocaNames === undefined) layer.powerSocaNames = {};
+        // Reads the template it just defaulted above, so it has to run
+        // after it: the shift it applies is the template's own start
+        // digit. Stamps the layer, so it is a no-op on every load after
+        // the first (see migrateSocaKeying).
+        this.migrateSocaKeying(layer);
+            if (layer.powerCustomPaths === undefined) layer.powerCustomPaths = {};
+        if (layer.powerCustomIndex === undefined) layer.powerCustomIndex = 1;
+        if (layer.powerCustomOverrides === undefined) layer.powerCustomOverrides = [];
+        // Power splitters (circuit sharing): off by default, 3fer max
+        // (2fer/3fer out of the box), no manual overrides. See
+        // getPowerSplitters for the normalized read.
+        if (layer.powerSplitters === undefined) {
+            layer.powerSplitters = {
+                enabled: false, maxWays: 3,
+                manual: { merge: [], split: [] },
+            };
+        }
+        if (layer.halfFirstColumn === undefined) layer.halfFirstColumn = false;
+        if (layer.halfLastColumn === undefined) layer.halfLastColumn = false;
+        if (layer.halfFirstRow === undefined) layer.halfFirstRow = false;
+        if (layer.halfLastRow === undefined) layer.halfLastRow = false;
+        if (layer.weight_unit === undefined) layer.weight_unit = prefs.weightUnit || 'kg';
+        // The server's own default weight (create_layer); the panel
+        // weight is no longer a preference (1.6.0).
+        if (layer.panel_weight === undefined) layer.panel_weight = 20;
+        if (layer.infoLabelSize === undefined) layer.infoLabelSize = 14;
+        if (layer.showDataFlowPortInfo === undefined) layer.showDataFlowPortInfo = false;
+        // v0.11.0: port load % defaults OFF - an existing project must open
+        // and export exactly as it did before.
+        if (layer.showDataFlowPortLoad === undefined) layer.showDataFlowPortLoad = false;
+        if (layer.showPowerCircuitInfo === undefined) layer.showPowerCircuitInfo = false;
+        // The 2fer / 3fer tag beside a shared circuit's label defaults ON;
+        // the switch exists because "i need a way to disable the
+        // twofer/3fer text on the screen if i dont want it there"
+        // (2026-09-06). A project saved before the switch keeps its tags.
+        if (layer.showPowerNferTags === undefined) layer.showPowerNferTags = true;
+        // The circuit's amps on its tag default OFF, saved shows
+        // included (owner, 2026-12-18): "the tags don't need to show
+        // how much amps ... maybe we add a check box for that".
+        if (layer.showPowerCircuitAmps === undefined) layer.showPowerCircuitAmps = false;
+        // The cable tag beside a circuit's label defaults OFF: it is
+        // ink for the docs - "i like having D as an option when doing
+        // the docs per screen" (2026-09-06) - not for the wall.
+        if (layer.showPowerCableTags === undefined) layer.showPowerCableTags = false;
+        // Its data twin - a port's snake name or own cable beside its
+        // label - defaults OFF for the same reason ("the same option
+        // for data homeruns", 2026-09-06).
+        if (layer.showDataCableTags === undefined) layer.showDataCableTags = false;
+        // Whether its Show Look place was set on its own (helpers.js
+        // showLookOwn): a show saved before the flag says so only by
+        // its numbers, read here once, before the place is filled in.
+        if (layer.showLookMoved !== true && layer.showLookMoved !== false) {
+            layer.showLookMoved = showLookOwn(layer);
+        }
+        // Show Look position, default to processor offset for older
+        // projects so they open looking identical to before.
+        if (layer.showOffsetX === undefined || layer.showOffsetX === null) {
+            layer.showOffsetX = layer.offset_x || 0;
+        }
+        if (layer.showOffsetY === undefined || layer.showOffsetY === null) {
+            layer.showOffsetY = layer.offset_y || 0;
+        }
     }
 
     // What the startup sync writes, as the show holds it: the canvas it

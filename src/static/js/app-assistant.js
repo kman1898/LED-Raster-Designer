@@ -567,15 +567,19 @@ class _Assistant {
     }
 
     // The names of the ones that are not: gone, or a field of theirs other
-    // (the eye is no change to a screen, _holdLockedLayers).
+    // (the eye is no change to a screen, _holdLockedLayers). A field that is
+    // missing stands for the page's own figure: an answer of the server's
+    // that leaves it out, or the page filling it in, changes nothing.
     _assistantLockedMoved(held) {
         const empty = (v) => v === undefined || v === null || (typeof v === 'object' && !Object.keys(v).length);
+        const differ = (a, b) => [...new Set([...Object.keys(a), ...Object.keys(b)])].some(k => k !== 'visible'
+            && !(empty(a[k]) && empty(b[k])) && !this._sameJson(a[k], b[k]));
+        const filled = (l) => { const c = JSON.parse(JSON.stringify(l)); this._fillLayerDefaults(c); return c; };
         return held.filter(({ id, was }) => {
             const now = (this.project.layers || []).find(l => l.id === id);
             if (!now) return true;
             const is = JSON.parse(JSON.stringify(now, this._snapshotReplacer));
-            return [...new Set([...Object.keys(was), ...Object.keys(is)])].some(k => k !== 'visible'
-                && !(empty(was[k]) && empty(is[k])) && !this._sameJson(was[k], is[k]));
+            return differ(was, is) && differ(filled(was), filled(is));
         }).map(h => h.name || `Screen ${h.id}`);
     }
 
