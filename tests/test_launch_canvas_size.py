@@ -182,6 +182,11 @@ def test_a_relaunch_gives_the_server_the_preference_canvas_size(e2e_server, pw_b
         assert _is_4k(pg.evaluate(SIZES)[0])
         assert 'follow_write_refused' not in logs.actions(), logs.entries()
         # and says so, once, naming the canvas and both sizes
+        # (a log line is a beacon, and can land after the write it tells of)
+        for _ in range(50):
+            if logs.of('canvas_size_changed'):
+                break
+            pg.wait_for_timeout(100)
         synced = logs.of('canvas_size_changed')
         assert len(synced) == 1, logs.entries()
         d = synced[0]
