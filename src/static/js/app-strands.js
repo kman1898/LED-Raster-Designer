@@ -157,7 +157,10 @@ class _Strands {
         sel.title = _t('Single: when a strand goes bad, only that strand moves to a good one. Duplex: its pair moves to the next good pair.');
         [['single', _t('Single')], ['duplex', _t('Duplex')]].forEach(([v, t]) => sel.appendChild(new Option(t, v)));
         sel.value = fiberPlugIsDuplex(cable) ? 'duplex' : 'single';
-        sel.addEventListener('change', () => this.setFiberCable(cable.id, { duplex: sel.value === 'duplex' }, 'Set Fiber Plugs'));
+        sel.addEventListener('change', () => this.setFiberCable(cable.id, { duplex: sel.value === 'duplex' }, 'Set Fiber Plugs').then(() => {
+            // a refusal leaves the list on what the fiber still has
+            sel.value = fiberPlugIsDuplex(this.getFiberCable(cable.id) || cable) ? 'duplex' : 'single';
+        }));
         return sel;
     }
 
