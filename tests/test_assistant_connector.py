@@ -406,6 +406,25 @@ def test_the_connector_file_is_saved_to_a_file(page):
     assert 'manifest.json' in zipfile.ZipFile(io.BytesIO(bytes(got['bytes']))).namelist()
 
 
+@pytest.mark.parametrize('here', [True, False])
+def test_the_guide_step_shows_the_window_and_changes_nothing(page, here):
+    """Help > Guides, Pixel Map: the window opens and is put away, the
+    switch untouched. On another computer the app refuses the window, and
+    the step says where to open it rather than fail."""
+    if not here:
+        page.route('**/api/assistant', lambda r: r.fulfill(status=403, json={'ok': False, 'error': 'no'}))
+    page.evaluate("""() => { window.__opened = 0; const app = window.app, open = app.openAssistantWindow;
+        app.openAssistantWindow = function () { window.__opened++; return open.call(this); };
+        window.QuickStart.setSpeed(6); window.QuickStart.startSteps(['assistant']); }""")
+    page.wait_for_function("() => document.getElementById('qs-callout')?.getAttribute('data-qs-state') === 'done'")
+    note = page.locator('#qs-callout .qs-result').text_content()
+    assert ('Off. Nothing can connect.' if here else 'on the computer the app runs on') in note, note
+    assert page.evaluate("() => window.__opened") == (1 if here else 0)
+    assert not page.locator('#assistant-modal').is_visible() and not assistant_link.is_on()
+    page.evaluate("() => window.QuickStart.end()")
+    page.wait_for_function("() => !window.QuickStart.state().running && !window.QuickStart.state().visible")
+
+
 def test_a_page_on_another_computer_gets_no_connector(client):
     for path in ('/api/assistant', '/api/assistant/connector'):
         res = client.get(path, environ_base={'REMOTE_ADDR': '10.200.1.77'})

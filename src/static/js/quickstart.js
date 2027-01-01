@@ -985,6 +985,9 @@
         if (a) a._cableLabels = null;
         if (m) m.style.display = 'none';
     }
+    // The Connect an assistant window (app-assistant-window.js).
+    function assistantOpen() { var m = $('#assistant-modal'); return !!m && m.style.display === 'block'; }
+    function closeAssistant() { var m = $('#assistant-modal'); if (m) m.style.display = 'none'; }
     function hideMenus() {
         // Leaving a guide takes every menu down at once (end). One up while
         // the world goes back is the person's own.
@@ -4009,6 +4012,7 @@
         hideMenus();
         closePullSheet();
         closeLabels();
+        closeAssistant();
         closeExport();
         closeOutput();
         closeLogs();
@@ -11388,6 +11392,47 @@
             },
             after: function () { var sub = $('#language-submenu'); if (sub) sub.style.display = ''; hideMenus(); }
         },
+        // Help > Connect an assistant (1.8.0, app-assistant-window.js): the
+        // window opens and Close puts it away. The guide never touches the
+        // switch. The app opens the window only on its own computer, so a
+        // page on another one is shown where the option is and told that.
+        assistant: {
+            since: '1.8.0',
+            target: '[data-menu="help"]', place: 'bottom', title: 'Let an assistant work on the show',
+            avoid: ['#menu-help [data-action="connect-assistant"]', '#assistant-modal .modal-content', '#assistant-close'],
+            body: 'Help &rsaquo; Connect an assistant lets a program on this computer read and change the open show when you ask it to. Every change is one undo, and locked screens stay locked.',
+            before: function () { closePrefs(); hideMenus(); closeAssistant(); },
+            act: function (t) {
+                var option = '#menu-help [data-action="connect-assistant"]';
+                return A()._assistantState(null, true).then(function (state) {
+                    t.mem.here = !!state;
+                    return t.click('[data-menu="help"]');
+                }).then(function () {
+                    return t.wait(function () { var m = $('#menu-help'); return m && m.style.display === 'block' ? m : null; });
+                }).then(function (m) {
+                    if (!m) throw new Error('the Help menu did not open');
+                    if (!t.mem.here) return t.hover(option, { speed: PACE.menuTravel, hover: 600 });
+                    return t.click(option).then(function () {
+                        return t.wait(assistantOpen, 30000);
+                    }).then(function (open) {
+                        if (!open) throw new Error('the window did not open');
+                        t.mem.says = $('#assistant-status').textContent;
+                        return t.spot($('#assistant-modal .modal-content'));
+                    }).then(function () {
+                        return t.pause(PACE.opened);
+                    }).then(function () {
+                        return t.click('#assistant-close');
+                    }).then(function () {
+                        return t.wait(function () { return !assistantOpen(); });
+                    });
+                });
+            },
+            check: function (mem) {
+                if (mem.here === false) return 'Connect an assistant is on the Help menu. Open it on the computer the app runs on.';
+                return mem.says && !assistantOpen() ? 'It read "' + mem.says + '" Close put the window away and nothing was changed.' : null;
+            },
+            after: function () { hideMenus(); closeAssistant(); }
+        },
         // Help > Check for Updates (1.7.0, updater.js; owner, 2026-11-08):
         // a copy installed with the Windows setup updates itself from the
         // banner. The step points at the option and never clicks it, which
@@ -13181,7 +13226,7 @@
     // its steps between its intro and its outro.
     var GUIDE_DEFS = [
         { name: 'pixelMap', title: 'Pixel Map', prep: [],
-          own: BUILD.pixelWall.concat(['turnLabels', 'turnXY'], BUILD.pixelScreens, BUILD.pixelGroups, ['showLookLabels', 'showLookTurn', 'moveLabels', 'lineUpLabels', 'canvasSizes', 'matchScreens', 'turnLayer', 'helpMenu', 'language', 'checkUpdates',
+          own: BUILD.pixelWall.concat(['turnLabels', 'turnXY'], BUILD.pixelScreens, BUILD.pixelGroups, ['showLookLabels', 'showLookTurn', 'moveLabels', 'lineUpLabels', 'canvasSizes', 'matchScreens', 'turnLayer', 'helpMenu', 'language', 'assistant', 'checkUpdates',
                                                                               'logViewer', 'logSearch', 'logLine']),
           intro: 'This guide builds a wall on a scratch show: its cabinets, blanking and colors, Show Look, a second screen, beaches and groups. Your own project is put back when you leave.' },
         { name: 'data', title: 'Data', prep: BUILD.pixelWall,

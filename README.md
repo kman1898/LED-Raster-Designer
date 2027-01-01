@@ -233,8 +233,8 @@ screens left to right", "what has no length yet on the pull sheet?"
 
 You see each change as it happens, and each one is a single undo. Locked
 screens stay as they are unless you ask for one to be unlocked. The app asks
-you before an assistant saves over your file. Only programs on your own
-computer that have the key can connect.
+you before an assistant saves over a file or opens another show. Only
+programs on your own computer that have the key can connect.
 
 ---
 
