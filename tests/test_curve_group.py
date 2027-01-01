@@ -351,7 +351,7 @@ def test_panels_with_some_lock_positions_in_common_lay_only_those(page):
     assert want['errors'] == [] and set(want['joints']) <= {0, 5} and 5 in want['joints'], want
     assert all((layer(page, i).get('riggingCurve') or {}).get('on') for i in ids)
     chips = page.eval_on_selector_all('#rigging-curve-lock-chips [data-lock]', 'els => els.map(e => Number(e.dataset.lock))')
-    assert chips == [-5, 0, 5]
+    assert chips == [5, 0, -5]
     assert page.errors == []
 
 

@@ -185,7 +185,7 @@ def test_curve_on_asks_three_questions_and_more_holds_the_rest(page):
     assert page.locator('#rigging-curve-goal button').all_inner_texts() == ['Fewest angles', 'Same spacing', 'Closest']
     # the positions the curve bends to are ringed
     on = page.evaluate("[...document.querySelectorAll('#rigging-curve-lock-chips .rigging-curve-lock.on')].map(c => c.dataset.lock)")
-    assert on == ['2.5', '5', '7.5', '10'], on
+    assert on == ['10', '7.5', '5', '2.5'], on
     more(page, False)
     assert page.errors == []
 

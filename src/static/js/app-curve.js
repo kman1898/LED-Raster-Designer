@@ -553,7 +553,9 @@ class _Curve {
         return true;
     }
 
-    // The chips, where they came from, and the editor when it is open.
+    // The chips, where they came from, and the editor when it is open. They
+    // run in the order they read: the stored list, which runs from
+    // the other sign (curve-math.js formatLock), backward.
     _curveDrawLocks(primary, locks, s = null) {
         // (the positions the curve bends to, for the way it bends, ringed)
         const ways = (a) => !!s && s.on && (s.bend === 'convex' ? a < 0 : a > 0);
@@ -563,7 +565,7 @@ class _Curve {
         const noneEl = document.getElementById('rigging-curve-lock-none');
         const has = hasLockPositions(locks.list);
         if (chipsEl) {
-            const html = has ? locks.list.map(a => chip(formatLock(a), ` data-lock="${a}"`, ways(a))).join('') : '';
+            const html = has ? [...locks.list].reverse().map(a => chip(formatLock(a), ` data-lock="${a}"`, ways(a))).join('') : '';
             if (chipsEl.innerHTML !== html) chipsEl.innerHTML = html;
         }
         if (srcEl) {
@@ -586,7 +588,7 @@ class _Curve {
         if (!ed) return;
         const draftEl = document.getElementById('rigging-curve-lock-draft');
         if (draftEl) {
-            const html = ed.draft.map(a => (a === 0
+            const html = [...ed.draft].reverse().map(a => (a === 0
                 ? chip(formatLock(a), ` data-draft-lock="0" data-tooltip="${_h('Flat is always a position.')}"`)
                 : chip(`${formatLock(a)}<button type="button" data-remove-lock="${a}" aria-label="${_h('Remove {angle}', { angle: formatLock(a) })}" style="border: none; background: none; color: #aaa; cursor: pointer; padding: 0; font-size: 11px; line-height: 1;">×</button>`,
                     ` data-draft-lock="${a}"`))).join('');
@@ -2094,7 +2096,7 @@ class _Curve {
             const over = (placed || []).find(b => b.start <= j && j + 1 < b.start + b.size);
             if (over) {
                 this._toast(_t('That bar would run across the joint after panel {panel}, set by hand to {angle}, and a bar holds its joint straight. Set that joint flat or to Auto first.',
-                    { panel: j + 1, angle: formatAngle(Math.abs(a)) }), true, 6000);
+                    { panel: j + 1, angle: formatLock(a) }), true, 6000);
                 return true;
             }
         }
@@ -2239,8 +2241,8 @@ class _Curve {
             line.appendChild(b);
         };
         button('auto', _t('App sets it'), !set, _t('App sets it, the Curve picks the angle at this joint.'));
-        choices.forEach(a => button(String(a), a ? formatAngle(Math.abs(a)) : _t('Flat'), set && Math.abs(now - a) < 1e-6,
-            a ? _t('Set this joint to {angle} by hand.', { angle: formatAngle(Math.abs(a)) }) : _t('Set this joint flat by hand.')));
+        choices.forEach(a => button(String(a), a ? formatLock(a) : _t('Flat'), set && Math.abs(now - a) < 1e-6,
+            a ? _t('Set this joint to {angle} by hand.', { angle: formatLock(a) }) : _t('Set this joint flat by hand.')));
         host.appendChild(line);
     }
 
@@ -2735,7 +2737,7 @@ class _Curve {
             const x = (j + 1) * px;
             if (picked === j) add('rect', { x: x - 4, y: barTop - 4, width: 8, height: barH + 8, fill: 'none', stroke: HAND, 'stroke-width': 1, 'data-picked-joint': j });
             if (!a && !corner && !byHand) return;
-            const text = corner ? cornerWord : formatAngle(Math.abs(a));
+            const text = corner ? cornerWord : formatLock(a);
             const half = text.length * 2.7 + 1;
             const line = x - half > ends[0] ? 0 : (x - half > ends[1] ? 1 : 0);
             ends[line] = x + half;

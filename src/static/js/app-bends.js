@@ -30,7 +30,7 @@
 import { LEDRasterApp } from './app-core.js';
 import { escapeCovered, sendClientLog } from './helpers.js';
 import { s3dCleanBends, s3dCurveOn, s3dResolve } from './app-stage3d.js';
-import { formatAngle, hasLockPositions } from './curve-math.js';
+import { formatLock, hasLockPositions } from './curve-math.js';
 
 const NS = 'http://www.w3.org/2000/svg';
 // An angle under this is flat (the seams of a curved group are read off
@@ -40,12 +40,9 @@ const FLAT = 0.01;
 const CREW_SEAMS = 8;
 const CORNER_WORDS = _tk("That seam is a corner's, and a corner takes no bend.");
 
-// A bend's angle as the crew reads it (owner, 2026-12-25): "-5°" turns the
-// pixels closer together (the two sides come toward the audience, a stored
-// positive angle), "+5°" turns them farther apart (the seam comes toward
-// the audience, a stored negative one). Always signed; only the shown sign
-// is flipped, the stored angles and the 3D are as they were.
-const bendSigned = (a) => (a > 0 ? '-' : '+') + formatAngle(Math.abs(a));
+// A bend's angle as the crew reads it, in the lock positions' own sign
+// (curve-math.js formatLock).
+const bendSigned = formatLock;
 const BEND_KEY = _tk('- turns the pixels closer together; + turns them farther apart.');
 
 // "-5°" or "+5°": the sign always shows.
@@ -617,7 +614,7 @@ class _Bends {
             b.setAttribute('data-tooltip', tip);
             return b;
         };
-        const angle = (a, tip, signed) => button(String(a), a ? (signed ? bendSigned(a) : formatAngle(Math.abs(a))) : _t('Flat'), !auto && Math.abs(now - a) < 1e-6, tip);
+        const angle = (a, tip) => button(String(a), a ? bendSigned(a) : _t('Flat'), !auto && Math.abs(now - a) < 1e-6, tip);
         const group = (label, buttons) => {
             if (label) {
                 const q = document.createElement('div');
@@ -634,15 +631,15 @@ class _Bends {
             group('', [button('auto', _t('App sets it'), auto, _t('App sets it, the Curve picks the angle at this joint.')),
                        angle(0, _t('Flat, no bend at this joint.'))]);
             group(_t('Lock it at'), this._curveJointChoices(row).filter(a => a)
-                .map(a => angle(a, _t('Lock this joint at {angle}. A bar in the way is replaced so two bars meet here.', { angle: formatAngle(Math.abs(a)) }))));
+                .map(a => angle(a, _t('Lock this joint at {angle}. A bar in the way is replaced so two bars meet here.', { angle: bendSigned(a) }))));
             return;
         }
         const { toward, away } = this._bendChoices(row);
         const tip = (a) => (a > 0
             ? _t('{angle}, the pixels turn closer together. A bar in the way is replaced so two bars meet here.', { angle: bendSigned(a) })
             : _t('{angle}, the pixels turn farther apart. A bar in the way is replaced so two bars meet here.', { angle: bendSigned(a) }));
-        if (toward.length) group(_t('- Pixels closer together'), toward.map(a => angle(a, tip(a), true)));
-        if (away.length) group(_t('+ Pixels farther apart'), away.map(a => angle(a, tip(a), true)));
+        if (toward.length) group(_t('- Pixels closer together'), toward.map(a => angle(a, tip(a))));
+        if (away.length) group(_t('+ Pixels farther apart'), away.map(a => angle(a, tip(a))));
         group('', [angle(0, _t('Flat, no bend at this seam.'))]);
     }
 

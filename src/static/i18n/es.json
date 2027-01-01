@@ -363,7 +363,7 @@
   "Add MTP 8": "Añadir MTP 8",
   "Add opticalCON DUO": "Añadir opticalCON DUO",
   "Add opticalCON QUAD": "Añadir opticalCON QUAD",
-  "Add positions, in degrees, up to 20 either way: plus bends concave, minus convex, like -5, 5.": "Añade posiciones, en grados, hasta 20 en cada sentido: con más, el ángulo es cóncavo; con menos, convexo, como -5, 5.",
+  "Add positions, in degrees, up to 20 either way, like -5, 5: - turns the pixels closer together, + turns them farther apart.": "Añade posiciones, en grados, hasta 20 en cada sentido, como -5, 5: - gira los píxeles acercándolos entre sí, + los gira separándolos.",
   "Add preset, Save the mark color as a preset for this show. Right-click a preset, or press its x, to remove it.": "Añadir preset, Guarda el color de marca como preset de este show. Haz clic derecho en un preset, o pulsa su x, para quitarlo.",
   "Add project notes here...": "Añade aquí notas del proyecto...",
   "Add Screen": "Añadir pantalla",

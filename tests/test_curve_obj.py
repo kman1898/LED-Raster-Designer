@@ -1047,7 +1047,8 @@ def test_lock_positions_past_20_are_refused_and_the_list_stays(page):
     # (the lock positions are under More, with the Curve on)
     act(page, lambda: page.check('#rigging-curve-on'))
     open_more(page)
-    act(page, lambda: edit_locks(page, '-5, 20'))
+    # (typed in the sign it shows in, kept as the stored angle)
+    act(page, lambda: edit_locks(page, '5, -20'))
     assert settled(page, lambda: locks_of(page, ids[0]), lambda a: a == [-5, 0, 20]) == [-5, 0, 20]
     page.click('#rigging-curve-lock-edit')
     draft = "[...document.querySelectorAll('#rigging-curve-lock-draft [data-draft-lock]')].map(e => Number(e.dataset.draftLock))"
@@ -1057,13 +1058,13 @@ def test_lock_positions_past_20_are_refused_and_the_list_stays(page):
         page.click('#rigging-curve-lock-add')
         said = toast_says(page, 'past the 20° a curve lock bends')
         assert 'Type positions from -20° to +20°' in said, said
-        assert page.evaluate(draft) == [-5, 0, 20]
+        assert page.evaluate(draft) == [20, 0, -5]
         assert page.input_value('#rigging-curve-lock-input') == typed
         assert history_len(page) == n
     # Enter adds what is typed, and Cancel keeps the list as saved
-    page.fill('#rigging-curve-lock-input', '-20')
+    page.fill('#rigging-curve-lock-input', '20')
     page.press('#rigging-curve-lock-input', 'Enter')
-    assert page.evaluate(draft) == [-20, -5, 0, 20]
+    assert page.evaluate(draft) == [20, 0, -5, -20]
     page.click('#rigging-curve-lock-cancel')
     assert not page.is_visible('#rigging-curve-lock-editor')
     assert locks_of(page, ids[0]) == [-5, 0, 20]
