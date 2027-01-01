@@ -291,6 +291,9 @@ ON_A_LOCKED_SCREEN = {
     'order_screens': {'screens': ['Roof'], 'place': 'bottom'},
     'set_screens_visible': {'screens': ['Roof'], 'visible': False},
     'move_screens_to_canvas': {'screens': ['Roof'], 'canvas': 'c1'},
+    'make_groups': {'groups': [{'screens': ['Roof', 'SL 1']}]},
+    'update_groups': {'updates': [{'group': 'Any', 'add': ['Roof']}]},
+    'ungroup': {'screens': ['Roof']},
 }
 # These reach no screen that is there: hardware, services, canvases, texts,
 # notes and beaches that are new or listed, and nothing a screen sits on (the
