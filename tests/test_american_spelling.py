@@ -63,6 +63,9 @@ ALLOWED = {
         'colour': "the binder palette's stored value (project and preferences)",
         'export-binder-colour': 'element id the saved palette choice keys on',
     },
+    'assistant-binder.js': {
+        'colour': "the binder palette's stored value, written as the Export window writes it",
+    },
     'app-preferences.js': {
         'colour': "the binder palette's stored preference value",
         'pref-binder-colour': 'element id the saved palette choice keys on',
