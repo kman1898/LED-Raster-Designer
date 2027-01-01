@@ -253,6 +253,13 @@ ON_A_LOCKED_SCREEN = {
     'update_distros': {'distros': ['PD 1'], 'set': {'rating_a': 100}},
     'delete_distros': {'distros': ['PD 1']},
     'balance_distros': {'distros': ['PD 1']},
+    'plug_circuits': {'distro': 'PD 1', 'screens': ['Roof']},
+    'unplug_circuits': {'distros': ['PD 1']},
+    'update_multis': {'updates': [{'screen': 'Roof', 'multi': 1, 'name': 'Up'}]},
+    'name_circuits': {'names': [{'screen': 'Roof', 'name': 'Up#'}]},
+    'share_circuits': {'screens': ['Roof'], 'ways': 2},
+    'draw_circuits': {'drawings': [{'screen': 'Roof', 'circuits': [{'circuit': 1, 'cabinets': ['R1C1']}]}]},
+    'clear_circuits': {'screens': ['Roof'], 'to': 'empty'},
 }
 # Made from nothing, or naming no screen and nothing a screen is plugged into:
 # a service only adds up what its distros carry.

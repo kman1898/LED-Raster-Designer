@@ -1,7 +1,35 @@
 """What the tests of the assistant's power tools share: a show with two open
 screens and a locked one, its power as the page and the server hold it, and
 a call that changes nothing."""
+import pytest
+
+import assistant_link
 import assistant_rig as rig
+from conftest import open_app
+
+
+# The fixtures every module of the power tools takes from here.
+@pytest.fixture(scope='module')
+def _guard(server_project_guard):
+    """Leave the shared server project the way this module found it."""
+
+
+@pytest.fixture(scope='module')
+def a(e2e_server, _guard):
+    yield rig.Assistant(e2e_server)
+    assistant_link.set_on(False)
+
+
+@pytest.fixture(scope='module')
+def page(pw_browser, e2e_server, a):
+    context = pw_browser.new_context(viewport={'width': 1500, 'height': 900})
+    p = context.new_page()
+    errors = []
+    p.on('pageerror', lambda e: errors.append(str(e)))
+    open_app(p, e2e_server)
+    yield p
+    assert errors == []
+    context.close()
 
 ROWS = [{'id': 'r1', 'connector': 'soca', 'count': 4, 'coupling': 'll', 'breakerA': 20, 'connectorA': None, 'pairedWith': None},
         {'id': 'r2', 'connector': 'edison', 'count': 6, 'coupling': 'ln', 'breakerA': 20, 'connectorA': None,
@@ -15,15 +43,17 @@ def distro(n, name, **more):
 POWER = {'powerVoltage': 208, 'powerAmperage': 20, 'panelWatts': 300, 'powerOrganized': False, 'powerMaximize': True}
 
 
-def build(page, plugged=False, rows=True, rated=False):
+def build(page, plugged=False, rows=True, rated=False, **power):
     """SL and SR, 8 x 6 at 300 W, and Roof, locked on PD 3. `plugged` puts
     SL on PD 1. PD 1 has four Socapex and six Edison outputs, PD 2 none of
-    its own. `rated`: their breakers are 100% rated."""
+    its own. `rated`: their breakers are 100% rated. `power` goes on SL and
+    SR: panelWatts=150."""
     rig.reset()
     page.bring_to_front()
     more = {'breakers100': True} if rated else {}
     ids = rig.make_screens(page, [
-        {'name': 'SL', 'columns': 8, 'rows': 6, **POWER}, {'name': 'SR', 'columns': 8, 'rows': 6, 'offset_x': 1200, **POWER},
+        {'name': 'SL', 'columns': 8, 'rows': 6, **POWER, **power},
+        {'name': 'SR', 'columns': 8, 'rows': 6, 'offset_x': 1200, **POWER, **power},
         {'name': 'Roof', 'columns': 4, 'rows': 3, 'offset_y': 1000, 'locked': True, 'powerSocaDistro': {'1': 'd3'}, **POWER},
     ], [distro(1, 'PD 1', **({'outputRows': ROWS} if rows else {}), **more), distro(2, 'PD 2', **more), distro(3, 'PD 3')])
     if plugged:
@@ -96,3 +126,42 @@ def allow(page, future, button='Allow', says=None):
         assert says in text, text
     page.locator('#assistant-ask button', has_text=button).last.click()
     return future.result(timeout=90)
+
+
+def do(page, a, name, ask=None, **args):
+    """The tool tried (nothing may move, on the page or the server), then
+    called, `ask` in its question where it asks: its answer, which is what
+    the try said, and one step of the history."""
+    before, steps = whole(page), rig.steps(page)
+    dry = a.call(name, dry_run=True, **args)
+    assert whole(page) == before, f'{name}: a dry run changed something'
+    if ask:
+        out = allow(page, a.start(name, **args), says=ask)
+        assert not out['isError'], out
+        got = out['structuredContent']
+    else:
+        got = a.call(name, **args)
+    assert got['items'] == dry['items'] and got['changed'] == dry['changed']
+    assert rig.steps(page) == steps + [got['step']]
+    now = whole(page)
+    assert steady(now['page']) == steady(now['server']), f'{name}: the page and the server hold different shows'
+    return got
+
+
+def steady(text):
+    """The circuits and what they are plugged into, as one side holds them."""
+    import json
+    keep = ('powerSocaDistro', 'powerSocaNumber', 'powerSocaNames', 'powerSocaSplits', 'powerLabelOverrides', 'powerSplitters',
+            'powerCustomPaths', 'powerCustomOverrides', 'powerFlowPattern', 'powerCleared', 'powerVoltage', 'powerAmperage')
+    return [{k: l[k] for k in keep if l.get(k) not in (None, {}, [])} for l in json.loads(text)['layers']]
+
+
+def group(page, screens):
+    """The screens made one group, side by side, as the Group button does."""
+    page.evaluate("""async (ids) => {
+        const app = window.app;
+        app._assistantSelect({ ids, current: ids[0] });
+        await app.groupSelectedLayers();
+        await app._assistantSettled();
+        app.resetHistory('Initial State');
+    }""", screens)
