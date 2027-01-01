@@ -14,8 +14,9 @@ TOOLS = [
          'its totals without hidden screens.',
          limit=LIMIT, cursor=CURSOR),
     change('make_groups', 'Group screens',
-           'Make screen groups. A screen in another group leaves that one. Example: groups: [{"name": "Main wall", '
-           '"screens": ["Main L", "Main R"]}].',
+           'Make screen groups: screens that act as one wall, move together and share their settings. A screen in '
+           'another group leaves that one. Example: groups: [{"name": "Main wall", "screens": ["Main L", "Main '
+           'R"]}].',
            'groups', groups={'type': 'array', 'minItems': 1, 'maxItems': 100, 'description': 'One entry a group.',
                              'items': fields('screens', name=NAME, screens={**SCREENS, 'minItems': 2}, settings_from=WHOSE)}),
     change('update_groups', 'Change screen groups',

@@ -64,8 +64,8 @@ TOOLS = [
            screens=SCREENS, where=WHERE, pixel_map=PIXEL_MAP, fill=FILL, cabinet_id=CABINET_ID, show_look=SHOW_LOOK,
            header_footer=HEADER_FOOTER),
     change('place_labels', 'Move the names and labels of screens',
-           "Move a screen's name or labels x pixels right and y down from where the app puts them, or back (reset). "
-           "A group's one name moves for the whole wall.",
+           "Move a screen's name or labels x pixels right and y down from where the app puts them, in the screen's "
+           "own frame, or back (reset). A group's one name moves for the whole wall.",
            'tab', screens=SCREENS, where=WHERE, tab=TAB,
            what=one_of('name (the default): the screen\'s name. lines: the lines under it. info: the line of figures at the '
                        'foot, on the Pixel Map.', 'name', 'lines', 'info'),

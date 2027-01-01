@@ -17,8 +17,8 @@ TOOLS = [
            'Power breakout boxes: from a screen\'s circuit (screen, circuit, at its start on a 2fer or its end out of '
            'the last cabinet), from a distro (distro, output, socket), or after another box in a daisy chain '
            '(after). A box powered already moves with its chain. Its watts count on that circuit, which may not go '
-           'over. Example: {"boxes": [{"box": "MAIN XD1", "screen": "SL", "circuit": 3, "at": "end"}, {"box": "MAIN '
-           'XD2", "after": "MAIN XD1"}]}.', 'boxes',
+           'past what it can carry. Example: {"boxes": [{"box": "MAIN XD1", "screen": "SL", "circuit": 3, "at": '
+           '"end"}, {"box": "MAIN XD2", "after": "MAIN XD1"}]}.', 'boxes',
            boxes={'type': 'array', 'minItems': 1, 'maxItems': 200, 'description': 'One entry a box, in order.',
                   'items': fields(
                       'box', box=BOX, screen=SCREEN, circuit=CIRCUIT,

@@ -79,14 +79,15 @@ TOOLS = [
                name=text('The name. "" goes back to the one the app gives.', maxLength=100)))),
     change('share_circuits', 'Share circuits by 2fer or 3fer',
            'Put neighboring runs on one circuit with 2fers, 3fers or 4fers, or take them apart: whole screens, or '
-           'some circuits of one. Only joined where they stay within what a circuit may carry. The screen has to '
-           'allow it: sharing and max_splitter of set_screen_power.',
+           'some circuits of one. Only joined where they stay within what a circuit may carry; the others stay '
+           'single. The screen has to allow it: sharing and max_splitter of set_screen_power.',
            'ways', screens=SCREENS, where=WHERE, screen=SCREEN, circuits=CIRCUITS,
            ways=integer('2, 3 or 4 runs on a circuit. 1 takes shared ones apart.', minimum=1, maximum=4)),
     change('draw_circuits', 'Draw circuits by hand',
-           'Draw which cabinets each circuit feeds, in order. On an automatic screen the other circuits stay '
-           'automatic; custom: true turns the whole screen to drawing by hand, which clears and unplugs its '
-           'circuits. fill lays circuits over cabinets by a pattern, each as full as the screen allows.',
+           "Draw which cabinets each circuit feeds, in order; a circuit takes only what it may carry. On an "
+           "automatic screen the other circuits stay automatic; custom: true turns the whole screen to drawing by "
+           "hand, which clears and unplugs its circuits. fill, on a screen drawn by hand, lays circuits over "
+           "cabinets by a pattern, each as full as the screen's own setting says.",
            'drawings', destructive=True,
            drawings=_list('One entry a screen.', fields(
                'screen', screen=SCREEN, custom=yes_no('true to draw the whole screen by hand.'),

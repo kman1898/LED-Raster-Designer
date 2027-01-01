@@ -47,7 +47,7 @@ TOOLS = [
                        y=number('Top edge of the first, in pixels.', **SPOT))),
     change('change_panel', 'Change the panel of screens',
            'Give screens another panel from search_panels: its size, weight and watts replace the ones there. '
-           'Columns and rows stay, except on a wall sized by its dimensions.',
+           'Columns and rows stay, except on a wall sized by its dimensions, which is fitted again.',
            'panel', screens=SCREENS, where=WHERE, panel=text('The id from search_panels.', minLength=3, maxLength=300)),
     change('set_wall_size', 'Size screens by the wall',
            'Size screens by the width and height the wall has to cover; the app works out columns and rows. off: '
@@ -70,7 +70,7 @@ TOOLS = [
            screens=SCREENS, where=WHERE, destructive=True),
     read('get_cabinets', 'Read the cabinets of a screen',
          'The cabinets of one screen that are hidden (a hole in the wall) or half size; the ones not listed are '
-         'whole. Columns count from the left, rows from the top.',
+         'whole. Columns count from the left, rows from the top, both from 1.',
          'screen', screen={**REF, 'description': 'The screen, by its name or its id.'}, limit=LIMIT, cursor=CURSOR),
     change('set_cabinets', 'Hide cabinets, or make them half size',
            'Hide cabinets, show them, or make them half cabinets. `areas` is by columns and rows from 1; -1 is the '

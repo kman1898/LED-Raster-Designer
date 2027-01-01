@@ -32,9 +32,9 @@ TOOLS = [
            destructive=True, screens=SCREENS, where=WHERE,
            set=fields(
                voltage=integer('Volts at the panels: 120, 208, 220, 230, 240 or other. A breakout that does not go '
-                               'with it changes.', minimum=1, maximum=1000),
-               amperage=number('The breaker each circuit is on, in amps. On a distro with standard breakers it '
-                               'carries 80% of it.',
+                               'with it changes to one that does.', minimum=1, maximum=1000),
+               amperage=number('The breaker each circuit is on, in amps: a circuit never carries more. On a North '
+                               'American distro with standard breakers it carries 80% of it.',
                                minimum=0.1, maximum=1000),
                watts=_watts('Watts of one cabinet at full white. null or 0 for none.'),
                average_watts=_watts('Watts of one cabinet on average. null or 0 for none.'),
@@ -64,7 +64,8 @@ TOOLS = [
                random_colors=yes_no('Each circuit in a color of its own.'),
                color_by_circuit=yes_no('Cabinets colored by circuit, 1 to 6 of each multi.'),
                circuit_colors={**fields(**{k: COLOR for k in 'ABCDEF'}), 'description': 'With color_by_circuit: colors of '
-                                                                                        'circuits 1 (A) to 6 (F) of a multi.'},
+                                                                                        'circuits 1 (A) to 6 (F) of a multi. The '
+                                                                                        'ones left out stay.'},
                show_names=yes_no('Show the names of the circuits.'),
                show_splitter_tags=yes_no('Show the 2fer and 3fer tags.'),
                show_amps=yes_no('Show the amps of each circuit.'),

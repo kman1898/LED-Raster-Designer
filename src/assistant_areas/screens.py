@@ -10,12 +10,12 @@ SET = {
     'rows': integer('Cabinets down.', minimum=1, maximum=1000),
     'x': number("Left edge on the Pixel Map, in pixels. A screen in a group moves the whole group: then it is the "
                 "group's.", minimum=-1000000, maximum=1000000),
-    'y': number('Top edge on the Pixel Map, the same way.',
+    'y': number('Top edge on the Pixel Map; for a screen in a group, the group\'s.',
                 minimum=-1000000, maximum=1000000),
     'show_x': number('Left edge in the Show Look, in pixels.', minimum=-1000000, maximum=1000000),
     'show_y': number('Top edge in the Show Look, in pixels.', minimum=-1000000, maximum=1000000),
-    'cabinet_width': integer('Pixels across one cabinet. This and the next three forget the panel picked from the '
-                             'library.',
+    'cabinet_width': integer('Pixels across one cabinet. Changing this, cabinet_height, panel_width_mm or '
+                             'panel_height_mm forgets the panel picked from the library.',
                              minimum=1, maximum=10000),
     'cabinet_height': integer('Pixels down one cabinet.',
                               minimum=1, maximum=10000),

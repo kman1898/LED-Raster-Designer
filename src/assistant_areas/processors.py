@@ -37,8 +37,8 @@ TOOLS = [
                                 cards={'type': 'array', 'minItems': 1, 'maxItems': 20, 'items': MODEL,
                                        'description': 'Card models, for the slots from the first on.'})}),
     change('update_processors', 'Change processors',
-           'Change processors, one entry each. A new model unplugs only what it cannot take. `network_for_all` is '
-           'the subnet and gateway of every processor without its own.',
+           'Change processors, one entry each. A new model keeps the screens, boxes, cables and IP, and unplugs only '
+           'what it cannot take. `network_for_all` is the subnet and gateway of every processor without its own.',
            destructive=True,
            updates={'type': 'array', 'minItems': 1, 'maxItems': 200, 'description': 'One entry a processor.',
                     'items': fields(
@@ -48,8 +48,9 @@ TOOLS = [
                                                   'person said so.'),
                         **NET,
                         redundancy=one_of(
-                            'on: the pairing its maker fixes. card: each card backed up by another (update_cards). '
-                            'port: backup ports on the same card. mixed: each card its own way.', 'off', 'on', 'card', 'port', 'mixed'),
+                            'on: the pairing its maker fixes, or the whole of a processor with no slots. card: each '
+                            'card backed up by another (update_cards). port: backup ports on the same card. mixed: '
+                            'each card its own way.', 'off', 'on', 'card', 'port', 'mixed'),
                         backup_pairs={'type': 'array', 'minItems': 1, 'maxItems': 4,
                                       'items': text('The first letter of a pair.', minLength=1, maxLength=2),
                                       'description': 'With redundancy on, for a processor whose boxes back each other up '

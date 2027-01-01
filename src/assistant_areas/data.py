@@ -19,8 +19,8 @@ TOOLS = [
          with_cabinets=yes_no('true: also the cabinets of each port in order, as draw_ports takes them.'),
          limit=LIMIT, cursor=CURSOR),
     change('set_screen_data', 'Change the data settings of screens',
-           'Change the Data Settings of screens. They decide how many ports a screen needs, so ports can come off: '
-           'read get_screen_data afterwards. Screens of a group share them, all but the jumpers.',
+           'Change the Data Settings of screens. They decide how many ports a screen needs, so ports can move or '
+           'come off: read get_screen_data afterwards. Screens of a group share them, all but the jumpers.',
            'set', destructive=True, screens=SCREENS, where=WHERE,
            set=fields(
                processor_type=one_of(

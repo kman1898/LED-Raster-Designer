@@ -48,7 +48,8 @@ TOOLS = [
                            'interior', 'exterior', 'none'))}),
     change('set_lock_positions', 'Set the angles a panel locks at',
            'The angles the frame of a panel model locks at, for every screen of this show with it. The app needs '
-           'them to curve a wall. Ask the person, do not guess. ' + DEGREES + ' Curved walls of that panel are worked out again.',
+           'them to curve or bend a wall. Ask the person, do not guess. Minus turns the pixels closer together, plus '
+           'turns them farther apart. Curved walls of that panel are worked out again.' + DEGREES + ' Curved walls of that panel are worked out again.',
            screens=SCREENS, where=WHERE,
            degrees={'type': 'array', 'minItems': 1, 'maxItems': 40, 'items': {'type': 'number', 'minimum': -45, 'maximum': 45},
                     'description': 'All of them, such as [-5, 5]. Flat is always one.'},

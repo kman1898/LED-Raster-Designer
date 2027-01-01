@@ -20,9 +20,9 @@ ROW = fields(
     'connector', 'count',
     connector=one_of('See list_distro_choices.', *CONNECTORS),
     count=integer('How many of them.', minimum=1, maximum=99),
-    wired=one_of('120 or 230 V, or 208 or 240 V. Left out: what the connector takes.',
+    wired=one_of('line_to_neutral is 120 or 230 V, line_to_line is 208 or 240 V. Left out: what the connector takes.',
                  'line_to_neutral', 'line_to_line'),
-    breaker_a=number('Breaker of each circuit. Left out: 20 in North America, 16 in Europe.',
+    breaker_a=number('Breaker of each circuit, in amps. Left out: 20 in North America, 16 in Europe.',
                      minimum=1, maximum=1000),
     connector_a=number('The amps of the connector, where it is not the usual.', minimum=1, maximum=999),
     edison=one_of('For edison: the receptacle. 5-15 unless said.', '5-15', '5-20'),
@@ -54,8 +54,9 @@ SETTINGS = {
                                  '("paired-ll"); null follows the voltage.'},
     'single_outputs_paired': yes_no('One-circuit outputs take the legs two at a time (X X Y Y Z Z), not in turns.'),
     'outputs': {'type': 'array', 'items': ROW, 'maxItems': 40,
-                'description': 'All rows of outputs, in order, numbered from 1 down the rows. [] is a distro with no '
-                               'fixed outputs, which grows one for each multi plugged in.'},
+                'description': 'All rows of outputs, in order, numbered from 1 down the rows, in place of the ones '
+                               'it has. [] is a distro with no fixed outputs, which grows one for each multi plugged '
+                               'in.'},
     'offers': {'type': 'array', 'maxItems': 4,
                'items': one_of('soca208 is Multi 208, soca120 Multi 120, l2130 three 208 V circuits, l2130e six '
                                'Edison circuits.', 'soca208', 'soca120', 'l2130', 'l2130e'),
@@ -77,8 +78,8 @@ SERVICE_SET = {
 TOOLS = [
     read('list_distros', 'List the distros and services',
          'Every distro and service with its load: watts, amps and percent of the busiest leg, the limit it is held '
-         'to (80% in North America unless rated 100%), balance, service and screens, and what is plugged into none. '
-         'Hidden screens are left out.',
+         'to (80% of the rating in North America, unless its main is 100% rated), balance, service and screens, and '
+         'what is plugged into none. Hidden screens are left out.',
          limit=LIMIT, cursor=CURSOR),
     read('get_distro', 'Read one distro',
          'One distro: its settings, and every output with its free circuits and, for each in use, the screen, '
@@ -92,15 +93,15 @@ TOOLS = [
            'Socapex 120V + 8 × Socapex 208V", "service": "House"}.',
            name=NAME, set=same_as(fields(**SETTINGS), 'update_distros, in set,'), idempotent=False),
     change('update_distros', 'Change distros',
-           'Change distros: `set` the same on several (`distros`), or `updates`, one entry each. Where circuits are '
-           'laid out again the answer says so for each screen, in a dry_run too (laid_out_again: the circuits before '
-           'and now). Tell the person: the cabling changes.',
+           'Change distros: `set` the same on several (`distros`), or `updates`, one entry each. A distro that feeds '
+           'a locked screen is refused. Where circuits are laid out again the answer says so for each screen, in a '
+           'dry_run too (laid_out_again: the circuits before and now). Tell the person: the cabling changes.',
            distros=DISTROS, set=fields(**SETTINGS),
            updates={'type': 'array', 'minItems': 1, 'maxItems': 200, 'description': 'One entry a distro.',
                     'items': fields('distro', distro=DISTRO, name=NAME, **SETTINGS)}),
     change('order_distros', 'Put the distros in order',
-           'Order the distros as the Power tray and the paperwork list them; the ones left out follow. Example: '
-           '{"distros": ["SL", "SR", "Roof"]}.',
+           'Order the distros as the Power tray and the paperwork list them; the ones left out follow. Nothing '
+           'plugged in moves. Example: {"distros": ["SL", "SR", "Roof"]}.',
            'distros', distros={'type': 'array', 'items': DISTRO, 'minItems': 1, 'maxItems': 200,
                                'description': 'The distros, first to last, each by its name or its id.'}),
     change('delete_distros', 'Remove distros',
