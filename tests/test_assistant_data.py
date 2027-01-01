@@ -217,6 +217,44 @@ def test_ports_of_an_automatic_screen_redrawn_as_one(page, a, wall):
     assert rig.show_json(page)['server'] == before and rig.hardware(page) == plugged
 
 
+def test_how_the_data_tab_draws(page, a, wall):
+    before = rig.show_json(page)['server']
+    was = a.call('get_data_look', screens=['SL 1'])['screens'][0]
+    look = {'show_name': False, 'name_size': 44, 'port_info': True, 'port_load': True, 'cable_tags': True, 'line_color': '#112233',
+            'random_colors': True, 'arrow_color': '#445566', 'line_width': 3, 'label_size': 50, 'port_color': '#010203',
+            'port_text_color': '#FFEEDD', 'backup_color': '#0A0B0C', 'backup_text_color': '#ABCDEF'}
+    assert set(was) == {'id', 'name', *look} and was['show_name'] is True
+    dry = a.call('set_data_look', where={'name': 'S*'}, set=look, dry_run=True)
+    assert rig.show_json(page)['server'] == before
+    got = a.call('set_data_look', where={'name': 'S*'}, set=look)
+    assert got['items'] == dry['items'] and got['changed'] == 2 and rig.steps(page) == ['Assistant: Data look of 2 screens']
+    for l in a.call('get_data_look', where={'name': 'S*'})['screens']:
+        assert {k: l[k] for k in look} == look
+    both = rig.show_json(page)
+    assert all(l['showLabelNameDataFlow'] is False and l['dataFlowColor'] == '#112233' for l in both['server'][:2])
+    assert both['server'][2] == before[2]
+    a.call('undo')
+    assert rig.show_json(page)['server'] == before
+    assert 'set.line_color: "#GG0000" was sent' in a.refused('set_data_look', screens=['SL 1'], set={'line_color': '#GG0000'})
+
+
+def test_names_typed_for_a_screens_own_ports(page, a, wall):
+    before = rig.show_json(page)['server']
+    got = a.call('name_screen_ports', screens=['IMAG', 'SL 1'], names='A#', backup_names='B#')
+    n = data(a)['ports_needed']
+    assert [i['from_to']['names'] for i in got['items']] == [[None, 'A1'], [None, f'A1 to A{n}']]
+    assert rig.steps(page) == ['Assistant: Name the ports of 2 screens']
+    look = a.call('get_data_look', screens=['SL 1', 'IMAG'])['screens']
+    assert look[0]['typed_names'] == {str(i): f'A{i}' for i in range(1, n + 1)} and look[1]['typed_backup_names'] == {'1': 'B1'}
+    a.call('name_screen_ports', where={}, clear=True)
+    assert 'typed_names' not in a.call('get_data_look', screens=['SL 1'])['screens'][0]
+    a.call('undo')
+    a.call('undo')
+    assert rig.show_json(page)['server'] == before
+    assert f'all {n} ports of SL 1' in a.refused('name_screen_ports', screens=['SL 1'], names='MAIN')
+    assert 'or clear: true' in a.refused('name_screen_ports', screens=['SL 1'])
+
+
 def test_a_mirror_and_a_group(page, a, wall):
     a.call('unplug_ports', screens=['SR 1'])
     a.call('set_screen_data', screens=['SR 1'], set={'mirror_of': 'SL 1'})
