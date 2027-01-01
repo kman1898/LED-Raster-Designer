@@ -26,22 +26,16 @@ import os
 import re
 import sys
 
-import pytest
-
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(HERE, '..', 'src'))
 sys.path.insert(0, HERE)
 
 import app as app_module  # noqa: E402
+import routes_processors  # noqa: E402
 from test_copy_mode import _ok, pin, screen  # noqa: E402
 from test_fiber_strands import _cable, _link, _sx40  # noqa: E402
 
 SAID = 'LEFT is locked. Unlock it to change it.'
-
-
-@pytest.fixture(scope="module", autouse=True)
-def _guard(server_project_guard):
-    """Leave the shared server project the way this module found it."""
 
 
 def lock(on=True, name='LEFT'):
@@ -55,11 +49,11 @@ class Rig:
     comes over a barrel from HOME, its output on HOME. XD C is on nothing,
     TAC B has nothing on it."""
 
-    def __init__(self, client):
+    def __init__(self, client, backup='MAIN BU'):
         self.client = client
         _ok(client.post('/api/project/new'))
         self.foh, self.truss = (_ok(client.post('/api/beaches', json={'name': n}))['beach']['id'] for n in ('FOH', 'Truss'))
-        self.pid, self.xds = _sx40(client, backup='MAIN BU', name='MAIN')
+        self.pid, self.xds = _sx40(client, backup=backup, name='MAIN')
         st = _ok(client.get('/api/processors'))
         card = st['resolved'][0]['slots'][0]['card']
         self.cid = card['id']
@@ -75,6 +69,8 @@ class Rig:
         self.bar = {'id': 'bar1', 'from': self.home, 'to': self.tac, 'fromStrands': [1, 2], 'beachId': self.truss}
         _ok(self.plan(barrels=[self.bar]))
         _ok(client.post('/api/snakes', json={'name': 'LOOM', 'members': [self.member(0), self.member(1)]}), 201)
+        self.signal = _ok(client.post('/api/fiber-signals', json={
+            'type': 'sdi', 'name': 'Cam', 'from': {'place': self.truss}, 'to': {'place': f'screen:{left}'}}), 201)['signals'][0]
         self.snake = _ok(client.get('/api/processors'))['snakes'][0]['id']
 
     def member(self, n):
@@ -128,6 +124,8 @@ class Rig:
             'barrel moved': ('PUT', plan, {'barrels': [{**r.bar, 'beachId': r.foh}]}),
             'barrel on other strands': ('PUT', plan, {'barrels': [{**r.bar, 'fromStrands': [3, 4]}]}),
             'barrel taken out': ('PUT', plan, {'barrels': []}),
+            'output on its strands': ('PUT', plan, {'ends': [{'out': 'x', 'cable': r.home, 'strands': [1]}]}),
+            'signal to it': ('PUT', f'/api/fiber-signals/{r.signal}', {'name': 'X'}),
             'barrel location deleted': ('DELETE', f'/api/beaches/{r.truss}', {'unpatch': True}),
             'snake name': ('PUT', f'/api/snakes/{r.snake}', {'name': 'X'}),
             'snake undone': ('DELETE', f'/api/snakes/{r.snake}', None),
@@ -195,6 +193,13 @@ def test_an_edit_that_reaches_no_locked_screen_goes_through(client):
         assert resp.status_code in (200, 201), (name, resp.get_data(as_text=True)[:300])
 
 
+def test_a_backup_processor_with_no_name_is_a_change_too(client):
+    rig = Rig(client, backup=None)
+    lock()
+    resp = client.put(f'/api/processors/{rig.pid}', json={'backupUnit': {}})
+    assert (resp.status_code, resp.get_json()) == (409, {'error': SAID, 'locked': True})
+
+
 def test_the_phones_undo_of_a_bad_strand_is_refused(client):
     rig = Rig(client)
     done = _ok(client.put(f'/api/fiber-cables/{rig.tac}/strands/1', json={'bad': True}))['strand']
@@ -217,6 +222,26 @@ def test_the_words_name_every_locked_screen_it_would_change(client):
     # one strand of it, and only the screen on it is named
     resp = client.put(f'/api/fiber-cables/{rig.tac}/strands/1', json={'bad': True})
     assert resp.get_json()['error'] == SAID
+
+
+def test_a_refusal_keeps_the_edit_it_waited_for(client, monkeypatch):
+    """Two fiber edits at once: the second waits its turn, is refused, and
+    puts the show back as the first one left it."""
+    rig = Rig(client)
+    lock()
+
+    class Turn:
+        def __enter__(self):
+            next(c for c in app_module.current_project['fiberCables'] if c['id'] == rig.spare)['name'] = 'FIRST'
+
+        def __exit__(self, *_):
+            return False
+
+    monkeypatch.setattr(routes_processors, '_fiber_turn', Turn())
+    resp = client.put(f'/api/fiber-cables/{rig.tac}/strands/1', json={'bad': True})
+    assert resp.status_code == 409
+    names = [c['name'] for c in client.get('/api/project').get_json()['fiberCables']]
+    assert 'FIRST' in names, names
 
 
 def test_every_request_that_writes_hardware_is_watched():
