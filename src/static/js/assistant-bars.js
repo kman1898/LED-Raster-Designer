@@ -2,7 +2,8 @@
 // app-assistant.js says.
 import { count, pick, same, worked } from './hand-controls.js';
 
-const barsOf = (row) => row.placed.map(b => ({ from_panel: b.start + 1, size: b.size }));
+const say = (b) => ({ from_panel: b.start + 1, size: b.size });
+const barsOf = (row) => row.placed.map(say);
 
 // The walls of these screens, each once: a group's screens edge to edge are
 // one. A screen with a header and a footer is two.
@@ -38,7 +39,8 @@ export const tools = {
             return {
                 name: app._riggingRowName(row), screens: app._riggingRowScreens(row).map(l => ctx.ref(l)), side: row.kind,
                 panels_across: row.width, sizes: app._riggingSizesOf(row.layers[0]), by_hand: row.custom, bars: barsOf(row),
-                ...(row.pieces.length ? { corner_bars: row.pieces.map(p => ({ from_panel: p.start + 1, size: p.size })) } : {}),
+                ...(row.pieces.length ? { corner_bars: row.pieces.map(say) } : {}),
+                ...(row.spots.some(s => !s.bar) ? { corners_without_bar: row.spots.filter(s => !s.bar).map(say) } : {}),
                 ...(problem ? { does_not_fit: problem } : {}), ...(over.length ? { notes: over } : {}),
             };
         });
@@ -114,15 +116,21 @@ export const tools = {
         if (side === 'both') ctx.refuse(`${layer.name} has a header and a footer. Keep one of them first: set_header_footer with side.`);
         const wall = () => app.riggingRow(ctx.screen(layer.id), side);
         const row = wall();
-        const want = args.bars.slice().sort((a, b) => a.from_panel - b.from_panel);
+        if (!args.bars && !args.corner_bars) ctx.refuse('Say what to lay: bars, corner_bars or both.');
+        const now = barsOf(row);
+        const want = (args.bars || now).slice().sort((a, b) => a.from_panel - b.from_panel);
         want.forEach((b, i) => {
             const end = b.from_panel + b.size - 1;
             if (end > row.width) ctx.refuse(`A bar of ${b.size} from panel ${b.from_panel} runs past the wall, which is ${row.width} panels across.`);
             if (i && want[i - 1].from_panel + want[i - 1].size > b.from_panel) ctx.refuse(`Two bars cover panel ${b.from_panel}.`);
         });
         const has = (bars, b) => bars.some(x => x.from_panel === b.from_panel && x.size === b.size);
-        const now = barsOf(row);
-        const items = [...now.filter(b => !has(want, b)).map(b => ({ ...b, change: 'taken off' })),
+        const spots = row.spots;
+        const corners = [...new Set(args.corner_bars || spots.filter(s => s.bar).map(s => s.start + 1))].sort((a, b) => a - b);
+        const none = corners.find(n => !spots.some(s => s.start + 1 === n));
+        if (none) ctx.refuse(`There is no corner whose bar starts on panel ${none}. ${spots.length ? `They start on: ${spots.map(s => s.start + 1).join(', ')}.` : 'This wall has no corners.'}`);
+        const turn = spots.filter(s => corners.includes(s.start + 1) !== !!s.bar).map(s => ({ ...say(s), corner: true, change: s.bar ? 'taken off' : 'added' }));
+        const items = [...turn, ...now.filter(b => !has(want, b)).map(b => ({ ...b, change: 'taken off' })),
                        ...want.filter(b => !has(now, b)).map(b => ({ ...b, change: 'added' }))];
         return {
             label: `${side === 'footer' ? 'Footer' : 'Header'} bars of ${app._riggingRowName(row)}`, items, refused: [],
@@ -132,6 +140,13 @@ export const tools = {
                 try {
                     for (const b of items.filter(x => x.change === 'taken off')) {
                         const r = wall();
+                        if (b.corner) {
+                            const c = r.spots.find(s => s.start + 1 === b.from_panel);
+                            app._riggingPicked = { layerId: c.owner.id, kind: r.kind, corner: c.at };
+                            app.removePickedRiggingBar();
+                            await worked(ctx);
+                            continue;
+                        }
                         const bar = r.placed.find(x => x.start === b.from_panel - 1 && x.size === b.size);
                         app._riggingPicked = { layerId: bar.owner.id, kind: r.kind, start: bar.start - app.riggingOffsetIn(r, bar.owner) };
                         app.removePickedRiggingBar();
@@ -141,13 +156,17 @@ export const tools = {
                         const r = wall();
                         const at = b.from_panel - 1;
                         const on = r.layers.find(l => app.riggingOnEdge(r, l, at)) || ctx.refuse(`Panel ${b.from_panel} is not on the edge of the wall.`);
-                        app._riggingTypedSizes().add(b.size);
-                        app._riggingCustomSize = b.size;
+                        // (on a corner any size lays the corner's own)
+                        const size1 = b.corner ? 1 : b.size;
+                        app._riggingTypedSizes().add(size1);
+                        app._riggingCustomSize = size1;
                         const d = app.riggingBeginPlace(on, r.kind, at - app.riggingOffsetIn(r, on));
                         if (d) app.riggingEndDrag(d);
                         await worked(ctx);
                     }
                     const got = barsOf(wall());
+                    const at = wall().spots.filter(s => s.bar).map(s => s.start + 1);
+                    if (!same(at, corners)) ctx.refuse(`The app kept corner bars on panels ${at.join(', ') || 'none'}.`);
                     if (!same(got, want)) ctx.refuse(`The app laid ${got.map(b => `${b.size} from panel ${b.from_panel}`).join(', ') || 'no bars'}, not what was sent.`);
                 } finally {
                     app._riggingCustomSize = size;

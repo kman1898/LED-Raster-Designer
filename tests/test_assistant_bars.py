@@ -74,3 +74,29 @@ def test_a_wall_its_bars_no_longer_fit_is_changed_and_said(page, a, show):
     assert rig.show_json(page)['server'][0]['columns'] == 3
     assert 'past the wall' in a.call('get_header_footer', screens=['SL 1'])['walls'][0]['does_not_fit']
     assert 'notes' not in a.call('update_screens', screens=['SL 2'], set={'columns': 3})
+
+
+def test_corner_bars_come_off_one_by_one(page, a, show):
+    """The corner stays, its panels left open; the other bars stay too."""
+    a.call('update_screens', screens=['SL 1'], set={'columns': 12})
+    a.call('arrange_screens', screens=['SL 2', 'SR 1'], move={'y': 5000})
+    a.call('set_corners', screen='SL 1', corners=[{'at': 4.5, 'turn': 'interior'}, {'at': 9, 'turn': 'exterior'}])
+    a.call('set_header_footer', screens=['SL 1'], bars='auto')
+    wall = a.call('get_header_footer', screens=['SL 1'])['walls'][0]
+    first, second = wall['corner_bars']
+    assert 'corners_without_bar' not in wall
+    n = len(rig.steps(page))
+    got = a.call('lay_bars', screen='SL 1', corner_bars=[second['from_panel']])
+    assert got['items'] == [{**first, 'corner': True, 'change': 'taken off'}]
+    now = a.call('get_header_footer', screens=['SL 1'])['walls'][0]
+    assert (now['corner_bars'], now['corners_without_bar'], now['bars']) == ([second], [first], wall['bars'])
+    there = rig.show_json(page)['server'][0]['riggingCorners']
+    assert [(c['at'], bool(c.get('bar'))) for c in there] == [(4.5, False), (9, True)]
+    assert len(rig.steps(page)) == n + 1
+    a.call('lay_bars', screen='SL 1', corner_bars=[second['from_panel'], first['from_panel']])
+    now = a.call('get_header_footer', screens=['SL 1'])['walls'][0]
+    assert now['corner_bars'] == wall['corner_bars'] and now['bars'] == wall['bars']
+    a.call('undo', steps=2)
+    assert a.call('get_header_footer', screens=['SL 1'])['walls'][0]['corner_bars'] == wall['corner_bars']
+    assert 'no corner whose bar starts on panel 1.' in a.refused('lay_bars', screen='SL 1', corner_bars=[1])
+    assert 'bars, corner_bars or both' in a.refused('lay_bars', screen='SL 1')
