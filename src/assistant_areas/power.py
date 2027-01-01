@@ -28,7 +28,8 @@ TOOLS = [
     change('set_screen_power', 'Change the power settings of screens',
            'Change the Power Settings of screens, the same values on all of them. Voltage, amperage, watts, brightness, '
            'fill, numbering, pattern and sharing lay the circuits out again, and a circuit that changes that way comes '
-           'off its distro: the answer lists what was unplugged, and dry_run says it before. Screens of a group share '
+           'off its distro: the answer lists the circuits laid out again (laid_out_again) and what was unplugged, and '
+           'dry_run says both before. Screens of a group share '
            'these settings. Example: {"screens": ["SL"], "set": {"voltage": 208, "amperage": 20}}.',
            destructive=True, screens=SCREENS, where=WHERE,
            set=fields(

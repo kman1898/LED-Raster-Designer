@@ -41,6 +41,17 @@ export function powerNow(app) {
     });
 }
 
+// The circuits of a screen laid out again, said plainly: the ones that were
+// and the ones there are now, [name, cabinets] each. Null where circuits only
+// came or only went, or kept their cabinets.
+function laidOutAgain(l, a, b) {
+    const other = (x, y) => [...x.on].filter(([key]) => !y.on.has(key)).map(([key, c]) => [c.label, key.split(' ').length]);
+    const were = other(a, b), now = other(b, a);
+    if (!were.length || !now.length) return null;
+    return { says: `${were.length} circuit${were.length === 1 ? '' : 's'} of ${l.name} laid out again as ${now.length}: `
+                + 'they carry other cabinets than before, so the cabling changes.', were, now };
+}
+
 // One entry for each screen whose circuits or plugging differ.
 export function powerMoved(ctx, was, now) {
     const out = [];
@@ -49,6 +60,8 @@ export function powerMoved(ctx, was, now) {
         if (!a || !b) continue;
         const item = {};
         if (a.sig !== b.sig) item.circuits = [a.count, b.count];
+        const again = a.sig !== b.sig && laidOutAgain(l, a, b);
+        if (again) item.laid_out_again = again;
         const text = (m) => JSON.stringify([m.distro || null, m.output || null, m.circuits.length, m.name]);
         const same = new Set([...a.multis.values()].map(text));
         const plugged = [...b.multis.values()].filter(m => m.distro && !same.has(text(m)));

@@ -104,7 +104,8 @@ def test_settings_of_several_and_of_each(page, a):
 def test_circuits_laid_out_again_are_told(page, a):
     """100% rated breakers fill a circuit to 20 A, not 16: fewer circuits."""
     ids = power.build(page, plugged=True)
-    was = len(power.circuits(page, ids[0]))
+    had = power.circuits(page, ids[0])
+    was = len(had)
     still = power.whole(page)
     dry = a.call('update_distros', distros=['PD 1'], set={'breakers_100_rated': True}, dry_run=True)
     assert power.whole(page) == still
@@ -113,6 +114,13 @@ def test_circuits_laid_out_again_are_told(page, a):
     assert now < was
     told = next(i for i in got['items'] if i.get('name') == 'SL')
     assert told['circuits'] == [was, now] and got['items'] == dry['items'] and got['changed'] == 1
+    # which ones, by name, in the dry run and in the answer
+    again, have = told['laid_out_again'], power.circuits(page, ids[0])
+    assert again['says'] == f'{was} circuits of SL laid out again as {now}: they carry other cabinets than before, so the cabling changes.'
+    assert sorted(again['were']) == sorted(c[:2] for c in had) and sorted(again['now']) == sorted(c[:2] for c in have)
+    # a change that moves no circuit says nothing of it
+    assert 'laid_out_again' not in str(a.call('update_distros', distros=['PD 1'], set={'rating_a': 300})['items'])
+    page.evaluate("() => window.app.undo()")
     power.same_after_undo(page, still)
 
 

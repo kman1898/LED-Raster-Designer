@@ -80,6 +80,7 @@ def test_what_changes_the_circuits_says_so(page, a):
     assert settings['SL']['voltage'] == [208, 120]
     moved = {i['name']: i for i in got['items'] if 'circuits' in i}
     assert moved['SL']['circuits'] == [4, len(power.circuits(page, sl))] and moved['SL']['unplugged']
+    assert len(moved['SL']['laid_out_again']['were']) == 4 and '4 circuits of SL laid out again as ' in moved['SL']['laid_out_again']['says']
     assert all(c[2] is None for c in power.circuits(page, sl))
     assert all(c['amps'] <= 20 for c in a.call('list_circuits', screens=['SL'])['circuits'])
 
