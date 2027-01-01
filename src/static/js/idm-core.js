@@ -739,6 +739,21 @@ export function idmLockedBy(project, layer) {
     return locked;
 }
 
+// "Clear all 4 marks and 2 swapped modules on 2 screens?", for `layers`.
+export function idmClearQuestion(project, r, layers) {
+    const swapped = layers.reduce((n, l) => n + idmSwappedCount(l), 0);
+    const open = layers.reduce((n, l) => n + idmMarkCount(l), 0);
+    const things = _tList([open ? _tn('{n} mark', '{n} marks', open) : '', swapped ? _tn('{n} swapped module', '{n} swapped modules', swapped) : ''].filter(Boolean));
+    // the screens as the list heads them: a joined wall is one
+    const walls = new Set(layers.map(l => {
+        const peers = r ? idmRowsFromPeers(r, project, l) : [l];
+        return (peers.length > 1 ? peers[0] : l).id;
+    }));
+    // "Clear all" only when there is more than one: "Clear 1 mark on 1 screen?"
+    const on = { things, screens: _tn('{n} screen', '{n} screens', walls.size) };
+    return open + swapped > 1 ? _t('Clear all {things} on {screens}?', on) : _t('Clear {things} on {screens}?', on);
+}
+
 // Clear list (owner, 2026-11-30): the swap list emptied when the job is
 // done, every screen's open marks and Swapped list, on the computer and the
 // phone. {free, held, swapped, open, text, locked}: `free` the screens it
@@ -759,15 +774,7 @@ export function idmClearListPlan(project, r = null) {
     let text = !open ? _t('Clear the swap list? {swapped} swapped.', { swapped })
         : !swapped ? _t('Clear the swap list? {open} still to swap.', { open })
             : _t('Clear the swap list? {swapped} swapped, {open} still to swap.', { swapped, open });
-    const things = _tList([open ? _tn('{n} mark', '{n} marks', open) : '', swapped ? _tn('{n} swapped module', '{n} swapped modules', swapped) : ''].filter(Boolean));
-    // the screens as the list heads them: a joined wall is one
-    const walls = new Set(free.map(l => {
-        const peers = r ? idmRowsFromPeers(r, project, l) : [l];
-        return (peers.length > 1 ? peers[0] : l).id;
-    }));
-    // "Clear all" only when there is more than one: "Clear 1 mark on 1 screen?"
-    const on = { things, screens: _tn('{n} screen', '{n} screens', walls.size) };
-    let allText = open + swapped > 1 ? _t('Clear all {things} on {screens}?', on) : _t('Clear {things} on {screens}?', on);
+    let allText = idmClearQuestion(project, r, free);
     if (held.length) {
         const kept = { names: _tList([...new Set(held.map(l => l.name || _t('Screen')))]) };
         const one = held.length === 1;

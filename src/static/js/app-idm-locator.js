@@ -1729,7 +1729,6 @@ class _IdmLocator {
         };
         const ax = read('idm-modules-x');
         const ay = read('idm-modules-y');
-        const st = this._idmState();
         if (ax.bad || ay.bad || !r) {
             this._idmRevertFields();
             return;
@@ -1753,12 +1752,7 @@ class _IdmLocator {
         const losing = changes.filter(c => markCount(c.layer) > 0);
         const lost = losing.reduce((n, c) => n + markCount(c.layer), 0);
         if (lost > 0) {
-            const msg = losing.length === 1
-                ? _tn('Changing the modules on {screen} clears its {n} mark. Continue?', 'Changing the modules on {screen} clears its {n} marks. Continue?', lost,
-                    { screen: losing[0].layer.name || _t('this screen') })
-                : _tn('Changing the modules clears {n} mark on {screens} screens. Continue?', 'Changing the modules clears {n} marks on {screens} screens. Continue?', lost,
-                    { screens: losing.length });
-            const yes = await this.appConfirm(msg, {
+            const yes = await this.appConfirm(this._idmModulesQuestion(losing.map(c => c.layer), lost), {
                 id: 'idm-modules-confirm', title: _t('Change the modules'), okLabel: _t('Change'), danger: true,
             });
             if (!yes) {
@@ -1766,14 +1760,28 @@ class _IdmLocator {
                 return;
             }
         }
-        // a new module grid starts with no marks and an empty Swapped list
+        this._idmSetModules(changes, lost);
+    }
+
+    // What a change of count asks before it clears `lost` marks.
+    _idmModulesQuestion(losing, lost) {
+        return losing.length === 1
+            ? _tn('Changing the modules on {screen} clears its {n} mark. Continue?', 'Changing the modules on {screen} clears its {n} marks. Continue?', lost,
+                { screen: losing[0].name || _t('this screen') })
+            : _tn('Changing the modules clears {n} mark on {screens} screens. Continue?', 'Changing the modules clears {n} marks on {screens} screens. Continue?', lost,
+                { screens: losing.length });
+    }
+
+    // [{ layer, nx, ny }]: a new module grid starts with no marks and an
+    // empty Swapped list.
+    _idmSetModules(changes, lost = 0) {
         changes.forEach(c => {
             c.layer.idm = { modulesX: c.nx, modulesY: c.ny, marks: {} };
         });
-        sendClientLog('idm_modules', { ids: changes.map(c => c.layer.id), x: ax.value, y: ay.value, cleared: lost });
+        sendClientLog('idm_modules', { ids: changes.map(c => c.layer.id), counts: changes.map(c => [c.nx, c.ny]).slice(0, 12), cleared: lost });
         this.updateLayers(changes.map(c => c.layer), true, 'Set Modules');
-        st.fieldsKey = '';
-        r.render();
+        this._idmState().fieldsKey = '';
+        window.canvasRenderer.render();
     }
 
     // A screen's marks and its Swapped list cleared together (owner,
