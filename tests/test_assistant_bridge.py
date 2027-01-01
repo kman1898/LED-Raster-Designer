@@ -261,6 +261,8 @@ ON_A_LOCKED_SCREEN = {
     'draw_circuits': {'drawings': [{'screen': 'Roof', 'circuits': [{'circuit': 1, 'cabinets': ['R1C1']}]}]},
     'clear_circuits': {'screens': ['Roof'], 'to': 'empty'},
     'set_screen_power': {'screens': ['Roof'], 'set': {'voltage': 120}},
+    'power_boxes': {'boxes': [{'box': 'XD1', 'screen': 'Roof', 'circuit': 1, 'at': 'end'}]},
+    'unpower_boxes': {'screens': ['Roof']},
 }
 # Made from nothing, or naming no screen and nothing a screen is plugged into:
 # a service only adds up what its distros carry.

@@ -25,21 +25,21 @@ export function ownerOf(app, layer) {
 }
 
 // The owners of the screens a change is for, each once.
-function ownersFor(ctx, args) {
+export function ownersFor(ctx, args) {
     const { list, refused } = ctx.editable(args);
     const owners = [...new Set(list.map(l => ownerOf(ctx.app, l)))];
     const held = owners.filter(l => ctx.app._layerLocked(l));
     if (held.length) ctx.refuseLocked(held);
     return { owners, refused };
 }
-function ownerNamed(ctx, wanted) {
+export function ownerNamed(ctx, wanted) {
     const l = ownerOf(ctx.app, ctx.screen(wanted));
     if (ctx.app._layerLocked(l)) ctx.refuseLocked([l]);
     return l;
 }
 
 const same = (a, b) => String(a).trim().toLowerCase() === String(b).trim().toLowerCase();
-function circuitOf(ctx, l, wanted) {
+export function circuitOf(ctx, l, wanted) {
     const all = ctx.app.screenCircuits(l).map(c => [c.num, ctx.app.getPowerCircuitLabel(l, c.num)]);
     const hit = all.filter(([n, name]) => (typeof wanted === 'number' ? n === wanted : same(name, wanted)));
     const found = hit.length ? hit : all.filter(([n]) => String(n) === String(wanted).trim());
