@@ -108,6 +108,11 @@ FIBER
   says how many were left off. The Fiber Plan draws them, and the binder
   and the pull list count them. A show saved before gets them as it
   opens, and says how many.
+- FIX: A locked screen's fiber stays as it is. Marking or swapping its
+  strands, moving its barrels, or renaming or moving the processor or box
+  that feeds it says the screen is locked and changes nothing, from the
+  Fiber Plan, the Data tab or a phone. Edits that touch no locked screen
+  still go through.
 
 EXPORTS
 
@@ -293,6 +298,10 @@ SELECTING
   blank when the picked screens differ, the < > arrows, the right-click
   items and the reset icons work on each one, a picked screen of a group
   moves its whole group, and it is all one undo step.
+- FIX: Clicking a screen never changes it. A screen saved at 8-bit on a
+  processor that does not take 8-bit turned to 10-bit as soon as you
+  clicked it. It now keeps what was saved, marked "not supported", until
+  you pick another processor or bit depth yourself.
 
 IMAGES AND TEXT
 
@@ -533,6 +542,11 @@ SAVING
   though the app had stored it, until you reloaded.
 - FIX: A hardware or cable edit made right after an undo can be undone
   too. On a busy computer, undoing it could change nothing.
+- FIX: A show opened right after another was saved keeps its own screens.
+  A screen of the last show could take the place of one in the show you
+  opened.
+- FIX: Two preferences changed one right after the other both stay. The
+  second could go back for a moment.
 
 v1.7.7 - December 20, 2026
 ----------------------------
