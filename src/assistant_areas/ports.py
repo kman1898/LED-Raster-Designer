@@ -34,7 +34,8 @@ TOOLS = [
            seconds=120.0),
     change('unplug_ports', 'Unplug screens from ports',
            'Take screen ports off the processors. Name the `screens` (or `where`), whole units (`on`), or single ports '
-           '(`ports`). The screens and the processors stay. A snake with no port left in use goes too.',
+           '(`ports`). The screens and the processors stay. A locked screen stays plugged in. A snake with no port left '
+           'in use goes too, and the answer names it.',
            destructive=True, screens=SCREENS, where=WHERE,
            screen_ports={'type': 'array', 'minItems': 1, 'maxItems': 1000, 'items': OWN,
                          'description': 'With screens or where: only these of each screen\'s own port numbers.'},

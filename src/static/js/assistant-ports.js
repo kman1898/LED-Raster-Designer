@@ -65,6 +65,21 @@ const dropOf = (app, unit) => (unit.box
 const spots = (app, scr) => (scr.ports || []).filter(p => p.cardId)
     .map(p => { const at = portWords(app, p.cardId, p.port); return at && { screen_port: p.number, on: at.unit.name, port: at.port }; }).filter(Boolean);
 
+// The unit's Clear with the locked screens' ports left out, or null where
+// nothing else is on it.
+function allBut(app, unit) {
+    const drop = dropOf(app, unit);
+    const here = (n) => !unit.box || (n >= drop.first && n <= drop.last);
+    const pins = ((app._assignment && app._assignment.screens) || [])
+        .filter(scr => !app._layerLocked(app.project.layers.find(l => String(l.id) === scr.layerId)))
+        .flatMap(scr => (scr.ports || []).filter(p => p.cardId === unit.card.id && here(p.port)).map(p => ({ layerId: scr.layerId, index: p.index })));
+    if (!pins.length) return null;
+    const picks = Object.keys(unit.card.backupPorts || {}).map(Number).filter(n => here(n) && !app._lockedOnSocket(unit.card.id, n).length);
+    const nums = (unit.box ? [unit.box] : [unit.card, ...(unit.card.cvts || [])]).flatMap(u => (u.ports || []).map(p => p.number));
+    return () => app._dockClearPinsAndPicks(app._dockCardById(unit.card.id), pins, picks,
+        [{ cardId: unit.card.id, ports: [...new Set(nums)] }], 'Release Ports', 'Clear Card');
+}
+
 // Filling: each screen takes what is free, unit by unit.
 function fill(ctx, args) {
     const app = ctx.app;
@@ -230,8 +245,18 @@ export const tools = {
             const menu = app._clearMenuForDock(payload);
             return menu && !menu.disabled ? menu.run() : null;
         });
+        const held = new Set();
         (args.on ? args.on.flatMap(w => findUnits(ctx, w)) : []).forEach(u => {
-            refuseIfLocked(ctx, lockedOnUnit(app, u));
+            const locked = lockedOnUnit(app, u);
+            if (locked.length) {
+                // as the tray's own Clear does: the locked ones stay in
+                locked.forEach(l => held.add(l));
+                const rest = allBut(app, u);
+                if (!rest) return;
+                items.push({ id: u.id, name: u.name, unplugged: `everything on it but ${locked.map(l => l.name).join(', ')}` });
+                jobs.push(rest);
+                return;
+            }
             const menu = app._clearMenuForDock(dropOf(app, u));
             if (!menu || menu.disabled) return;
             items.push({ id: u.id, name: u.name, unplugged: 'everything on it' });
@@ -250,10 +275,17 @@ export const tools = {
                 clear(payload);
             });
         });
+        if (held.size && !items.length) ctx.refuseLocked([...held]);
+        refused.push(...[...held].filter(l => !refused.some(r => r.id === l.id)).map(l => ({ ...ctx.ref(l), why: 'locked' })));
         return {
             label: items.length === 1 ? `Unplug ${items[0].name || `${items[0].on} port ${items[0].port}`}` : 'Unplug ports',
-            items, refused,
-            async apply() { for (const job of jobs) await placing(ctx, job); },
+            items, refused, count: items.length,
+            async apply() {
+                const snakes = app.getShowSnakes().map(s => ({ id: s.id, snake: s.name }));
+                for (const job of jobs) await placing(ctx, job);
+                const left = new Set(app.getShowSnakes().map(s => s.id));
+                items.push(...snakes.filter(s => !left.has(s.id)).map(s => ({ ...s, removed: 'no port of it is in use' })));
+            },
         };
     },
 
