@@ -26,7 +26,9 @@ TOOLS = [
                                  number('Or a spot in panels: 8 is the middle of panel 8, 8.5 the seam after it.', minimum=0.5)],
                        'description': 'Where the crew starts: center, left, right, or a spot in panels (8.5 is the seam after panel 8).'},
            close_enough_mm=number('How far off the drawing is still fine, in mm.', minimum=0, maximum=10000),
-           build=text('One of the builds get_shapes lists, by its id, or "auto".', maxLength=200)),
+           build=text('One of the builds get_shapes lists, by its id, or "auto".', maxLength=200),
+           side=integer('With build, on a wall with corners: the side it is for, 1 from the left. Each side is built on '
+                        'its own.', minimum=1, maximum=51)),
     change('set_angles', 'Set the angle at seams',
            'Bend a wall by hand at single seams, or set a curved wall\'s seams by hand. 0 is flat. ' + DEGREES + ' Only '
            'angles the panel locks at are taken (get_shapes lists them). On a flat wall the bars move so that two meet at '

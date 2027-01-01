@@ -129,3 +129,30 @@ def test_corners(page, live, wide):
     assert [c['at'] for c in one(page)['riggingCorners']] == [5, 9] and len(rig.steps(page)) == 2
     a.call('undo', steps=2)
     assert not one(page)['riggingCorners']
+
+
+def test_a_build_for_one_side_of_a_wall_with_corners(page, live, wide):
+    a = live
+    a.call('set_lock_positions', screens=['SL 1'], degrees=[-5, -2.5, 5])
+    a.call('set_corners', screen='SL 1', corners=[{'at': 6.5, 'turn': 'interior'}])
+    a.call('set_curves', screens=['SL 1'], on=True, degrees=25)
+    curve = a.call('get_shapes', screens=['SL 1'])['walls'][0]['curve']
+    first, second = curve['sides']
+    assert (first['side'], second['side'], first['panels'] + second['panels']) == (1, 2, 12) and 'builds' not in curve
+    other = next(b['id'] for b in second['builds'] if b['id'] != second['build'])
+    before = one(page)
+    got = a.call('set_curves', screens=['SL 1'], build=other, side=2)
+    assert [s['build'] for s in got['items'][0]['curve']['sides']] == [first['build'], other]
+    now = a.call('get_shapes', screens=['SL 1'])['walls'][0]['curve']['sides']
+    assert [s['build'] for s in now] == [first['build'], other]
+    picks = one(page)['riggingCurve']['sidePicks']
+    assert picks[0] is None and picks[1]['id'] == other
+    assert 'Send side with build' in a.refused('set_curves', screens=['SL 1'], build=other)
+    assert 'has 2 sides' in a.refused('set_curves', screens=['SL 1'], build=other, side=3)
+    assert 'side goes with build' in a.refused('set_curves', screens=['SL 1'], side=1)
+    assert 'has no build x' in a.refused('set_curves', screens=['SL 1'], build='x', side=1)
+    a.call('undo')
+    assert one(page) == before
+    a.call('set_curves', screens=['SL 1'], build=other, side=2)
+    a.call('set_curves', screens=['SL 1'], build='auto', side=2)
+    assert a.call('get_shapes', screens=['SL 1'])['walls'][0]['curve']['sides'][1]['build'] == second['build']
