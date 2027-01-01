@@ -297,6 +297,10 @@ ON_A_LOCKED_SCREEN = {
     'set_looks': {'screens': ['Roof'], 'fill': {'color1': '#101010'}},
     'place_labels': {'screens': ['Roof'], 'tab': 'data', 'x': 9},
     'reset_show_look': {'screens': ['Roof']},
+    'set_curves': {'screens': ['Roof'], 'on': True},
+    'set_angles': {'screen': 'Roof', 'angles': [{'after_panel': 1, 'degrees': 5}]},
+    'set_corners': {'screen': 'Roof', 'corners': [{'at': 2.5, 'turn': 'interior'}]},
+    'set_lock_positions': {'screens': ['Roof'], 'degrees': [5]},
 }
 # These reach no screen that is there: hardware, services, canvases, texts,
 # notes and beaches that are new or listed, and nothing a screen sits on (the
