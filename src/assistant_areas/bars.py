@@ -19,9 +19,13 @@ TOOLS = [
                        'off.', 'auto', 'none')),
     change('lay_bars', 'Lay bars by hand',
            'Set exactly which header or footer bars a wall has. What is there and not in your list is taken off; the corner '
-           'bars stay. Example: screen: "Main", bars: [{"from_panel": 1, "size": 2}, {"from_panel": 3, "size": 2}].',
-           'screen', 'bars', screen={**REF, 'description': 'The screen, by its name or its id.'},
+           'bars stay unless corner_bars is sent. Example: screen: "Main", bars: [{"from_panel": 1, "size": 2}, '
+           '{"from_panel": 3, "size": 2}].',
+           'screen', screen={**REF, 'description': 'The screen, by its name or its id.'},
            bars={'type': 'array', 'minItems': 1, 'maxItems': 200, 'description': 'All the bars of the wall.', 'items': fields(
                'from_panel', 'size', from_panel=integer('The first panel it covers, from the left end of the wall.', minimum=1),
-               size=integer('How many panels it covers.', minimum=1, maximum=100))}),
+               size=integer('How many panels it covers.', minimum=1, maximum=100))},
+           corner_bars={'type': 'array', 'maxItems': 50, 'items': {'type': 'integer', 'minimum': 1},
+                        'description': 'The corners that have their bar, each by the first panel it covers (corner_bars and '
+                                       'corners_without_bar of get_header_footer). The bar of every other corner is taken off.'}),
 ]
