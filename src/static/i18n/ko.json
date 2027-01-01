@@ -1441,6 +1441,7 @@
   "Delete {name} (after the barrel)": "{name} 삭제 (커플러 뒤)",
   "Delete {name} (before the barrel)": "{name} 삭제 (커플러 앞)",
   "Delete {name} (this jump)": "{name} 삭제 (이 구간)",
+  "Delete {n} screen: {names}? || Delete {n} screens: {names}?": {"other": "스크린 {n}개를 삭제할까요: {names}?"},
   "Deleted preset \"{name}\".": "프리셋 \"{name}\" 삭제됨.",
   "Deleted {name}. Undo brings it back.": "{name} 삭제됨. 실행 취소하면 되돌아옵니다.",
   "Depth as a percent of width cannot be negative.": "폭 대비 깊이 비율(%)은 음수일 수 없습니다.",

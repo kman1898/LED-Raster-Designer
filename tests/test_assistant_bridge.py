@@ -251,9 +251,14 @@ ON_A_LOCKED_SCREEN = {
     'update_screens': {'screens': ['Roof'], 'set': {'columns': 7}},
     'set_cable_lengths': {'screens': ['Roof'], 'kinds': ['power_circuit', 'data', 'power_multi'], 'length': '77'},
     'delete_canvases': {'canvases': ['c1']},
+    'change_panel': {'screens': ['Roof'], 'panel': 'A|B'},
+    'set_wall_size': {'screens': ['Roof'], 'width': 9, 'height': 9, 'unit': 'm'},
+    'duplicate_screens': {'screens': ['Roof']},
+    'delete_screens': {'screens': ['Roof']},
+    'set_cabinets': {'screens': ['Roof'], 'areas': [{}], 'hidden': True},
 }
 # These change no screen that is there: a canvas's own name and size, things added.
-NO_SCREEN = {'add_canvases', 'update_canvases', 'order_canvases', 'duplicate_canvas'}
+NO_SCREEN = {'add_canvases', 'update_canvases', 'order_canvases', 'duplicate_canvas', 'create_screens'}
 # It is the one way a lock may change; its own tests are below.
 LOCKS = {'set_screens_locked', 'run_batch'}
 

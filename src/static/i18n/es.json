@@ -1441,6 +1441,7 @@
   "Delete {name} (after the barrel)": "Eliminar {name} (después del acoplador)",
   "Delete {name} (before the barrel)": "Eliminar {name} (antes del acoplador)",
   "Delete {name} (this jump)": "Eliminar {name} (este salto)",
+  "Delete {n} screen: {names}? || Delete {n} screens: {names}?": {"one": "¿Eliminar {n} pantalla: {names}?", "other": "¿Eliminar {n} pantallas: {names}?", "many": "¿Eliminar {n} de pantallas: {names}?"},
   "Deleted preset \"{name}\".": "Se eliminó el preset “{name}”.",
   "Deleted {name}. Undo brings it back.": "Se eliminó {name}. Deshacer lo devuelve.",
   "Depth as a percent of width cannot be negative.": "La profundidad en porcentaje del ancho no puede ser negativa.",

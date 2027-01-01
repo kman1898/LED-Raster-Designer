@@ -1441,6 +1441,7 @@
   "Delete {name} (after the barrel)": "删除 {name}（对接头之后）",
   "Delete {name} (before the barrel)": "删除 {name}（对接头之前）",
   "Delete {name} (this jump)": "删除 {name}（此段）",
+  "Delete {n} screen: {names}? || Delete {n} screens: {names}?": {"other": "删除 {n} 块屏体：{names}？"},
   "Deleted preset \"{name}\".": "已删除预设“{name}”。",
   "Deleted {name}. Undo brings it back.": "已删除 {name}。撤销可恢复。",
   "Depth as a percent of width cannot be negative.": "深度占宽度的百分比不能为负。",
