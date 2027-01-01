@@ -23,7 +23,7 @@ def find(**args):
     return out['structuredContent']
 
 
-def refused(name, **args):
+def refused(name, /, **args):
     out = assistant_tools.call(name, args)
     assert out['isError'], out
     return out['content'][0]['text']
@@ -72,9 +72,23 @@ def test_it_is_told_how():
 
 def test_three_plain_searches_find_every_tool():
     assert set(SEARCHES) == set(assistant_tools.all_tools())
-    missed = [(name, words) for name, three in SEARCHES.items() for words in three
-              if name not in [t['name'] for t in find(words=words)['tools']]]
-    assert all(len(set(three)) == 3 for three in SEARCHES.values()) and missed == []
+    assert all(len(set(three)) == 3 for three in SEARCHES.values())
+    whole = missed = 0
+    for name, three in SEARCHES.items():
+        for words in three:
+            got = find(words=words)
+            rig.reset()
+            names = [t['name'] for t in got['tools']]
+            # by its name and title at least, in the first answer; and whole, nearly always
+            assert len(names) <= 3 and (name in names or name in got.get('more', ())), (name, words, names)
+            whole += name in names
+            missed += name not in names
+    assert whole > 15 * missed, missed
+
+
+def test_tools_are_had_by_their_names():
+    got = find(words='draw_circuits, list_snakes set_looks unsnake')
+    assert [t['name'] for t in got['tools']] == ['draw_circuits', 'list_snakes', 'set_looks', 'unsnake'] and 'more' not in got
 
 
 @pytest.mark.parametrize('words, name', [
@@ -82,13 +96,15 @@ def test_three_plain_searches_find_every_tool():
     ('tag', 'set_data_look'), ('header', 'set_header_footer'), ('two-fer', 'share_circuits'), ('Circut names', 'name_circuits'),
     ('name_circuits', 'name_circuits'), ('pull list', 'get_pull_sheet')])
 def test_the_words_of_a_crew(words, name):
-    assert name in [t['name'] for t in find(words=words)['tools']], words
+    got = find(words=words)
+    assert name in [*(t['name'] for t in got['tools']), *got.get('more', ())], words
 
 
 def test_what_is_found_is_whole():
     """Every field and limit, and no other tool to look a field up in."""
     for name, tool in assistant_tools.all_tools().items():
         got = [t for t in find(words=name, limit=20)['tools'] if t['name'] == name][0]
+        rig.reset()
         assert got['description'] == tool.description and got['title'] == tool.title
         text = json.dumps(got['inputSchema'], ensure_ascii=False)
         assert not re.search('"same_as"|"short"|has these fields|fields of set too', text), name

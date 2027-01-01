@@ -91,6 +91,8 @@ class ByTheShortList(Assistant):
         if name not in self.found:
             from assistant_searches import SEARCHES
             got = super().result('find_tools', {'words': SEARCHES[name][0]})['structuredContent']
+            if name in got.get('more', ()):
+                got = super().result('find_tools', {'words': name, 'limit': 20})['structuredContent']
             self.found[name] = [t for t in got['tools'] if t['name'] == name][0]
         assert assistant_schema.problem(args, self.found[name]['inputSchema']) is None, (name, args)
         return super().result(self.found[name]['call'], {'tool': name, 'arguments': args})

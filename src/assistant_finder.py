@@ -115,7 +115,7 @@ unplug unpatch disconnect pull
 check problem wrong error missing warning trouble
 curve bend radius arc curved
 corner fold 90
-color paint gradient colour tint
+color paint gradient tint
 picture image screenshot preview look photo logo
 export save file download
 backup redundancy redundant spare
@@ -159,7 +159,7 @@ _VERBS = set()              # (their plain forms, below)
 _ALSO = {
     'redraw_ports_as_one': 'combine merge ports', 'save_show': 'save my work', 'set_looks': 'show weight color labels on a wall',
     'set_fan_outs': 'patch at the box', 'update_processors': 'redundancy', 'update_screens': 'move to exact pixels',
-    'list_screens': 'walls', 'set_screen_power': 'soca breakouts custom', 'draw_circuits': 'custom wiring',
+    'add_text': 'put a title or note on the drawing', 'list_screens': 'walls', 'set_screen_power': 'soca breakouts custom', 'draw_circuits': 'custom wiring',
     'draw_ports': 'custom wiring', 'get_looks': 'labels shown number style', 'save_preset': 'keep for other shows',
     'clear_marks': 'start over', 'find_hardware': 'box models', 'make_snakes': 'combine home runs', 'unplug_ports': 'take off a processor',
     'unplug_circuits': 'take off a distro', 'unpatch_fiber': 'take off a strand', 'get_shapes': 'positions of corners',
@@ -187,7 +187,7 @@ def _stem(word):
                 word = word[:-1]
             break
     else:
-        if len(word) > 3 and word.endswith('s') and not word.endswith('ss'):
+        if len(word) > 3 and word.endswith('s') and not word.endswith('ss') and word not in ('canvas', 'status'):
             word = word[:-1]
     return word[:-1] if len(word) > 3 and word.endswith('e') else word
 
@@ -195,6 +195,8 @@ def _stem(word):
 def _tokens(text):
     """The words of a text in their plain form, and the pairs in it."""
     words = re.findall(r'[a-z0-9]+', re.sub(r"(?<=\d)-(?=fer)|'s\b|\bturn (?=on\b|off\b)", '', text.lower()))
+    # (every distro is a power distro)
+    words = [w for w, after in zip(words, words[1:] + ['']) if (w, after.rstrip('s')) != ('power', 'distro')]
     plain = [re.sub(r's$', '', w) for w in words]
     pairs = [one for two, one in _PAIRS.items() if two in zip(plain, plain[1:])]
     return [_stem(w) for w in words if w not in _SMALL] + [_stem(p) for p in pairs]
@@ -228,7 +230,7 @@ def _inside(piece):
 
 @functools.lru_cache(maxsize=1)
 def _index():
-    """{tool: {word: how much it counts there}}, and how rare each word is."""
+    """{tool: {word: how much it counts there}}, and every word."""
     index = {}
     for t in assistant_tools.all_tools().values():
         names, said = _inside(t.input)
@@ -237,26 +239,23 @@ def _index():
                             (2.0, t.description), (4.0, _ALSO.get(t.name, '')), (4.0, t.title), (4.0, t.name)):
             for w in _tokens(text.replace('_', ' ')):
                 words[w] = max(words.get(w, 0), worth)
-    count = {}
-    for words in index.values():
-        for w in words:
-            count[w] = count.get(w, 0) + 1
-    return index, {w: math.log(1 + len(index) / n) for w, n in count.items()}
+    return index, set().union(*index.values())
 
 
 def search(text):
     """The names of the tools that fit the words, the best first."""
-    index, rare = _index()
+    index, known = _index()
     asked = []
     for w in dict.fromkeys(_tokens(text.replace('_', ' '))):
         found = {w: 1.0, **{x: 0.85 for x in _ALIKE_OF.get(w, ()) if x != w}}
-        if not any(x in rare for x in found):
-            found = {x: 0.5 for x in difflib.get_close_matches(w, rare, 3, _TYPO)}
-        asked.append((_VERB_WORTH if w in _VERBS else 1, found))
+        if not any(x in known for x in found):
+            found = {x: 0.5 for x in difflib.get_close_matches(w, sorted(known), 3, _TYPO)}
+        # what few tools speak of, in any of its words, tells them apart
+        few = sum(1 for words in index.values() if any(x in words for x in found))
+        asked.append((math.log(1 + len(index) / max(few, 1)) * (_VERB_WORTH if w in _VERBS else 1), found))
     scored = []
     for order, (name, words) in enumerate(index.items()):
-        hits = [much_of * max((words.get(x, 0) * much * rare.get(x, 0) for x, much in found.items()), default=0)
-                for much_of, found in asked]
+        hits = [tells * max((words.get(x, 0) * much for x, much in found.items()), default=0) for tells, found in asked]
         if any(hits):
             # most of its name asked for is worth more than a word in passing
             mine = set(_tokens(name.replace('_', ' ')))
@@ -298,7 +297,12 @@ def _find(args):
         return {'areas': _areas()}
     if area and area not in AREAS:
         raise ValueError(f'area: there is no area called {area}; these are: {", ".join(AREAS)}.')
-    names = search(words) if words else list(tools)
+    limit = args.get('limit', 3)
+    exact = list(dict.fromkeys(re.findall(r'[a-z0-9_]+', words or '')))
+    if '_' in (words or '') and all(n in tools for n in exact):
+        names, limit = exact, args.get('limit', 20)
+    else:
+        names = search(words) if words else list(tools)
     names = [n for n in names if not area or tools[n].area == area]
     if not names:
         return {'total': 0, 'tools': [], 'note': f'No tool fits {words!r}. These are all the areas: look in one of them '
@@ -307,7 +311,7 @@ def _find(args):
     start = 0 if sent is None else int(sent[2:]) if re.fullmatch(r'at\d{1,6}', sent) else -1
     if not 0 <= start < len(names):
         raise ValueError('cursor: that is not one from an answer before. Leave it out to start again.')
-    end = start + args.get('limit', 5)
+    end = start + limit
     rest = names[end:]
     return {'total': len(names), 'tools': [whole(tools[n]) for n in names[start:end]],
             **({'more': {n: tools[n].title for n in rest[:20]}, 'next_cursor': f'at{end}'} if rest else {})}
@@ -327,9 +331,9 @@ TOOLS = {t.name: t for t in (
          'Find any tool of the app by plain words: "name circuits", "data snake", "curve a wall". Most are not on your '
          'list. Answers with the whole definition of each, and in call the tool to run it with. With nothing sent: every '
          'area of the app and its tools.',
-         schema.fields(words=schema.text('What you want to do, or what it is about.', minLength=1, maxLength=300),
+         schema.fields(words=schema.text('What you want to do, or the names of tools.', minLength=1, maxLength=300),
                        area=schema.text('Only the tools of this area.', minLength=1, maxLength=40),
-                       limit=schema.integer('How many definitions (default 5).', minimum=1, maximum=20),
+                       limit=schema.integer('How many definitions (default 3).', minimum=1, maximum=20),
                        cursor=schema.CURSOR),
          READ, batch=False, run=_find),
     _runner('use_read_tool', 'Run a tool that reads', 'Run a tool from find_tools that only reads.', READ),
