@@ -69,7 +69,9 @@ _socketio_emit = socketio.emit
 def _emit_snapshot(event, *args, **kwargs):
     if args:
         try:
-            args = (json.loads(json.dumps(args[0])),) + args[1:]
+            data = json.loads(json.dumps(args[0]))
+            # (a tuple is a message of several parts, and stays one)
+            args = (tuple(data) if isinstance(args[0], tuple) else data,) + args[1:]
         except (TypeError, ValueError):
             pass
     return _socketio_emit(event, *args, **kwargs)

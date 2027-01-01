@@ -37,5 +37,8 @@ def save_preferences():
     app.server_preferences = data
     # What the save changed, with its values; not every key it carried.
     log_event('save_preferences', {'diff': log_diff.diff_dicts(old, data)})
-    socketio.emit('preferences_updated', app.server_preferences)
+    # Whose write it was, and which (app-core.js PREFS_WRITE): a page does not
+    # take one older than its own last.
+    socketio.emit('preferences_updated', (app.server_preferences, {
+        'page': request.headers.get('X-LRD-Page'), 'write': request.headers.get('X-LRD-Write')}))
     return jsonify({'status': 'success'})

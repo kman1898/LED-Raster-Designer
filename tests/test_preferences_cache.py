@@ -247,6 +247,53 @@ def test_the_server_s_copy_and_a_change_in_place_both_show(page):
     assert not errors, errors
 
 
+def test_a_message_older_than_the_page_s_last_write_is_not_taken(page):
+    """Two quick changes: the message of the first comes after the second is
+    made, and the second stays. Another page's message waits for this
+    page's own last one, and is taken when that write did not land."""
+    pg, errors = page
+    sent, held = [], []
+
+    def put(route):
+        if route.request.method != 'PUT':
+            return route.continue_()
+        sent.append((route.request.headers['x-lrd-page'], route.request.headers['x-lrd-write'], route.request.post_data_json))
+        if len(sent) == 3:
+            return held.append(route)
+        route.fulfill(status=200, json={})
+
+    hear = """([prefs, from]) => { window.app.socket.listeners('preferences_updated').forEach(f => f(prefs, from));
+        return [window.app.getBinderSheet(), window.app.getBinderTitleBlock()]; }"""
+    keep = pg.evaluate("() => JSON.parse(JSON.stringify(window.app._serverPreferences || {}))")
+    other = {**keep, 'binderSheet': 'a4', 'binderTitleBlock': True}
+    pg.route('**/api/preferences', put)
+    try:
+        two = "async () => { await window.app.setBinderSheet('a3'); await window.app.setBinderTitleBlock(false); }"
+        pg.evaluate(two)
+        (me, first, one), (_, last, both) = sent
+        assert (one['binderSheet'], both['binderTitleBlock']) == ('a3', False)
+        assert pg.evaluate(hear, [one, {'page': me, 'write': first}]) == ['a3', False]
+        assert pg.evaluate(hear, [other, {'page': 'another', 'write': last}]) == ['a3', False]
+        assert pg.evaluate(hear, [both, {'page': me, 'write': last}]) == ['a3', False]
+        # nothing of this page's is on its way now
+        assert pg.evaluate(hear, [other, {'page': 'another', 'write': '1'}]) == ['a4', True]
+        # a write the server would not take: the other page's stands
+        with pg.expect_request('**/api/preferences'):
+            pg.evaluate("() => { window.app.setBinderSheet('a3'); }")
+        assert pg.evaluate(hear, [other, {'page': 'another', 'write': '2'}]) == ['a3', True]
+        held[0].fulfill(status=500, json={})
+        pg.wait_for_function("() => window.app.getBinderSheet() === 'a4'")
+    finally:
+        pg.unroute('**/api/preferences')
+    # the server says whose write it was, and which
+    said = pg.evaluate("""async (prefs) => { const app = window.app;
+        const heard = new Promise(r => app.socket.once('preferences_updated', (p, from) => r(from)));
+        await fetch('/api/preferences', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(prefs) });
+        return await heard; }""", keep)
+    assert said['page'] == me and int(said['write']) > int(last)
+    assert not errors, errors
+
+
 def test_a_view_move_keeps_the_record_and_a_write_between_still_shows(page):
     """A pass that only moves the view (renderView: pan, wheel zoom) keeps
     the record the pass before built, as it keeps the Power plan; a
