@@ -82,13 +82,13 @@ CHANGED = {
 }
 
 
-def read(name, title, description, *required, seconds=CALL_S, run=None, output=None, batch=None, **takes):
+def read(name, title, description, /, *required, seconds=CALL_S, run=None, output=None, batch=None, **takes):
     """A tool that only looks."""
     return Tool(name, title, description, schema.fields(*required, **takes), READ,
                 seconds=seconds, run=run, output=output, batch=batch)
 
 
-def change(name, title, description, *required, destructive=False, idempotent=True, batch=None,
+def change(name, title, description, /, *required, destructive=False, idempotent=True, batch=None,
            seconds=CALL_S, **takes):
     """A tool that changes the show: dry_run is on every one of them, and
     its answer has the same shape as every other's (CHANGED)."""
@@ -97,7 +97,7 @@ def change(name, title, description, *required, destructive=False, idempotent=Tr
                 seconds=seconds, output=CHANGED)
 
 
-def act(name, title, description, *required, destructive=False, idempotent=False,
+def act(name, title, description, /, *required, destructive=False, idempotent=False,
         seconds=CALL_S, **takes):
     """A tool that does something no undo step takes back."""
     return Tool(name, title, description, schema.fields(*required, **takes), ACT,

@@ -95,6 +95,13 @@ def test_what_is_wrong_is_said_in_words(sent, said):
     assert assistant_schema.problem(sent, SAY) == said
 
 
+def test_a_tool_may_have_a_field_of_any_name():
+    for make in (assistant_tools.read, assistant_tools.change, assistant_tools.act):
+        tool = make('x', 'X', 'Y', 'name', name={'type': 'string'}, title={'type': 'string'}, description={'type': 'string'})
+        assert tool.name == 'x' and {'name', 'title', 'description'} <= set(tool.input['properties'])
+        assert tool.input['required'] == ['name']
+
+
 def test_a_schema_that_would_not_be_checked_is_found():
     assert assistant_schema.check_schema({'type': 'string', 'pattern': 'x'}) == ['input: pattern is not checked']
 
