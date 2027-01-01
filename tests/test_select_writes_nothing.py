@@ -124,6 +124,26 @@ def test_screens_that_lack_the_newer_settings(page):   # noqa: F811
         unmoved(page, was, layer_id)
 
 
+def test_a_file_from_an_older_version_is_filled_in_as_it_opens(page):   # noqa: F811
+    """Every screen of it, not only the one it opens on: a click on another
+    used to give that one its processor."""
+    rig.reset()
+    rig.make_screens(page, SPECS)
+    late = ['processorType', 'bitDepth', 'frameRate', 'lowLatency', 'portLabelTemplatePrimary', 'showPowerNferTags']
+    page.evaluate(replaces_show("""async (late) => {
+        const app = window.app, show = JSON.parse(JSON.stringify(app.project, app._snapshotReplacer));
+        show.layers.forEach(l => late.forEach(k => { delete l[k]; }));
+        await app._openProjectData(show);
+    }"""), late)
+    was = page.evaluate(SAVED)
+    layers = json.loads(was[0])['layers']
+    assert len(layers) == len(SPECS)
+    assert [(l['name'], k) for l in layers for k in late if k not in l] == []
+    for layer in layers:
+        select(page, layer['id'])
+        unmoved(page, was, layer['name'])
+
+
 def test_by_an_assistant(page, a, show):   # noqa: F811
     """A tool picks the screens it works on, and only what it was asked for
     moves: nothing on a dry run or a refusal, nothing once it is undone."""

@@ -6,7 +6,7 @@ seemed to hang: the Group action never completed.
 
 What it was: the harness awaited app.groupSelectedLayers() on screens that
 disagreed on their processor (screens made through the API carry none, and
-selecting a screen fills its processor in from Preferences), so the Group
+selecting a screen filled its processor in from Preferences then), so the Group
 Settings dialog opened and the await waited for an answer nobody gave. The
 page itself never stopped: every way to group finishes with a group between
 the screens, closed or open, across Show Look canvases and across canvases,
@@ -72,7 +72,7 @@ def page(e2e_server, pw_browser):
 
 # C1 holds, top to bottom: L2, the group G (B over A), L1. C2 holds M.
 # `same`: every screen on one processor, as screens made in the app are;
-# without it only the screens that were selected carry one.
+# without it only L1 carries one.
 SEED_JS = replaces_show("""async (opts) => {
     const app = window.app;
     if (app._groupSettingsResolve) app.closeGroupSettingsDialog(null);
@@ -102,6 +102,8 @@ SEED_JS = replaces_show("""async (opts) => {
         const all = await j('GET', '/api/project');
         all.layers.forEach(l => { l.processorType = 'novastar-armor'; });
         await j('PUT', '/api/project', all);
+    } else {
+        await j('PUT', `/api/layer/${ids.L1}`, {processorType: 'novastar-armor'});
     }
     app.project = await j('GET', '/api/project');
     app.dedupeProjectLayers('group_hang_seed');
@@ -311,8 +313,8 @@ def test_a_locked_screen_asks_and_then_says_why(page):
 # ── what the harness waited on: the Group Settings question ──────────────
 
 def test_screens_that_disagree_are_asked_and_the_answer_finishes(page):
-    """The case that looked like a hang. L1 carries a processor (it was
-    selected), A and B carry none: the dialog asks, names the field, and
+    """The case that looked like a hang. L1 carries a processor, A and B
+    carry none: the dialog asks, names the field, and
     Apply groups within the limit. The awaited call settles with the id."""
     pg, errors = page
     seed = _seed(pg, same=False, expand=True)

@@ -140,6 +140,15 @@
     // on the shipped Preferences - guidePreferences - so this holds even
     // where that switch could not be made.)
     var PRACTICE_PROCESSING = { bitDepth: 8, frameRate: 60, lowLatency: false };
+    // What the demo screen is given of what a new one lacks (the server makes
+    // it bare, and picking it writes nothing). The shipped entry snapshots
+    // (tour_snapshots.json) hold these fields.
+    var SEED_FILLED = ['processorType', 'lowLatency', 'bitDepth', 'frameRate',
+        'portLabelTemplatePrimary', 'portLabelTemplateReturn',
+        'portLabelOverridesPrimary', 'portLabelOverridesReturn',
+        'customPortPaths', 'customPortIndex',
+        'showDataFlowPortInfo', 'showDataFlowPortLoad', 'showDataCableTags',
+        'showPowerCircuitInfo', 'showPowerNferTags', 'showPowerCircuitAmps', 'showPowerCableTags'];
     // The distro the Two kinds of power step adds (VX).
     function mixedDistro() {
         return ((A() && A().getDistros && A().getDistros()) || []).find(function (d) { return d.name === 'VX'; }) || null;
@@ -4166,9 +4175,14 @@
             if (a._noteShowReplaced) a._noteShowReplaced();
             a.project = p;
             a.dedupeProjectLayers('tutorial_seed');
+            var full = JSON.parse(JSON.stringify(a.project.layers[0]));
+            a._fillLayerDefaults(full);
+            SEED_FILLED.forEach(function (k) {
+                if (a.project.layers[0][k] === undefined) a.project.layers[0][k] = full[k];
+            });
             a.selectLayer(a.project.layers[0]);
-            // The tour's prerequisites, stamped AFTER selectLayer (which
-            // fills what is unset from the preferences) and written through
+            // The tour's prerequisites, stamped AFTER what is unset was
+            // filled in from the preferences (SEED_FILLED) and written through
             // so the server holds the same screen. Its processing is the
             // practice screens' (PRACTICE_PROCESSING), not the preferences'.
             var fields = Object.assign({ powerVoltage: 208, powerAmperage: 20, panelWatts: 200 },

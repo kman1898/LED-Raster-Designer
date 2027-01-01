@@ -884,6 +884,9 @@ class _ProjectIo {
                     // loaded project so Show Look picks up the file's values
                     // (and falls back to the pixel raster when show wasn't saved).
                     this.syncRasterFromProject();
+                    // What a screen of an older file still lacks, on every
+                    // screen now: picking one later writes nothing.
+                    this.project.layers.forEach(layer => this._fillLayerDefaults(layer));
                     this.updateUI();
                     // the canvas the show was saved on (app-canvas-ui)
                     this._selectOpeningScreen();
