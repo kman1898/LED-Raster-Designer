@@ -250,7 +250,13 @@ def test_bad_arguments_name_the_field(page, a, show):
 ON_A_LOCKED_SCREEN = {
     'update_screens': {'screens': ['Roof'], 'set': {'columns': 7}},
     'set_cable_lengths': {'screens': ['Roof'], 'kinds': ['power_circuit', 'data', 'power_multi'], 'length': '77'},
+    'update_distros': {'distros': ['PD 1'], 'set': {'rating_a': 100}},
+    'delete_distros': {'distros': ['PD 1']},
+    'balance_distros': {'distros': ['PD 1']},
 }
+# Made from nothing, or naming no screen and nothing a screen is plugged into:
+# a service only adds up what its distros carry.
+ON_NO_SCREEN = {'add_distro', 'add_service', 'update_services', 'delete_services'}
 # It is the one way a lock may change; its own tests are below.
 LOCKS = {'set_screens_locked', 'run_batch'}
 
@@ -259,7 +265,7 @@ def test_every_changing_tool_refuses_a_locked_screen(page, a, show):
     changing = {t.name for t in assistant_tools.all_tools().values() if t.kind == 'change'}
     # (the fiber's need fiber: test_assistant_fiber.py has them refused)
     fiber = set(fiber_tools.ON_A_LOCKED_SCREEN) | fiber_tools.ON_NO_SCREEN | fiber_tools.TESTED_HERE
-    assert changing - LOCKS - fiber - paper_tools.ON_NO_SCREEN == set(ON_A_LOCKED_SCREEN)
+    assert changing - LOCKS - fiber - paper_tools.ON_NO_SCREEN - ON_NO_SCREEN == set(ON_A_LOCKED_SCREEN)
     before = rig.show_json(page)
     for name, args in ON_A_LOCKED_SCREEN.items():
         for said in (a.refused(name, **args), a.refused('run_batch', calls=[{'tool': name, 'arguments': args}])):

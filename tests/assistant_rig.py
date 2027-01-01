@@ -87,7 +87,7 @@ MAKE = replaces_show("""async ([specs, distros]) => {
         body: body === undefined ? undefined : JSON.stringify(body)}).then(r => r.json());
     const proj = await j('GET', '/api/project');
     proj.layers = []; proj.groups = []; proj.processors = []; proj.distros = distros; proj.beaches = [];
-    for (const k of ['port_assignments', 'pullSheet', 'fiberCables', 'fiberSignals', 'fiberPlan', 'pullSheetEdits']) delete proj[k];
+    for (const k of ['port_assignments', 'pullSheet', 'fiberCables', 'fiberSignals', 'fiberPlan', 'pullSheetEdits', 'services', 'boxPower']) delete proj[k];
     await j('PUT', '/api/project', proj);
     for (const s of specs) {
         const made = await j('POST', '/api/layer/add', {columns: 4, rows: 3, cabinet_width: 128, cabinet_height: 128, ...s});
