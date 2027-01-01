@@ -361,7 +361,7 @@
   "Add MTP 8": "Adicionar MTP 8",
   "Add opticalCON DUO": "Adicionar opticalCON DUO",
   "Add opticalCON QUAD": "Adicionar opticalCON QUAD",
-  "Add positions, in degrees, up to 20 either way, like -5, 5: - turns the pixels closer together, + turns them farther apart.": "Adicione posições, em graus, até 20 para cada lado, como -5, 5: - aproxima os pixels, + afasta os pixels.",
+  "Add positions, in degrees, up to 20 either way, like -5, 5. Minus turns the pixels closer together, plus turns them farther apart.": "Adicione posições, em graus, até 20 para cada lado, como -5, 5. Menos aproxima os pixels, mais afasta os pixels.",
   "Add preset, Save the mark color as a preset for this show. Right-click a preset, or press its x, to remove it.": "Adicionar preset, Salva a cor da marcação como preset para este show. Clique com o botão direito em um preset, ou no x dele, para remover.",
   "Add project notes here...": "Adicione notas do projeto aqui...",
   "Add Screen": "Adicionar tela",

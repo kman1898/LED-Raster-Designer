@@ -361,7 +361,7 @@
   "Add MTP 8": ["index.html"],
   "Add opticalCON DUO": ["index.html"],
   "Add opticalCON QUAD": ["index.html"],
-  "Add positions, in degrees, up to 20 either way, like -5, 5: - turns the pixels closer together, + turns them farther apart.": ["index.html"],
+  "Add positions, in degrees, up to 20 either way, like -5, 5. Minus turns the pixels closer together, plus turns them farther apart.": ["index.html"],
   "Add preset, Save the mark color as a preset for this show. Right-click a preset, or press its x, to remove it.": ["index.html"],
   "Add project notes here...": ["index.html"],
   "Add Screen": ["app-presets.js", "index.html"],

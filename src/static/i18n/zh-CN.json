@@ -361,7 +361,7 @@
   "Add MTP 8": "添加 MTP 8",
   "Add opticalCON DUO": "添加 opticalCON DUO",
   "Add opticalCON QUAD": "添加 opticalCON QUAD",
-  "Add positions, in degrees, up to 20 either way, like -5, 5: - turns the pixels closer together, + turns them farther apart.": "添加角度，单位为度，两个方向最大 20，例如 -5, 5：- 使像素相互靠近，+ 使像素相互远离。",
+  "Add positions, in degrees, up to 20 either way, like -5, 5. Minus turns the pixels closer together, plus turns them farther apart.": "添加角度，单位为度，两个方向最大 20，例如 -5, 5。负号使像素相互靠近，正号使像素相互远离。",
   "Add preset, Save the mark color as a preset for this show. Right-click a preset, or press its x, to remove it.": "添加预设，把标记颜色保存为此演出的预设。右键点击预设或按其 x 可移除。",
   "Add project notes here...": "在此添加项目备注…",
   "Add Screen": "添加屏体",
