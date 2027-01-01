@@ -664,6 +664,10 @@ class _ProjectIo {
             // below on the server's copy.
             const leftOpen = projectData.openPowerRedraw || null;
             delete projectData.openPowerRedraw;
+            // The page holds this show from here on: the echo of a save made
+            // on the one before it is let go (app-core _noteShowReplaced),
+            // or that show's screen went to the server as this one's.
+            this._noteShowReplaced();
             this.project = projectData;
             if (this.project.layers) {
                 this.project.layers.forEach(layer => {
