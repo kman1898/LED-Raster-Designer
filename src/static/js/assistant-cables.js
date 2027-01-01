@@ -46,7 +46,15 @@ function everyCable(ctx) {
         }
     }
 
-    // power: a multi once however many screens share it, and each circuit's own
+    // power: each distro's power in, a multi once however many screens share
+    // it (and the home run of a two-fer it leaves), and each circuit's own
+    const typed = (ft) => (ft === null ? '' : String(ft));
+    const distros = new Map(app.getDistros().map(d => [d.id, d]));
+    for (const d of distros.values()) {
+        const on = ctx.allScreens.filter(l => Object.values(l.powerSocaDistro || {}).includes(d.id));
+        out.push({ key: `power_in:${d.id}`, kind: 'power_in', name: app.distroLabel(d), layerIds: on.map(l => l.id),
+                   length: len(app, app.distroFeeder(d).ft), set: (ft) => app.setDistroFeeder(d.id, { ft: typed(ft) }) });
+    }
     const multis = new Map();
     for (const layer of ctx.allScreens) {
         for (const s of app.getSocaPlan(layer)) {
@@ -58,7 +66,17 @@ function everyCable(ctx) {
                 at.on.push([layer, s.soca]);
                 at.layerIds.push(layer.id);
                 if (at.length === null) at.length = len(app, s.length);
-                at.power = (ft) => at.on.forEach(([l, n]) => app.setSocaLength(l, n, ft === null ? '' : String(ft), false));
+                at.power = (ft) => at.on.forEach(([l, n]) => app.setSocaLength(l, n, typed(ft), false));
+                const d = distros.get(s.distroId);
+                const tw = d && app.twoferOf(d, s.number);
+                if (tw) {
+                    const k = `twofer:${d.id}:${tw.output}`;
+                    const run = multis.get(k) || { key: k, kind: 'power_multi', name: app.twoferName(d, tw.output), layerIds: [],
+                                                   length: app.twoferHomeRunFt(d, tw.output) || null,
+                                                   set: (ft) => app.setTwoferHomeRun(d.id, s.number, typed(ft)) };
+                    if (!multis.has(k)) { multis.set(k, run); out.push(run); }
+                    run.layerIds.push(layer.id);
+                }
             }
             // a circuit no distro feeds has no cable to pull
             if (!s.distroId) continue;
@@ -91,6 +109,14 @@ function everyCable(ctx) {
     for (const c of app.project.fiberCables || []) {
         out.push({ key: `fiber:${c.id}`, kind: 'fiber', name: c.name || app.fiberCableTypeText(c), layerIds: feeds([...(riding.get(c.id) || [])]),
                    length: len(app, c.ft), set: (ft) => app.setFiberCable(c.id, { ft }, null) });
+    }
+    for (const box of byBox.values()) {
+        for (const l of app.fiberBoxLinks(box)) {
+            if (!l.copper) continue;
+            out.push({ key: `copper:${box.id}:${l.key}`, kind: 'data', name: app.copperLinkName(l.copper), backup: l.backup,
+                       layerIds: feeds([box.id]), length: len(app, l.copper.ft),
+                       set: (ft) => app.setFiberLink(box, l.key, { copper: l.copper.copper, ft }, null) });
+        }
     }
     for (const e of app.fiberMtpEnds()) {
         const processor = e.end === 'processor';

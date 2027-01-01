@@ -3,9 +3,10 @@ is (assistant-cables.js)."""
 from assistant_schema import CURSOR, LIMIT, SCREENS, WHERE, one_of, text, yes_no
 from assistant_tools import change, read
 
-KINDS = ('data', 'data_snake', 'power_multi', 'power_circuit', 'fiber', 'processor_patch', 'box_patch')
+KINDS = ('data', 'data_snake', 'power_in', 'power_multi', 'power_circuit', 'fiber', 'processor_patch', 'box_patch')
 KIND_WORDS = (
-    'data: a port\'s home run, or its extension where it rides a snake. data_snake: a snake of several ports. '
+    'data: a port\'s home run, its extension where it rides a snake, or the one Cat cable to a breakout box. '
+    'data_snake: a snake of several ports. power_in: the cable that feeds a distro. '
     'power_multi: a multi\'s home run from its distro. power_circuit: a circuit\'s own cable. fiber: a fiber cable or a '
     'Cat snake from a processor to breakout boxes. processor_patch and box_patch: the short patch cables between an MTP '
     'breakout and the processor, or the breakout box.')

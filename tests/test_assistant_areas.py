@@ -120,7 +120,9 @@ def test_what_it_will_not_take(page, a, fiber):
 
 def test_data_and_power_cables(page, a, wall):
     kinds = {c['kind'] for c in a.call('list_cables', limit=200)['cables']}
-    assert {'data', 'power_multi', 'power_circuit'} <= kinds
+    assert kinds == {'data', 'power_in', 'power_multi', 'power_circuit'}
+    assert a.call('set_cable_lengths', kinds=['power_in'], length='50')['changed'] == 1
+    assert page.evaluate("() => window.app.project.distros[0].feeder") == {'ft': 50}
     assert a.call('set_cable_lengths', kinds=['data'], length='100')['changed'] >= 2
     assert a.call('set_cable_lengths', kinds=['power_multi'], length='75')['changed'] >= 1
     circuits = a.call('set_cable_lengths', kinds=['power_circuit'], screens=['SL 1'], length='10')
@@ -130,11 +132,48 @@ def test_data_and_power_cables(page, a, wall):
     assert {c['length'] for c in now if c['kind'] == 'power_multi'} == {75}
     assert {c['length'] for c in now if c['kind'] == 'power_circuit' and c['screens'] == ['SL 1']} == {10}
     assert {c['length'] for c in now if c['kind'] == 'power_circuit' and c['screens'] == ['SR 1']} == {None}
-    assert len(rig.steps(page)) == 3
+    assert len(rig.steps(page)) == 4
+    server = page.evaluate("() => fetch('/api/project').then(r => r.json())")
+    assert server['distros'][0]['feeder'] == {'ft': 50} and server['layers'][0]['powerCircuitCables']['12']['ft'] == 10
     sheet = a.call('get_pull_sheet')
     assert any(re.match(r"100", str(r['length'])) for r in sheet['rows']) and sheet['unit'] == 'feet'
     where = a.call('get_pull_sheet', part='positions')['rows']
     assert {'SL 1', 'SR 1'} & {r['position'] for r in where}
+
+
+def test_a_length_that_was_not_taken_is_said(page, a, wall):
+    before = rig.steps(page)
+    page.evaluate("() => { window.app.setDistroFeeder = () => false; }")
+    try:
+        assert 'did not take the length on' in a.refused('set_cable_lengths', kinds=['power_in', 'power_multi'], length='61')
+    finally:
+        page.evaluate("() => { delete window.app.setDistroFeeder; }")
+    assert rig.steps(page) == before
+    assert {c['length'] for c in a.call('list_cables', kinds=['power_in', 'power_multi'])['cables']} == {None}
+
+
+def test_a_two_fer_s_home_run_and_its_legs(page, a, wall):
+    page.evaluate("() => { window.app.project.distros[0].twofers = {1: {homeRun: ''}}; window.app._persistDistros(); }")
+    cables = a.call('list_cables', kinds=['power_multi'])['cables']
+    run = [c for c in cables if c['key'] == 'twofer:d1:1']
+    assert len(run) == 1 and len(cables) == len({c['key'] for c in cables}) > 1
+    a.call('set_cable_lengths', cables=['twofer:d1:1'], length='80')
+    assert page.evaluate("() => window.app.project.distros[0].twofers[1].homeRun") == '80'
+    assert {c['key']: c['length'] for c in a.call('list_cables', kinds=['power_multi'])['cables']} \
+        == {c['key']: 80 if c['key'] == 'twofer:d1:1' else None for c in cables}
+
+
+def test_a_single_cat_cable_to_a_box(page, a):
+    rig.reset()
+    # (it comes with its boxes on)
+    box = fiber_plan_rig.build(page, {'procs': [{'name': 'SX', 'device': fiber_plan_rig.SX40}]}, tab=False)['boxes'][0]
+    page.evaluate("""async (b) => { const app = window.app;
+        await app.setFiberLink(app._fiberAllBoxes().find(x => x.box.id === b.id).box, 'p1', {copper: 'Cat6A'}); }""", box)
+    key = f"copper:{box['id']}:p1"
+    assert [(c['key'], c['length']) for c in a.call('list_cables', kinds=['data'])['cables']] == [(key, None)]
+    a.call('set_cable_lengths', cables=[key], length='120')
+    link = [x for x in a.call('list_fiber_links')['links'] if x['box_id'] == box['id'] and x['link'] == 'p1'][0]
+    assert link['length'] == 120 and 'Cat6A' in link['copper']
 
 
 def test_the_cables_of_a_locked_screen_stay(page, a, wall):
