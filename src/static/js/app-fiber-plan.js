@@ -874,7 +874,9 @@ class _FiberPlan {
     // each box's screens are kept (as ids, read back off the show as it is)
     // until something they are read from changes: _fpWithRuns.
     _fpBoxLayers(box, all = false) {
-        if (!box || box.linkHost || typeof this._portOccupants !== 'function') return [];
+        // (a card that is a unit of its own, a QD-S, is drawn with no screens:
+        // its boxes have them. The locked-screen check still reads its ports)
+        if (!box || (box.linkHost && !all) || typeof this._portOccupants !== 'function') return [];
         return this._fpWithRuns((kept) => {
             const layers = (this.project && this.project.layers) || [];
             const key = `${all ? 'all' : 'shown'}:${box.id}`;

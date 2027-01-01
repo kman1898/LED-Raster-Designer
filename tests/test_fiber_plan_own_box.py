@@ -387,6 +387,41 @@ def test_a_locked_screen_refuses_both_ends(page, side):
     assert 'is locked. Unlock it to change it.' in toast(page)
 
 
+def test_a_locked_screen_holds_the_fiber_of_a_unit_that_is_its_own_card(page):
+    """An SQ200 feeds a QD-S, a unit with fiber of its own, and the screen is
+    on a box behind it: the fiber between the two stays as it is."""
+    ids = rig.build(page, {'procs': [{'name': 'SQ', 'device': 'brompton-sq200', 'cards': [{'device': QD, 'boxes': [{'device': 'brompton-xd'}]}]}],
+                           'cables': [{**TAC, 'name': 'TAC A'}]})
+    mode(page, 'duplex')
+    tac, qd = ids['cables'][0], ids['procs'][0]['cards'][0]
+    out = f"{ids['procs'][0]['id']}:{qd}:p1"
+    drag(page, dot(out), bubble(tac))
+    assert both(page, [out, f'{qd}:p1']) == [[tac, [1, 2]]] * 2
+    assert page.evaluate(FEED_JS) == 1
+    name = page.evaluate("""async () => { const l = window.app.project.layers.find(x => x.name.startsWith('FEED'));
+        await fetch(`/api/layer/${l.id}`, {method: 'PUT', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({locked: true})}); l.locked = true;
+        window.app.resetHistory('Fiber Plan test'); return l.name; }""")
+    rig.open_tab(page)
+    was = rig.show(page)
+    want = f'{name} is locked. Unlock it to change it.'
+    for act in ("(c) => window.app._fpDeleteCables([c])", "(c) => window.app._fpUnpatch({kind: 'cable', cable: c, strands: []}, 'fiber')",
+                "(c) => window.app._fpChangeType(c, 'mtp:12')"):
+        hush(page)
+        page.evaluate(act, tac)
+        quiet(page)
+        assert want in toast(page), act
+    hush(page)
+    page.evaluate("([o, c]) => window.app._fpDropOutput(o, window.app.getFiberCable(c), 3)", [out, tac])
+    quiet(page)
+    assert want in toast(page)
+    assert rig.show(page) == was and steps(page) == 0
+    # and the server holds the same line
+    said = page.evaluate("""async (c) => { const r = await fetch(`/api/fiber-cables/${c}`, {method: 'PUT',
+        headers: {'Content-Type': 'application/json'}, body: JSON.stringify({kind: 'mtp', strands: 12})});
+        return [r.status, (await r.json()).error]; }""", tac)
+    assert said == [409, want]
+
+
 # ── every processor with a box on it ─────────────────────────────────────
 
 CVT10 = 'novastar-cvt10'

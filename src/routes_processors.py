@@ -890,6 +890,14 @@ def _settle_mtp_breakouts():
     return report
 
 
+def _fed_by(under, ids):
+    """Whether any port of a screen (`under`, its entry of _under_screens) is
+    on one of these boxes, or on a card that is a unit of its own with fiber
+    links of its own (a QD-S), which carries all of its sockets."""
+    return any(at[0] in ids or any(on and on[0] in ids for on in carried or [])
+               for at, carried in (under or {}).items())
+
+
 def _box_locked(boxes, box_id):
     """The designer's locked message for the locked screens one box
     feeds, '' where none is (the Fiber Plan's rule for a box's links,
@@ -903,10 +911,8 @@ def _box_locked(boxes, box_id):
     under = _under_screens(procs, _sockets_and_boxes(procs),
                            assignment.pins_of(project) or [])
     held = [layer for layer_id, layer in locked.items()
-            if any(on and on[0] == box_id
-                   for carried in (under.get(layer_id)
-                                   or under.get(layer.get('id')) or {}).values()
-                   for on in carried or [])]
+            if _fed_by(under.get(layer_id) or under.get(layer.get('id')),
+                       {box_id})]
     return _locked_layers(held)
 
 
@@ -928,10 +934,7 @@ def _fiber_locked(boxes, cable_id):
     under = _under_screens(procs, _sockets_and_boxes(procs),
                            assignment.pins_of(project) or [])
     held = [layer for layer_id, layer in locked.items()
-            if any(on and on[0] in fed
-                   for carried in (under.get(layer_id)
-                                   or under.get(layer.get('id')) or {}).values()
-                   for on in carried or [])]
+            if _fed_by(under.get(layer_id) or under.get(layer.get('id')), fed)]
     return _locked_layers(held)
 
 
