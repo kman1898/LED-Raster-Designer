@@ -124,14 +124,14 @@ def _reset(pg, ids):
     return snk
 
 
-def _lock(pg, ids):
-    """WALL locked; it is on ports 1-6 of both boxes."""
-    pg.evaluate("""async (id) => {
+def _lock(pg, ids, locked=True):
+    """WALL locked, or not; it is on ports 1-6 of both boxes."""
+    pg.evaluate("""async ([id, locked]) => {
         const wall = window.app.project.layers.find(l => l.id === id);
         await fetch(`/api/layer/${id}`, {method: 'PUT', headers: {'Content-Type': 'application/json'},
-            body: JSON.stringify({locked: true})});
-        wall.locked = true;
-    }""", ids['id'])
+            body: JSON.stringify({locked})});
+        wall.locked = locked;
+    }""", [ids['id'], locked])
     _settle(pg)
 
 
@@ -739,7 +739,9 @@ def _open_sheet(pg, box):
 
 
 def _name_ports(pg, ids, name):
-    """BOX A port 3 and its backup, called `name` by hand."""
+    """BOX A port 3 and its backup, called `name` by hand, with WALL
+    unlocked for it."""
+    _lock(pg, ids, False)
     pg.evaluate("""async ([proc, cards, name]) => {
         for (const c of cards) await fetch(`/api/processors/${proc}/cards/${c}/ports/3`, {
             method: 'PUT', headers: {'Content-Type': 'application/json'},
@@ -747,7 +749,7 @@ def _name_ports(pg, ids, name):
         await window.app.refreshProcessors();
         window.app.renderHardwareDock();
     }""", [ids['procId'], [ids['cardA'], ids['cardB']], name])
-    _settle(pg)
+    _lock(pg, ids)
 
 
 def test_a_locked_screens_ports_keep_their_names(locked):
