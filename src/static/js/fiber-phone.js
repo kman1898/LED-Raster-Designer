@@ -529,7 +529,8 @@ function undoStrand(entry) {
             plog('fiber_phone_undo', { kind: 'strand', cable: entry.cable, strand: entry.strand }, { msg: `Phone: ${inEnglish(said)}` });
         } else {
             S.ownMoves.delete(id);
-            if (res.status === 409 && !res.data.showChanged) {
+            // (a locked screen only holds it back: unlocked, it can be taken back)
+            if (res.status === 409 && !res.data.showChanged && !res.data.locked) {
                 undoRefused(entry, res.data);
             } else {
                 refused(res, 'undo');
