@@ -265,8 +265,9 @@ ON_A_LOCKED_SCREEN = {
     'unpower_boxes': {'screens': ['Roof']},
 }
 # Made from nothing, or naming no screen and nothing a screen is plugged into:
-# a service only adds up what its distros carry.
-ON_NO_SCREEN = {'add_distro', 'add_service', 'update_services', 'delete_services'}
+# a service only adds up what its distros carry, and the order of the distros
+# is how they are listed.
+ON_NO_SCREEN = {'add_distro', 'add_service', 'update_services', 'delete_services', 'order_distros'}
 # It is the one way a lock may change; its own tests are below.
 LOCKS = {'set_screens_locked', 'run_batch'}
 

@@ -100,6 +100,12 @@ TOOLS = [
            distros=DISTROS, set=fields(**SETTINGS),
            updates={'type': 'array', 'minItems': 1, 'maxItems': 200, 'description': 'One entry a distro.',
                     'items': fields('distro', distro=DISTRO, name=NAME, **SETTINGS)}),
+    change('order_distros', 'Put the distros in order',
+           'Put the distros in an order: the one the Power tray, the pull sheet and the binder list them in. Name them '
+           'first to last; the ones left out follow in the order they have. Nothing plugged in moves. Example: '
+           '{"distros": ["SL", "SR", "Roof"]}.',
+           'distros', distros={'type': 'array', 'items': DISTRO, 'minItems': 1, 'maxItems': 200,
+                               'description': 'The distros, first to last, each by its name or its id.'}),
     change('delete_distros', 'Remove distros',
            'Remove distros from the show. Their multis are left on no distro and lose the lengths typed for them. The '
            'person is asked first.',
