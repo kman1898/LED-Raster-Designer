@@ -511,6 +511,8 @@ SAVING
 - FIX: A change made just as the page got its connection to the app back
   stays on the page. Now and then a new screen vanished from the page,
   though the app had stored it, until you reloaded.
+- FIX: A hardware or cable edit made right after an undo can be undone
+  too. On a busy computer, undoing it could change nothing.
 
 v1.7.7 - December 20, 2026
 ----------------------------
