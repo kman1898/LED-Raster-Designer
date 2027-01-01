@@ -499,6 +499,11 @@ class _Assistant {
             return label;
         } catch (err) {
             await this._assistantPutBack(history, index);
+            // What the app itself said on screen tells more than what the
+            // tool then found not done.
+            if (err instanceof Refused && said.length && !said.some(s => err.message.includes(s))) {
+                throw new Refused(`${[...new Set(said)].join(' ')} ${err.message}`);
+            }
             throw err;
         } finally {
             end();

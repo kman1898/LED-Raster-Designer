@@ -54,7 +54,11 @@ home run. Several home runs can ride one snake. A backup port feeds the same run
 time on a multi, or one at a time on a direct output. A multi has a home run; each circuit can have a cable of its own.
 
 **Fiber.** A box's links ride a fiber cable: a TAC (loose ends) or an MTP (one plug at each end, with a breakout and \
-short patch cables at the processor and at the box). One fiber cable can carry many links, each on its own strands.
+short patch cables at the processor and at the box). One fiber cable can carry many links, each on its own strands. A \
+Duplex link takes two strands side by side, a BiDi link one, and patch_fiber puts both ends of a link, the processor's \
+and the box's, on the same strands. auto_patch does every open link at once. A barrel joins one fiber to the next at a \
+location (beach), strand for strand. A link can also be on a Cat cable of its own, or on a channel of a Cat snake. \
+check_fiber lists what is unpatched, doubled, or on bad strands.
 
 **Lengths.** In the show's unit, feet or meters (get_show says which). A cable with no length typed is left off the \
 pull sheet, or says "no length".

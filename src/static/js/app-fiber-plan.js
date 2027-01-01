@@ -6025,9 +6025,9 @@ class _FiberPlan {
 
     // An output let go on a fiber, its box input with it: on strand `at` of
     // it, or on its box (then the strands its link is on already, else the
-    // first free).
-    _fpDropOutput(outId, cable, at = null) {
-        const t = this._fpFor(this._fpTakesOut(outId), cable);
+    // first free). `signal` in place of the toolbar's (_fpTakes).
+    _fpDropOutput(outId, cable, at = null, signal = null) {
+        const t = this._fpFor(this._fpTakesOut(outId, signal), cable);
         if (this._fpSayFiberOnly([t], cable)) return;
         const busy = this._fpBusy(cable, [t]);
         if (at != null && busy.has(at) && this._fpIsSnake(cable)) { this._fpSayChannelTaken(cable, at); return; }
@@ -6191,8 +6191,8 @@ class _FiberPlan {
     }
 
     // A box input let go on a fiber, the same way.
-    _fpDropInput(inId, cable, at = null) {
-        const t = this._fpFor(this._fpTakes(inId), cable);
+    _fpDropInput(inId, cable, at = null, signal = null) {
+        const t = this._fpFor(this._fpTakes(inId, null, signal), cable);
         if (!t.b) return;
         if (this._fpRefuseLocked([t.b.id])) return;
         if (this._fpSayFiberOnly([t], cable)) return;

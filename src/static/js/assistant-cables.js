@@ -112,6 +112,11 @@ function everyCable(ctx) {
     }
     for (const box of byBox.values()) {
         for (const l of app.fiberBoxLinks(box)) {
+            const fan = l.cable && l.cable.kind === 'tac' ? app.fiberLinkExtension(l) : null;
+            if (fan) {
+                out.push({ key: `fan_out:${box.id}:${l.key}`, kind: 'fan_out', name: `${app._fpBoxTitle(box)} ${l.title}`, backup: l.backup,
+                           layerIds: feeds([box.id]), length: len(app, fan.ft), set: (ft) => app.setFiberExtension(box, l.key, { ft }, null) });
+            }
             if (!l.copper) continue;
             out.push({ key: `copper:${box.id}:${l.key}`, kind: 'data', name: app.copperLinkName(l.copper), backup: l.backup,
                        layerIds: feeds([box.id]), length: len(app, l.copper.ft),
@@ -190,34 +195,6 @@ export const tools = {
     list_cables(args, ctx) {
         const unit = ctx.app.cableUnit() === 'm' ? 'meters' : 'feet';
         return { unit, ...ctx.page(picked(ctx, args), args, 'cables', c => said(ctx, c)) };
-    },
-
-    list_fiber_links(args, ctx) {
-        const app = ctx.app;
-        const index = app.fiberLegIndex();
-        const procs = app._processorsResolved || [];
-        const one = args.processor && ctx.find(procs, args.processor, 'processor', p => app._bProcessorTitle(p));
-        const list = app._fiberAllBoxes().filter(b => !one || b.proc.id === one.id)
-            .flatMap(({ box, proc }) => app.fiberBoxLinks(box).map(l => ({ l, box, proc })))
-            .filter(({ l }) => args.without_fiber === undefined || !l.link === args.without_fiber);
-        const ft = (p) => len(app, p && p.ft);
-        return {
-            unit: app.cableUnit() === 'm' ? 'meters' : 'feet',
-            ...ctx.page(list, args, 'links', ({ l, box, proc }) => {
-                const near = app.fiberLinkProcessorPatch(l, index);
-                const far = app.fiberLinkExtension(l);
-                return {
-                    processor: app._bProcessorTitle(proc), box: box.displayTitle || box.name || box.deviceName, box_id: box.id,
-                    link: l.key, title: l.title, ...(l.backup ? { backup: true } : {}),
-                    ...(l.copper ? { copper: app.copperLinkName(l.copper), length: len(app, l.copper.ft) } : {}),
-                    ...(l.cable ? { fiber: l.cable.name || '', fiber_key: `fiber:${l.cable.id}`, type: app.fiberCableTypeText(l.cable),
-                                    strands: (l.link.strands || []).map(Number), length: len(app, l.cable.ft) } : {}),
-                    ...(near ? { processor_patch: ft(near), processor_patch_key: `patch:processor:${box.id}:${l.key}` } : {}),
-                    ...(far && far.mtp ? { box_patch: ft(far), box_patch_key: `patch:box:${box.id}:${l.key}` } : {}),
-                    ...(!l.link ? { no_cable: true } : {}),
-                };
-            }),
-        };
     },
 
     set_cable_lengths(args, ctx) {

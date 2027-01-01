@@ -172,8 +172,8 @@ def test_a_single_cat_cable_to_a_box(page, a):
     key = f"copper:{box['id']}:p1"
     assert [(c['key'], c['length']) for c in a.call('list_cables', kinds=['data'])['cables']] == [(key, None)]
     a.call('set_cable_lengths', cables=[key], length='120')
-    link = [x for x in a.call('list_fiber_links')['links'] if x['box_id'] == box['id'] and x['link'] == 'p1'][0]
-    assert link['length'] == 120 and 'Cat6A' in link['copper']
+    link = [x for x in a.call('list_fiber_links')['links'] if x['id'] == f"{box['id']}:p1"][0]
+    assert link['length'] == 120 and 'Cat6A' in link['cat']
 
 
 def test_the_cables_of_a_locked_screen_stay(page, a, wall):
