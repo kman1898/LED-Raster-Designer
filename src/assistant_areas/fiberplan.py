@@ -7,12 +7,11 @@ UNIT = {**REF, 'description': 'A thing on the plan: its id from get_fiber_plan, 
 
 TOOLS = [
     read('get_fiber_plan', 'See where things stand on the Fiber Plan',
-         'Everything drawn on the Fiber Plan: processors, boxes, fibers, barrels, screens and locations, each with its '
-         'id, name, location, and where it stands: x and y of its top left corner, width and height. x goes right, y '
-         'down. Processors stand on the left, boxes and screens on the right.', limit=LIMIT, cursor=CURSOR),
+         'Everything drawn on the Fiber Plan: processors, boxes, fibers, barrels, screens and locations, each with '
+         'id, name, location, x and y of its top left corner, width and height. x goes right, y down.', limit=LIMIT, cursor=CURSOR),
     change('move_on_fiber_plan', 'Move things on the Fiber Plan',
-           'Put processors, boxes, fibers, barrels, screens or whole locations somewhere else on the drawing, or put a '
-           'processor, box or barrel at a location. Patching does not change.',
+           'Move things on the drawing, or put a processor, box or barrel at a location (beach). Patching does not '
+           'change.',
            'moves',
            moves={'type': 'array', 'minItems': 1, 'maxItems': 300, 'description': 'One entry a thing.', 'items': fields(
                'unit', unit=UNIT, x=number('Its left edge, as in get_fiber_plan.', minimum=-20000, maximum=20000),

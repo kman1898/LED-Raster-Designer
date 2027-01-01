@@ -24,20 +24,17 @@ SET = {
 
 TOOLS = [
     read('list_canvases', 'List the canvases',
-         'Every canvas in the order of the app: id, name, size and Show Look size in pixels, color, place in the work '
-         'area, how many screens it has, and the size that would just fit its screens (fits). active is the one new '
-         'screens go to.'),
+         'Every canvas: id, name, size and Show Look size in pixels, color, place in the work area, how many '
+         'screens, and the size that would just fit them (fits). active is the one new screens go to.'),
     change('add_canvases', 'Add canvases',
-           'Add one or more empty canvases, after the others. The last one added becomes the active canvas. A canvas '
-           'with no size gets the size in the person\'s preferences. Example: canvases: [{"name": "Main", "width": '
-           '3840, "height": 2160}].',
+           'Add empty canvases; the last one becomes active. With no size it gets the person\'s default. Example: '
+           'canvases: [{"name": "Main", "width": 3840, "height": 2160}].',
            'canvases', idempotent=False,
            canvases={'type': 'array', 'minItems': 1, 'maxItems': 50, 'description': 'One entry a canvas.',
                      'items': fields(name=SET['name'], width=SET['width'], height=SET['height'], color=COLOR)}),
     change('update_canvases', 'Change canvases',
-           'Change the name, size, color, place or view of canvases, or hide and show them. fit_screens sizes a canvas '
-           'to its own shown screens, as the Match Screens button does. Send one entry a canvas in `updates`. Example: '
-           'updates: [{"canvas": "Main", "fit_screens": "pixel_map"}].',
+           'Change canvases, one entry each. fit_screens sizes a canvas to its shown screens, as Match Screens does. '
+           'Example: updates: [{"canvas": "Main", "fit_screens": "pixel_map"}].',
            'updates',
            updates={'type': 'array', 'minItems': 1, 'maxItems': 200, 'description': 'One entry a canvas.',
                     'items': fields('canvas', canvas={**REF, 'description': 'The canvas, by its name or its id.'}, **SET,
@@ -48,16 +45,15 @@ TOOLS = [
            'Put the canvases in this order, first to last, as they stand in the app and in the binder. Name every canvas.',
            'canvases', canvases=CANVASES),
     change('duplicate_canvas', 'Duplicate a canvas',
-           'Copy a canvas with all its screens, groups and layers, as Duplicate does in the app. The copies are not '
-           'plugged into anything. The copy becomes the active canvas.',
+           'Copy a canvas with its screens, groups and layers, plugged into nothing. The copy becomes active.',
            'canvas', idempotent=False, canvas={**REF, 'description': 'The canvas, by its name or its id.'},
            name=text('A name for the copy.', minLength=1, maxLength=200)),
     change('delete_canvases', 'Delete canvases',
-           'Delete canvases AND every screen on them. The person is asked in the app first. Refused when a screen on it '
-           'is locked, and for the last canvas. To keep the screens, move them first (move_screens_to_canvas).',
+           'Delete canvases AND every screen on them. Not the last canvas. To keep the screens, move them first '
+           '(move_screens_to_canvas).',
            'canvases', canvases=CANVASES, destructive=True),
     act('set_active_canvas', 'Make a canvas the active one',
-        'Make a canvas the active one in the app: the one the person adds new screens to. It changes nothing in the '
-        'show and is no undo step. Tools take a canvas by name, so this is only for what the person sees.',
+        'Make a canvas the active one in the app, where the person adds screens. Not a change of the show. Tools '
+        'take a canvas by name, so only the person needs it.',
         'canvas', canvas={**REF, 'description': 'The canvas, by its name or its id.'}, idempotent=True),
 ]

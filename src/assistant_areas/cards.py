@@ -8,13 +8,13 @@ OVER = yes_no('true to take a model the screens are over the limits of. Only aft
 LABEL = text('How its ports are named: {name} is its name and # the port number, like "{name}-#". "" goes back to '
              'the usual names.', maxLength=200)
 BACK_LABEL = text('The same for the backup ends of its ports. "" goes back to the usual names.', maxLength=200)
-ROLE = one_of('What a box on a copy output does: backup takes over the same ports if the first box fails, mirror sends '
-              'the same picture to a second matching screen.', 'backup', 'mirror')
+ROLE = one_of('backup takes over the same ports if the first box fails; mirror sends the same picture to a second '
+              'matching screen.', 'backup', 'mirror')
 
 TOOLS = [
     change('add_cards', 'Add cards to a processor',
-           'Put cards in the empty slots of processors that take cards. Example: '
-           '{"add": [{"processor": "SL", "model": "H_20xRJ45"}]}. To change a card for another model use update_cards.',
+           'Put cards in the empty slots of processors. Example: {"add": [{"processor": "SL", "model": '
+           '"H_20xRJ45"}]}. To change a card for another use update_cards.',
            'add', idempotent=False,
            add={'type': 'array', 'minItems': 1, 'maxItems': 100, 'description': 'One entry a card.',
                 'items': fields('processor', 'model',
@@ -22,9 +22,8 @@ TOOLS = [
                                 slot=integer('The slot, 1 is the first. Left out: the first empty one.', minimum=1, maximum=100),
                                 name=text('Its name.', maxLength=200))}),
     change('add_boxes', 'Add breakout boxes',
-           'Put breakout boxes (CVT, XD, RS12 and so on) on the outputs of cards, or of processors with no slots. The '
-           'app puts each on the next free output. Where the maker pairs boxes, the backup box comes with it. '
-           'find_hardware with `fits` lists the boxes a card has room for.',
+           'Put breakout boxes (CVT, XD, RS12 ...) on the next free outputs of cards or processors. Where the maker '
+           'pairs boxes, the backup box comes with it. find_hardware with `fits` lists the ones there is room for.',
            'add', idempotent=False,
            add={'type': 'array', 'minItems': 1, 'maxItems': 100, 'description': 'One entry a box, in order.',
                 'items': fields('on', 'model', on=CARD, model=MODEL, name=text('Its name.', maxLength=200),
@@ -33,9 +32,8 @@ TOOLS = [
                                                    'to the ports of the unit itself.'),
                                 copy_role=ROLE)}),
     change('update_cards', 'Change cards',
-           'Change names, modes, models, port names and redundancy of cards, or of processors with no slots, one entry '
-           'a card. A new model in a slot unplugs every screen port on the old card (the person is asked). A mode with '
-           'fewer ports unplugs the ones it does not have.',
+           'Change cards, or processors with no slots, one entry each. A new model unplugs every screen port on the '
+           'old card (the person is asked); a mode with fewer ports unplugs the ones it does not have.',
            'updates', destructive=True,
            updates={'type': 'array', 'minItems': 1, 'maxItems': 200, 'description': 'One entry a card.',
                     'items': fields(
@@ -44,9 +42,9 @@ TOOLS = [
                                   '"Backup".', minLength=1, maxLength=100),
                         port_names=LABEL, backup_port_names=BACK_LABEL,
                         redundancy=one_of(
-                            'How its ports are backed up, once the processor has redundancy on: another_card (see '
-                            'backup_card), every_other_port (1 backed up by 2, 3 by 4), halves (the first half by the '
-                            'second), by_hand (each port its own pick, with update_ports).',
+                            'How its ports are backed up when the processor has redundancy on: another_card '
+                            '(backup_card), every_other_port (1 by 2, 3 by 4), halves (the first by the second), '
+                            'by_hand (update_ports).',
                             'another_card', 'every_other_port', 'halves', 'by_hand'),
                         backup_card={'type': ['string', 'integer', 'null'], 'maxLength': 300,
                                      'description': 'The card that backs this one up port for port, by name or id. null '
@@ -60,14 +58,14 @@ TOOLS = [
                     'items': fields(
                         'box', box={**REF, 'description': 'The box, by its name or its id.'},
                         name=text('Its name. "" clears it.', maxLength=200), model=MODEL, accept_over_limits=OVER,
-                        inputs=integer('How many of its fiber inputs are used, where a box has the choice. On a switch this is '
-                                       'its uplink: 1 is 10G over one fiber, 2 is 20G over two.', minimum=1, maximum=8),
+                        inputs=integer("How many of its fiber inputs are used, where it has the choice. A switch's "
+                                       "uplink: 1 is 10G, 2 is 20G.", minimum=1, maximum=8),
                         beach={'type': ['string', 'null'], 'maxLength': 200,
                                'description': 'The beach it sits on, one of the show\'s, by its name or its id. null for none.'},
                         port_names=LABEL, backup_port_names=BACK_LABEL, copy_role=ROLE)}),
     change('remove_cards_and_boxes', 'Remove cards and breakout boxes',
-           'Remove cards and breakout boxes. A card goes with its boxes. Every screen port on them comes off. The '
-           'person is asked in the app first. To only unplug the screens, use unplug_ports.',
+           'Remove cards and breakout boxes; a card goes with its boxes, and every screen port on them comes off. To '
+           'only unplug screens use unplug_ports.',
            'units', destructive=True,
            units=refs('Cards and boxes, each by its name or its id.')),
 ]

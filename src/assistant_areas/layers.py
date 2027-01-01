@@ -1,5 +1,5 @@
 """An assistant's tools for text and picture layers (assistant-layers.js)."""
-from assistant_schema import CURSOR, LIMIT, REF, fields, integer, number, one_of, refs, text, yes_no
+from assistant_schema import CURSOR, LIMIT, REF, fields, integer, number, one_of, refs, same_as, text, yes_no
 from assistant_tools import change, read
 
 
@@ -9,6 +9,7 @@ def color(says):
 
 SPOT = {'minimum': -1000000, 'maximum': 1000000}
 WORDS = {'maxLength': 10000}
+TABS = ('pixel_map', 'cabinet_id', 'show_look', 'data', 'power')
 LAYERS = refs('Text and picture layers, each by its name or its id.')
 NAME = text('Its name in the Screens list.', minLength=1, maxLength=200)
 COMMON = {
@@ -22,8 +23,8 @@ COMMON = {
 }
 TEXT = {
     'text': text('The words on every tab; a new line is a new line.', **WORDS),
-    'text_on': fields(**{t: text('Words for this tab alone. Empty: the same as the others again.', **WORDS)
-                         for t in ('pixel_map', 'cabinet_id', 'show_look', 'data', 'power')}),
+    'text_on': {**fields(**{t: {'type': 'string', **WORDS} for t in TABS}),
+                'description': 'Words for one tab alone. Empty: the same as the others again.'},
     'font_size': integer('Size of the letters in pixels.', minimum=1, maximum=2000), 'font_color': color('Color of the letters'),
     'bold': yes_no('Bold.'), 'italic': yes_no('Italic.'), 'underline': yes_no('Underlined.'),
     'align': one_of('Where the lines sit in the box.', 'left', 'center', 'right'),
@@ -37,7 +38,7 @@ TEXT = {
         'primary_ports': 'How many data ports.', 'backup_ports': 'How many backup ports.', 'circuits': 'How many circuits.',
         'single_phase': 'The single-phase load.', 'three_phase': 'The three-phase load.'}.items()}),
     'adds_count': one_of('What those figures count.', 'canvas', 'project', 'both'),
-    'shows_on': fields(**{t: yes_no('Drawn on this tab.') for t in ('pixel_map', 'cabinet_id', 'show_look', 'data', 'power')}),
+    'shows_on': {**fields(**{t: {'type': 'boolean'} for t in TABS}), 'description': 'The tabs it is drawn on.'},
 }
 PICTURE = {
     'scale': integer('Percent of its own size.', minimum=10, maximum=500), 'opacity': integer('Percent.', minimum=0, maximum=100),
@@ -52,20 +53,19 @@ TOOLS = [
          'The text and picture layers of the show, with every setting update_layers takes. Screens are in list_screens.',
          limit=LIMIT, cursor=CURSOR),
     change('add_text', 'Add text layers',
-           'Add text to the drawings: a title, a note, or figures the app keeps up to date (adds). Example: texts: [{"name": '
-           '"Title", "text": "Main stage", "font_size": 60, "x": 0, "y": 0}]. Without canvas it goes on the active one.',
+           'Add text to the drawings: a title, a note, or figures the app keeps up to date (adds). Example: texts: '
+           '[{"name": "Title", "text": "Main stage", "font_size": 60, "x": 0, "y": 0}]. Without canvas, on the '
+           'active one.',
            'texts', idempotent=False, texts={'type': 'array', 'minItems': 1, 'maxItems': 50, 'description': 'One entry a text.',
-                                             'items': fields(**COMMON, **TEXT)}),
+                                             'items': same_as(fields(**COMMON, **TEXT), 'update_layers, in set and text,')}),
     change('update_layers', 'Change text and picture layers',
-           'Change text or picture layers: all of them get the same settings. Send settings for both in `set`, those of '
-           'texts in `text` and those of pictures in `picture`. The person adds pictures in the app (Add, Image); a tool '
-           'cannot read files from the computer.',
+           'Change text or picture layers, the same settings on all: `set` for both, `text` for texts, `picture` for '
+           'pictures. Only the person can add pictures (Add, Image).',
            'layers', layers=LAYERS, set=fields(**COMMON), text=fields(**TEXT), picture=fields(**PICTURE)),
     change('duplicate_layers', 'Duplicate text and picture layers',
-           'Copy text or picture layers with all their settings, each 50 pixels right and down as in the app. Use '
-           'update_layers on the copies to place them.',
+           'Copy text or picture layers, each 50 pixels right and down. Place them with update_layers.',
            'layers', layers=LAYERS, idempotent=False),
     change('delete_layers', 'Delete text and picture layers',
-           'Delete text or picture layers. The person is asked in the app first. A show keeps at least one layer.',
+           'Delete text or picture layers. A show keeps at least one layer.',
            'layers', layers=LAYERS, destructive=True),
 ]

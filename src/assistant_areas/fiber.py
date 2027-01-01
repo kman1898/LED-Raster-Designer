@@ -18,26 +18,23 @@ STRAND_LIST = {'type': 'array', 'minItems': 1, 'maxItems': 288, 'items': STRAND}
 
 TOOLS = [
     read('list_fibers', 'List the fibers',
-         'Every fiber cable and Cat snake of the show: id, name, type, strands, ends, polarity, length, how many strands '
-         'are free, which are bad, and its route. with_strands adds what each strand in use carries.',
+         'Every fiber cable and Cat snake: id, name, type, strands, ends, polarity, length, free and bad strands, '
+         'route. with_strands adds what each strand carries.',
          fibers=refs('Only these fibers, each by its name or its id.'),
          with_strands=yes_no('true: also what is on each strand, and its color.'), limit=LIMIT, cursor=CURSOR),
     read('check_fiber', 'Check the fiber',
-         'What is missing or wrong in the fiber plan, one entry each: links with no cable, a link whose two ends are on '
-         'different strands, strands with two links on them, links on a bad strand, barrels with nothing on from them, '
-         'and Cat cables past their length. Empty is good. Changes nothing.', limit=LIMIT, cursor=CURSOR),
+         'What is wrong in the fiber plan: links with no cable, two ends on different strands, strands with two '
+         'links, bad strands in use, barrels that go nowhere, and Cat cables too long. Empty is good.', limit=LIMIT, cursor=CURSOR),
     change('add_fibers', 'Add fibers',
-           'Add fiber cables or Cat snakes. Nothing is patched to them yet: patch_fiber does that. With no name each '
-           'takes the next one of its kind (TAC B, MTP A). Example: {"add": [{"type": "tac", "strands": 12, "length": '
-           '"300"}]}.',
+           'Add fiber cables or Cat snakes, with nothing patched to them (patch_fiber). With no name each takes the '
+           'next one (TAC B). Example: {"add": [{"type": "tac", "strands": 12, "length": "300"}]}.',
            'add', idempotent=False,
            add={'type': 'array', 'minItems': 1, 'maxItems': 100, 'description': 'One entry a fiber.', 'items': fields(
                'type', type=one_of('What it is.', 'tac', 'mtp', 'opticalcon-duo', 'opticalcon-quad', 'cat-snake'),
                strands=STRANDS, name=NAME, length=LENGTH, ends=ENDS, polarity=POLARITY, labels=LABELS, cat=CAT)}),
     change('update_fibers', 'Change fibers',
-           'Change fibers: name, type, strands, length, ends, polarity, strand labels and names, and what the MTP breakout '
-           'at each end of an MTP turns it into. Links stay on their strands. The lengths of patch cables and fan-outs are '
-           'set with set_cable_lengths.',
+           'Change fibers, one entry each. Links stay on their strands. Lengths of patch cables and fan-outs: '
+           'set_cable_lengths.',
            'updates',
            updates={'type': 'array', 'minItems': 1, 'maxItems': 200, 'description': 'One entry a fiber.', 'items': fields(
                'fiber', fiber=FIBER, name=NAME, type=TYPE, strands=STRANDS, length=LENGTH, ends=ENDS, polarity=POLARITY,
@@ -49,15 +46,14 @@ TOOLS = [
                              'items': fields('strand', 'name', strand=STRAND,
                                              name=text('Its name. "" goes back to its color or number.', maxLength=100))})}),
     change('duplicate_fibers', 'Duplicate fibers',
-           'Make copies of fibers: same type, strands, ends and length, the next names, nothing patched to them.',
+           'Copy fibers, with the next names and nothing patched to them.',
            'fibers', idempotent=False, fibers=refs('The fibers to copy, each by its name or its id.'),
            copies=integer('How many of each (default 1).', minimum=1, maximum=50)),
     change('delete_fibers', 'Delete fibers',
-           'Delete fiber cables and Cat snakes. Every link on them is unpatched. The person is asked in the app first.',
+           'Delete fiber cables and Cat snakes. Every link on them is unpatched.',
            'fibers', destructive=True, fibers=refs('The fibers, each by its name or its id.')),
     change('mark_strands', 'Mark strands bad or good',
-           'Mark strands of a fiber bad, or good again. A link on a strand marked bad moves to good ones by itself where '
-           'there are any; list_fibers with_strands says where it went.',
+           'Mark strands of a fiber bad, or good again. A link on a bad one moves to good ones where there are any.',
            'fiber', 'strands', 'bad', fiber=FIBER, strands={**STRAND_LIST, 'description': 'The strands.'},
            bad=yes_no('true marks them bad, false good again.')),
     change('swap_strands', 'Swap or move strands',

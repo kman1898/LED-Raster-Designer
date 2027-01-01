@@ -58,27 +58,25 @@ TOOLS = [
          'and where their labels were moved to.',
          screens=SCREENS, where=WHERE, limit=LIMIT, cursor=CURSOR),
     change('set_looks', 'Change how screens are drawn',
-           'Set the names, labels, colors, cabinet grid, gradient and cabinet numbers of screens. Send only what should '
-           'change. Examples: pixel_map: {"weight": true, "label_size": 40}; fill: {"color1": "#203040", "color2": '
-           '"#405060"}; cabinet_id: {"number_style": "A1 B1 C1"}. The colors and labels of cables are on the Data and '
-           'Power tabs and are not set here.',
+           'Set the names, labels, colors, cabinet grid, gradient and cabinet numbers of screens. Examples: '
+           'pixel_map: {"weight": true, "label_size": 40}; fill: {"color1": "#203040", "color2": "#405060"}; '
+           'cabinet_id: {"number_style": "A1 B1 C1"}. For cables use set_data_look and set_screen_power.',
            screens=SCREENS, where=WHERE, pixel_map=PIXEL_MAP, fill=FILL, cabinet_id=CABINET_ID, show_look=SHOW_LOOK,
            header_footer=HEADER_FOOTER),
     change('place_labels', 'Move the names and labels of screens',
-           'Move a screen\'s name or labels away from where the app puts them, or send them back. x and y are pixels right '
-           'and down from that place, in the screen\'s own frame. Where a group shows one name for the whole wall, that '
-           'name moves.',
+           "Move a screen's name or labels x pixels right and y down from where the app puts them, or back (reset). "
+           "A group's one name moves for the whole wall.",
            'tab', screens=SCREENS, where=WHERE, tab=TAB,
            what=one_of('name (the default): the screen\'s name. lines: the lines under it. info: the line of figures at the '
                        'foot, on the Pixel Map.', 'name', 'lines', 'info'),
            x=number('Pixels right.', minimum=-100000, maximum=100000), y=number('Pixels down.', minimum=-100000, maximum=100000),
            reset=yes_no('true: back to where the app puts it, in place of x and y.')),
     change('reset_show_look', 'Show Look back to the Pixel Map',
-           'Put screens in the Show Look back where the Pixel Map has them: same place, turn and canvas. Their canvas\'s '
-           'Show Look size goes back too. From then on they follow the Pixel Map.',
+           'Put screens in the Show Look back where the Pixel Map has them, with their turn, canvas and canvas size. '
+           'From then on they follow it.',
            screens=SCREENS, where=WHERE),
     act('set_cabinet_id_layout', 'Cabinet ID as hung or as on the Pixel Map',
-        'Draw the whole Cabinet ID tab as the screens hang in the Show Look, or as the Pixel Map has them. One setting for '
-        'the whole show, and no undo step.',
+        'Draw the Cabinet ID tab as the screens hang in the Show Look, or as on the Pixel Map. For the whole show; '
+        'no undo step.',
         'layout', layout=one_of('Which layout.', 'pixel_map', 'show_look'), idempotent=True),
 ]

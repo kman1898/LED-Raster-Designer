@@ -5,15 +5,14 @@ from assistant_tools import change, read
 
 TOOLS = [
     read('get_swap_list', 'Read the swap list',
-         'The modules marked on the IDM Locator tab, as its swap list shows them: what is still to swap in the order the '
-         'crew walks it, then what is swapped, and how many modules a cabinet of each screen has. Cabinet and module '
-         'columns count from the left and rows from the top, both seen from the front; cabinet and module are the '
-         'names printed there.',
+         'The modules marked on the IDM Locator tab: what is still to swap in walking order, then what is swapped, '
+         'and the modules in a cabinet of each screen. Columns and rows count from the top left, seen from the '
+         'front.',
          screens=SCREENS, where=WHERE, show=one_of('Only these. Without it, both.', 'to_swap', 'swapped'), limit=LIMIT, cursor=CURSOR),
     change('mark_modules', 'Mark modules',
-           'Mark bad modules of one screen on the IDM Locator tab, take marks off, or check modules off as swapped. '
-           'Without module_column and module_row, every module of the cabinet. Example: screen: "Main", mark: "color", '
-           'modules: [{"column": 3, "row": 2, "module_column": 1, "module_row": 2}].',
+           'Mark bad modules of one screen, take marks off, or check them off as swapped. Without module_column and '
+           'module_row, every module of the cabinet. Example: screen: "Main", mark: "color", modules: [{"column": 3, '
+           '"row": 2, "module_column": 1, "module_row": 2}].',
            'screen', 'mark', 'modules', screen={**REF, 'description': 'The screen, by its name or its id.'},
            mark=one_of('color: a filled mark. x: a cross. none: take the mark off. swapped: check it off the list. '
                        'not_swapped: back on the list.', 'color', 'x', 'none', 'swapped', 'not_swapped'),
@@ -24,8 +23,8 @@ TOOLS = [
                                     module_column=integer('The module in it, from the left.', minimum=1),
                                     module_row=integer('The module in it, from the top.', minimum=1))}),
     change('set_modules', 'Set the modules of a cabinet',
-           'How many modules the cabinets of screens have, for the IDM Locator. A change clears the marks of those '
-           'screens, and then the person is asked first.',
+           'How many modules a cabinet has, for the IDM Locator. A change clears the marks of those screens (the '
+           'person is asked).',
            screens=SCREENS, where=WHERE, across=integer('Modules side by side.', minimum=1, maximum=64),
            down=integer('Modules one above another.', minimum=1, maximum=64)),
     change('clear_marks', 'Clear the marks',

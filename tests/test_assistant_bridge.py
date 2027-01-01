@@ -55,6 +55,41 @@ def test_every_tool_is_well_made():
         assert not re.search('[–—]|colour|centre|grey|metres|cancelled', text), t.name
 
 
+def test_the_list_is_short_and_says_every_field():
+    """A program reads the whole list into every conversation. It is given
+    the fields in few words (assistant_schema.brief), but each by its name."""
+    def names(schema):
+        for k, sub in (schema.get('properties') or {}).items():
+            yield k
+            yield from names(sub)
+        yield from names(schema['items']) if 'items' in schema else ()
+
+    def told(schema):
+        return set(names(schema)) | set(re.findall(r'\w+', json.dumps(schema, ensure_ascii=False)))
+    size = 0
+    for t in assistant_tools.all_tools().values():
+        short = t.listed()
+        deep = {n for sub in t.input['properties'].values() if 'same_as' not in json.dumps(sub) for n in names(sub)}
+        assert set(t.input['properties']) == set(short['inputSchema']['properties']), t.name
+        assert deep <= told(short['inputSchema']), (t.name, deep - told(short['inputSchema']))
+        assert short['inputSchema'].get('required') == t.input.get('required'), t.name
+        for name in re.findall(r'"description": "(?:[^"]* )?([a-z]+_[a-z_]+)(?:, in [a-z ]+,)? has these fields', json.dumps(short)):
+            assert assistant_tools.find(name), (t.name, name)
+        size += len(json.dumps({k: short[k] for k in ('name', 'description', 'inputSchema')}, ensure_ascii=False,
+                               separators=(',', ':')).encode())
+    # About 4 bytes a token. Longer than this, cut words before adding any.
+    assert size < 155000, size
+
+
+def test_what_the_list_leaves_out_the_instructions_say():
+    import assistant_guide
+    for word in (*assistant_schema.WHERE['properties'], 'where', 'dry_run', 'cursor', 'limit', 'refused', 'step', 'its id'):
+        assert word in assistant_guide.INSTRUCTIONS, word
+    assert len(assistant_guide.INSTRUCTIONS) < 2000        # some programs cut them off there
+    cables = assistant_tools.find('list_cables').input['properties']['kinds']['items']['enum']
+    assert all(f'{k}:' in assistant_guide.GUIDE or f'{k} and' in assistant_guide.GUIDE for k in cables)
+
+
 def test_only_one_tool_can_unlock():
     """No other tool has a word for it: no force, no unlock, no locked to
     set (a filter may ask for the locked ones)."""

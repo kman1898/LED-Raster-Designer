@@ -47,54 +47,42 @@ CALLS_A_MINUTE = 600
 
 class Tool:
     def __init__(self, name, title, description, takes, kind, *, batch=None,
-                 idempotent=None, destructive=False, seconds=CALL_S, run=None, output=None):
+                 idempotent=None, destructive=False, seconds=CALL_S, run=None):
         self.name, self.title, self.description = name, title, description
         self.input, self.kind = takes, kind
         # what changes the show may be a step of a batch; what cannot be
         # undone may not
         self.batch = kind != ACT if batch is None else batch
         self.idempotent = kind == READ if idempotent is None else idempotent
-        self.destructive, self.seconds, self.run, self.output = destructive, seconds, run, output
+        self.destructive, self.seconds, self.run = destructive, seconds, run
         self.area = None
 
     def listed(self):
-        out = {'name': self.name, 'title': self.title, 'description': self.description,
-               'inputSchema': self.input,
-               'annotations': {'title': self.title, 'readOnlyHint': self.kind == READ,
-                               'destructiveHint': self.destructive,
-                               'idempotentHint': self.idempotent, 'openWorldHint': False}}
-        if self.output:
-            out['outputSchema'] = self.output
-        return out
+        """The tool as tools/list has it: what a program needs to pick it and
+        call it, and nothing it would take for granted (a hint left out has
+        the protocol's own default)."""
+        hints = {'readOnlyHint': self.kind == READ, 'openWorldHint': False}
+        if self.kind != READ:
+            hints['destructiveHint'] = self.destructive
+            if self.idempotent:
+                hints['idempotentHint'] = True
+        return {'name': self.name, 'title': self.title, 'description': self.description,
+                'inputSchema': schema.brief(self.input), 'annotations': hints}
 
 
-# What every change answers with.
-CHANGED = {
-    'type': 'object',
-    'properties': {
-        'changed': {'type': 'integer', 'description': 'How many things changed (or would, with dry_run).'},
-        'items': {'type': 'array', 'description': 'What changed: the first ones.'},
-        'refused': {'type': 'array', 'description': 'What was left as it is, and why.'},
-        'step': {'type': ['string', 'null'], 'description': 'The undo step it made; null when nothing changed.'},
-        'dry_run': {'type': 'boolean', 'description': 'true when nothing was changed on purpose.'},
-    },
-    'required': ['changed', 'items', 'refused', 'step', 'dry_run'],
-}
-
-
-def read(name, title, description, /, *required, seconds=CALL_S, run=None, output=None, batch=None, **takes):
+def read(name, title, description, /, *required, seconds=CALL_S, run=None, batch=None, **takes):
     """A tool that only looks."""
     return Tool(name, title, description, schema.fields(*required, **takes), READ,
-                seconds=seconds, run=run, output=output, batch=batch)
+                seconds=seconds, run=run, batch=batch)
 
 
 def change(name, title, description, /, *required, destructive=False, idempotent=True, batch=None,
            seconds=CALL_S, **takes):
     """A tool that changes the show: dry_run is on every one of them, and
-    its answer has the same shape as every other's (CHANGED)."""
+    its answer has the same shape as every other's (the instructions say it)."""
     return Tool(name, title, description, schema.fields(*required, **takes, dry_run=schema.DRY_RUN),
                 CHANGE, destructive=destructive, idempotent=idempotent, batch=batch,
-                seconds=seconds, output=CHANGED)
+                seconds=seconds)
 
 
 def act(name, title, description, /, *required, destructive=False, idempotent=False,

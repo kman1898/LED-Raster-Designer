@@ -1,6 +1,6 @@
 """An assistant's tools for the other signals on the show's fiber
 (assistant-signals.js)."""
-from assistant_schema import CURSOR, LIMIT, REF, fields, integer, one_of, refs, text
+from assistant_schema import CURSOR, LIMIT, REF, fields, integer, one_of, refs, same_as, text
 from assistant_tools import change, read
 
 TYPES = ('sdi', 'sdi-12g', 'sdi-3g', 'sdi-trx', 'sfp', 'sfp-bidi', 'qsfp', 'network', 'dante', 'madi', 'audio', 'intercom',
@@ -19,12 +19,12 @@ RUN = {'type': 'array', 'minItems': 1, 'maxItems': 20, 'description': 'The fiber
 
 TOOLS = [
     read('list_signals', 'List the signals',
-         'Other signals on the show\'s fiber than the LED links: a camera, SDI, a network line, an intercom. Each with its '
-         'type, strands, where it starts and ends, and the fibers it runs on.', limit=LIMIT, cursor=CURSOR),
+         "Signals on the show's fiber other than the LED links (a camera, SDI, network, intercom): type, strands, "
+         "start, end, and the fibers they run on.", limit=LIMIT, cursor=CURSOR),
     change('add_signals', 'Add signals',
-           'Put other signals on the show\'s fiber. They take strands, so Auto patch leaves those alone, and the binder '
-           'and the strand lists show them. Example: {"add": [{"type": "sdi", "name": "Cam 1", "from": {"at": "FOH"}, '
-           '"to": {"at": "Stage Left"}, "run": [{"fiber": "TAC B"}]}]}.',
+           'Put other signals on the show\'s fiber. Auto patch leaves their strands alone. Example: {"add": [{"type": '
+           '"sdi", "name": "Cam 1", "from": {"at": "FOH"}, "to": {"at": "Stage Left"}, "run": [{"fiber": "TAC '
+           'B"}]}]}.',
            'add', idempotent=False,
            add={'type': 'array', 'minItems': 1, 'maxItems': 100, 'description': 'One entry a signal.', 'items': fields(
                'type', 'from', 'to', type=TYPE, name=NAME, count=COUNT, to=SPOT, run=RUN,
@@ -33,8 +33,8 @@ TOOLS = [
            'Change a signal\'s name, type, strands, ends or fibers.', 'updates',
            updates={'type': 'array', 'minItems': 1, 'maxItems': 100, 'description': 'One entry a signal.', 'items': fields(
                'signal', signal={**REF, 'description': 'The signal, by its name or its id.'}, type=TYPE, name=NAME, count=COUNT,
-               to=SPOT, run=RUN, **{'from': SPOT})}),
+               to=same_as(SPOT, 'add_signals'), run=RUN, **{'from': same_as(SPOT, 'add_signals')})}),
     change('delete_signals', 'Delete signals',
-           'Delete signals. The person is asked in the app first.', 'signals', destructive=True,
+           'Delete signals from the show. The strands they were on are free again.', 'signals', destructive=True,
            signals=refs('The signals, each by its name or its id.')),
 ]

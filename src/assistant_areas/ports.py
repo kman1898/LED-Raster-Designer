@@ -10,20 +10,17 @@ OWN = integer('The screen\'s own port number, 1 is its first run.', minimum=1, m
 
 TOOLS = [
     read('list_ports', 'List the ports',
-         'The ports on the processors, cards and breakout boxes: number, name, the screens and runs each one feeds, its '
-         'load in percent of what it can carry, its backup or what it backs up, and its snake. For what one screen needs '
-         'and where its ports are, use get_screen_data.',
+         "The ports of processors, cards and breakout boxes: number, name, the screens it feeds, its load in "
+         "percent, its backup, its snake. For one screen's ports use get_screen_data.",
          on=refs('Only the ports of these processors, cards and boxes, each by its name or its id.'),
          screens={**SCREENS, 'description': 'Only the ports that feed these screens, by name or id.'},
          where={**WHERE, 'description': 'Only the ports that feed the screens this takes.'},
-         show=one_of('free: only the ones nothing is on. used: only the ones something is on. over: only the ones with '
-                     'more on them than they can carry.', 'free', 'used', 'over'),
+         show=one_of('free: nothing on them. used: something is. over: more than they can carry.', 'free', 'used', 'over'),
          limit=LIMIT, cursor=CURSOR),
     change('patch_ports', 'Plug screens into ports',
-           'Plug the ports of screens into ports of the processors. To fill: `screens` (or `where`) and `to`, the units to '
-           'use in order; each screen\'s unplugged ports take the lowest free ports there, screen by screen. To place '
-           'single ports: `patches`. A port with something on it is refused unless share is true. On a unit in Copy mode, '
-           'a second screen dropped on it becomes a mirror of the first.',
+           'Plug screens into ports. To fill: `screens` (or `where`) and `to`, the units to use in order; unplugged '
+           'ports take the lowest free ones. To place single ports: `patches`. A port in use is refused unless share '
+           'is true. On a unit in Copy mode a second screen on a port mirrors the first.',
            screens=SCREENS, where=WHERE, to=refs('With screens or where: the processors, cards or boxes to fill, in order.'),
            patches={'type': 'array', 'minItems': 1, 'maxItems': 1000, 'description': 'One entry a port.',
                     'items': fields('screen', 'screen_port', 'on', 'port',
@@ -33,9 +30,8 @@ TOOLS = [
                                                  'two runs on one port.'))},
            seconds=120.0),
     change('unplug_ports', 'Unplug screens from ports',
-           'Take screen ports off the processors. Name the `screens` (or `where`), whole units (`on`), or single ports '
-           '(`ports`). The screens and the processors stay. A locked screen stays plugged in. A snake with no port left '
-           'in use goes too, and the answer names it.',
+           'Unplug `screens` (or `where`), whole units (`on`), or single ports (`ports`). A locked screen stays '
+           'plugged in. A snake with no port left goes too, and the answer names it.',
            destructive=True, screens=SCREENS, where=WHERE,
            screen_ports={'type': 'array', 'minItems': 1, 'maxItems': 1000, 'items': OWN,
                          'description': 'With screens or where: only these of each screen\'s own port numbers.'},
@@ -44,8 +40,8 @@ TOOLS = [
                   'items': fields('on', 'ports', on=UNIT,
                                   ports={'type': 'array', 'minItems': 1, 'maxItems': 1000, 'items': PORT})}),
     change('update_ports', 'Change ports',
-           'Change names, the backup port and where a port plugs in, one entry a port. A backup is picked port by port '
-           'only on a card set to redundancy by_hand (update_cards).',
+           'Change the name, the backup or the place of ports, one entry each. A backup is picked port by port only '
+           'on a card set to by_hand (update_cards).',
            'updates',
            updates={'type': 'array', 'minItems': 1, 'maxItems': 1000, 'description': 'One entry a port.',
                     'items': fields(

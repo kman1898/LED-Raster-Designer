@@ -13,12 +13,12 @@ CONNECTOR = text('The connector, like "etherCON" or "Cat6". "" follows the ports
 
 TOOLS = [
     read('list_snakes', 'List the snakes',
-         'The data snakes: several home runs in one cable. Name, the ports that ride each one, connector and length. Set '
-         'the length with set_cable_lengths.',
+         'The data snakes, several home runs in one cable: name, ports, connector and length (set_cable_lengths sets '
+         'it).',
          limit=LIMIT, cursor=CURSOR),
     change('make_snakes', 'Make snakes',
-           'Put ports on a new snake, or on one that is there. A port is on one snake at most, so it leaves the one it was '
-           'on. Example: {"snakes": [{"ports": [{"on": "SR", "ports": [1, 2, 3, 4]}], "name": "A"}]}.',
+           'Put ports on a new snake, or on one that is there; a port leaves the one it was on. Example: {"snakes": '
+           '[{"ports": [{"on": "SR", "ports": [1, 2, 3, 4]}], "name": "A"}]}.',
            'snakes', idempotent=False,
            snakes={'type': 'array', 'minItems': 1, 'maxItems': 100, 'description': 'One entry a snake.',
                    'items': fields('ports', ports=PORTS, name=text('Its name. Left out: the next letter.', maxLength=200),
@@ -33,7 +33,7 @@ TOOLS = [
                                     combine_into={**REF, 'description': 'The snake its ports go on, by name or id. This one is '
                                                                         'then gone.'})}),
     change('unsnake', 'Take ports off their snakes',
-           'Take ports off their snakes, or take whole snakes away (the person is asked). The ports stay plugged in, each '
-           'with its own home run again.',
+           'Take ports off their snakes, or whole snakes away. The ports stay plugged in, each with its own home '
+           'run.',
            destructive=True, snakes=refs('Whole snakes, each by its name or its id.'), ports=PORTS),
 ]

@@ -18,13 +18,13 @@ def spot(says):
 
 TOOLS = [
     read('get_3d_positions', 'Read 3D positions',
-         'Where screens stand on the 3D stage: meters to the middle of the bottom edge, and pitch, yaw and roll in degrees. '
-         'A group stands as one wall, so its figures are the whole group\'s, and each of its screens has its own beside them.',
+         "Where screens stand on the 3D stage: meters to the middle of the bottom edge, and pitch, yaw and roll in "
+         "degrees. For a group, the whole wall's figures and each screen's.",
          screens=SCREENS, where=WHERE, limit=LIMIT, cursor=CURSOR),
     change('place_in_3d', 'Place screens on the 3D stage',
-           'Put screens at a place on the 3D stage (set), move them from where they are (move), or send them back to where '
-           'the Show Look has them (reset). A group moves and turns as one wall. Only the 3D tab changes: the Pixel Map and '
-           'the Show Look stay. Example: screens: ["SL"], set: {"x_m": -4.5, "yaw": 30}.',
+           'Put screens somewhere on the 3D stage (set), move them (move), or send them back to where the Show Look '
+           'has them (reset). A group moves as one wall. Only the 3D tab changes. Example: screens: ["SL"], set: '
+           '{"x_m": -4.5, "yaw": 30}.',
            screens=SCREENS, where=WHERE, set=spot(''), move=spot('By how much. '),
            reset=one_of('position, rotation, or all of it.', 'position', 'rotation', 'all'),
            out_of_group=yes_no('true: a screen of a group moves on its own, and the group stays.')),

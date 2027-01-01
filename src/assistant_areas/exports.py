@@ -3,14 +3,13 @@ from assistant_schema import SCREENS, WHERE, integer, one_of, refs, text, yes_no
 from assistant_tools import act
 
 NAME = text('What the file is called before its ending (default the show\'s name). Not a folder.', minLength=1, maxLength=120)
-WHERE_IT_GOES = ('It goes into the folder this show is exported to, and no other can be picked. Before a file there is '
-                 'written over the person is asked in the app. Answers with the file names.')
+WHERE_IT_GOES = ('It goes into the folder this show is exported to. The person is asked before a file there is '
+                 'written over.')
 
 TOOLS = [
     act('export_files', 'Export the paperwork',
-        'Save one of the show\'s files: the pull sheet (a workbook), the binder (a PDF, as set_binder has it), the cable '
-        'labels (a PDF, or the list of them as a spreadsheet), the 3D model with its textures, or the mapping file of the '
-        'canvases. ' + WHERE_IT_GOES, 'what', seconds=180.0,
+        "Save one of the show's files: the pull sheet (a workbook), the binder (a PDF), the cable labels (a PDF or a "
+        "spreadsheet), the 3D model, or the mapping file of the canvases. " + WHERE_IT_GOES, 'what', seconds=180.0,
         what=one_of('What to save.', 'pull_sheet', 'binder', 'cable_labels', 'cable_labels_sheet', 'obj', 'resolume-xml'),
         name=NAME),
     act('export_pictures', 'Export pictures',

@@ -8,12 +8,18 @@ that says anything else is a mistake in the tool (check_schema, the tests).
 
 The pieces most tools share are below: naming screens, the `where` filter,
 dry_run, and a list's pages.
+
+A program reads every tool into every conversation, so what it is given is
+the schema in few words (brief): the shared pieces are explained once, in
+the instructions (assistant_guide.py), and the limits are left for the
+error that names them. A call is always held to the whole schema.
 """
 import json
+import re
 
 _KNOWN = {'type', 'enum', 'properties', 'required', 'additionalProperties', 'items', 'minItems',
           'maxItems', 'minimum', 'maximum', 'minLength', 'maxLength', 'anyOf', 'description',
-          'title', 'default', 'examples'}
+          'title', 'default', 'examples', 'same_as'}
 _TYPES = {
     'string': lambda v: isinstance(v, str),
     'boolean': lambda v: isinstance(v, bool),
@@ -178,3 +184,79 @@ WHERE = {**fields(
 LIMIT = integer('How many to answer with (default 50).', minimum=1, maximum=500)
 CURSOR = text('next_cursor from the answer before, for the next page.', minLength=1, maxLength=40)
 DRY_RUN = yes_no('true: change nothing, only say what would change.')
+
+# ── In few words ──────────────────────────────────────────────────────────
+
+# The pieces above as a program is given them. What they mean is said once,
+# in the instructions.
+_SHORT = [
+    (WHERE, {'type': 'object', 'description': 'Filter: {name, group, canvas, processor, distro, locked, visible}'}),
+    (LIMIT, {'type': 'integer'}), (CURSOR, {'type': 'string'}), (DRY_RUN, {'type': 'boolean'}),
+    (SCREENS, {'type': 'array', 'items': {'type': 'string'}}),
+]
+# What a call is held to without the schema saying so first.
+_UNSAID = ('additionalProperties', 'minLength', 'maxLength', 'minItems', 'maxItems', 'same_as')
+# The instructions say it of everything.
+_BY_NAME = re.compile(r',? (?:each )?by (?:its )?(?:name or (?:its )?id|id or (?:its )?name)\b'
+                      r'| \(name or id\)|, by name or id\b')
+
+
+def same_as(piece, where):
+    """The fields of `piece`, which the tool `where` lists in full: here a
+    program is given their names."""
+    return {**piece, 'same_as': where}
+
+
+def _words(name, text):
+    """A description without what goes without saying, or ''."""
+    text = _BY_NAME.sub('', text)
+    plain = re.sub(r'[^a-z]', '', re.sub(r'^(?:the|a|an|its) ', '', text.lower()))
+    return '' if plain == re.sub(r'[^a-z]', '', name) else text
+
+
+def brief(schema, name=''):
+    """A tool's input as a program is given it: the same fields, fewer words."""
+    for piece, short in _SHORT:
+        if schema is piece:
+            return short
+    if schema.get('properties') is WHERE['properties']:
+        return {'type': 'object', 'description': f"{_words(name, schema['description'])} {_SHORT[0][1]['description']}"}
+    out = {k: v for k, v in schema.items() if k not in _UNSAID}
+    if 'description' in out:
+        out['description'] = _words(name, out['description'])
+        if not out['description']:
+            del out['description']
+    if out.get('type') == REF['type']:
+        out['type'] = 'string'              # an id is taken as text too
+    if out.get('minimum', 2) <= 1:
+        del out['minimum']
+    if out.get('maximum', 0) >= 200:
+        del out['maximum']
+    fields_ = out.get('properties') or {}
+    if 'same_as' in schema:
+        del out['properties']
+        out['description'] = f"{out.get('description', '')} {schema['same_as']} has these fields: {', '.join(fields_)}.".strip()
+        return out
+    if fields_:
+        out['properties'] = {n: brief(sub, n) for n, sub in fields_.items()}
+        _once(fields_, out['properties'])
+    if 'items' in out:
+        out['items'] = brief(out['items'])
+        if not out['items']:
+            del out['items']
+    if 'anyOf' in out:
+        out['anyOf'] = [brief(sub) for sub in out['anyOf']]
+    return out
+
+
+def _once(whole, short):
+    """Many tools take `set`, the same values for several things, or
+    `updates`, an entry for each: the fields they share are listed in `set`."""
+    shared = (whole.get('set') or {}).get('properties') or {}
+    entry = ((whole.get('updates') or {}).get('items') or {}).get('properties') or {}
+    again = [n for n, sub in entry.items() if shared.get(n) == sub]
+    if len(again) < 3:
+        return
+    for n in again:
+        del short['updates']['items']['properties'][n]
+    short['updates']['description'] = f"{short['updates'].get('description', '')} It takes the fields of set too.".strip()

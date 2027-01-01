@@ -12,12 +12,12 @@ NAMES = 'with # for the number, like "A#": ports 1 to 4 become A1 to A4.'
 
 TOOLS = [
     read('get_data_look', 'Read how the Data tab draws screens',
-         'How the Data tab and the binder\'s data pages draw screens, in the words set_data_look takes, and the names typed '
-         'for their own ports.',
+         "How the Data tab and the binder's data pages draw screens, in the words of set_data_look, and the names "
+         "typed for their ports.",
          screens=SCREENS, where=WHERE, limit=LIMIT, cursor=CURSOR),
     change('set_data_look', 'Change how the Data tab draws screens',
-           'Set the colors, arrows, tags and sizes of data on the Data tab and the binder\'s data pages. Send only what should '
-           'change. Example: {"where": {"name": "SL *"}, "set": {"line_color": "#00FF00", "cable_tags": true}}.',
+           'Set the colors, arrows, tags and sizes of data on the Data tab and in the binder. Example: {"where": '
+           '{"name": "SL *"}, "set": {"line_color": "#00FF00", "cable_tags": true}}.',
            'set', screens=SCREENS, where=WHERE,
            set=fields(
                show_name=yes_no('The name of the screen.'), name_size=integer('Its size in pixels.', minimum=8, maximum=200),
@@ -30,9 +30,9 @@ TOOLS = [
                port_color=color('Color behind the names of ports'), port_text_color=color('Color of those names'),
                backup_color=color('Color behind the names of backup ends'), backup_text_color=color('Color of those names'))),
     change('name_screen_ports', 'Name the ports of screens',
-           'Type names for the screens\' own ports, every port of each screen at once, counted from 1 on each. They print '
-           'where a port is not plugged in; one that is plugged in prints the name of the processor\'s port (update_ports). '
-           'For a rule without typed names, set_screen_data has port_names.',
+           "Type names for the screens' own ports, all ports of each screen at once. They print where a port is not "
+           "plugged in; a plugged one prints the processor's port name (update_ports). For a rule use port_names of "
+           "set_screen_data.",
            screens=SCREENS, where=WHERE,
            names=text('The names, ' + NAMES, minLength=1, maxLength=100),
            backup_names=text('The names of the backup ends, ' + NAMES, minLength=1, maxLength=100),

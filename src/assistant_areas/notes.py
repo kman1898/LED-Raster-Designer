@@ -9,9 +9,8 @@ TOOLS = [
     read('get_notes', 'Read the notes',
          'The Notes of the show: the free text, and the checklist under it with what is checked off.'),
     change('edit_notes', 'Edit the notes',
-           'Write in the Notes of the show and its checklist: add lines and items, change them, check them off. What the '
-           'person wrote stays unless they asked to have it changed: add_text and add_items only add. Example: '
-           'add_items: ["Label the spares"], items: [{"id": "nc1", "done": true}].',
+           'Write in the show\'s Notes and checklist. add_text and add_items only add; change what the person wrote '
+           'only when asked. Example: add_items: ["Label the spares"], items: [{"id": "nc1", "done": true}].',
            text=text('The whole free text, in place of what is there. "" empties it.', maxLength=100000),
            add_text=text('Lines to add under the free text.', minLength=1, maxLength=20000),
            add_items={'type': 'array', 'minItems': 1, 'maxItems': 200, 'items': ITEM,

@@ -8,13 +8,13 @@ LINE = {'maxLength': 200}
 
 TOOLS = [
     read('get_binder', 'Read the binder',
-         'The show\'s binder, the PDF the crew prints. "settings" is what it prints: its mode, colors, sheets, language, '
-         'title block, paper size, and its revision with the list of revisions. "pages" is every page in its order with '
-         'its number, its name and its id; those taken out of the binder come last. Show one with get_picture.',
+         'The binder, the PDF the crew prints. "settings": mode, colors, sheets, language, title block, paper, '
+         'revisions. "pages": every page in order with number, name and id; those taken out come last. See one with '
+         'get_picture.',
          part=one_of('What to read (default settings).', 'settings', 'pages'), limit=LIMIT, cursor=CURSOR),
     change('set_binder', 'Set up the binder',
-           'Choose what the show\'s binder prints and fill in its title block. Only what is sent changes. Example: '
-           '{"set": {"mode": "simple", "sheets": {"network": false}, "venue": "Hall A"}}.',
+           'Choose what the binder prints and fill in its title block. Example: {"set": {"mode": "simple", "sheets": '
+           '{"network": false}, "venue": "Hall A"}}.',
            'set',
            set=fields(
                mode=one_of('full: every sheet with all its details. simple: one plain drawing for each job.', 'full', 'simple'),
@@ -28,8 +28,8 @@ TOOLS = [
                qr_code=yes_no('A QR code on the fiber pages that opens them on a phone.'),
                qr_address=text('The address the code carries, like "10.0.0.5". "" is this computer\'s own.', maxLength=40),
                view=one_of('Draw the walls from the front or the rear.', 'front', 'rear'),
-               screen_order=one_of('The order of the screens: by name, as the Screens list has them (list) or from its foot up '
-                                   '(list_up), by first port, or by first circuit.', 'name', 'list', 'list_up', 'first_port', 'first_circuit'),
+               screen_order=one_of('Order of the screens: by name, as the Screens list (list) or from its foot up '
+                                   '(list_up), by first port or first circuit.', 'name', 'list', 'list_up', 'first_port', 'first_circuit'),
                venue=text('The venue.', **LINE), dates=text('The dates.', **LINE), designer=text('The designer.', **LINE),
                drafter=text('Who drew it.', **LINE),
                project_manager=fields(name=text('Name.', **LINE), phone=text('Phone.', **LINE), email=text('Email.', **LINE)),
@@ -53,9 +53,8 @@ TOOLS = [
                date=text('Its date, as it prints.', maxLength=40), by=text('Whose initials.', maxLength=40),
                note=text('What changed.', maxLength=500), remove=yes_no('true takes the row out.'))}),
     change('arrange_binder_pages', 'Arrange the binder\'s pages',
-           'Move pages, take pages out of the binder and put them back, as in Show Paperwork. The pages number '
-           'themselves again. Example: {"moves": [{"page": "4.1", "before": "2.1"}], "remove": ["6.1"]}. All the names and '
-           'numbers in one call are the ones before it.',
+           'Move pages, take them out and put them back. Pages renumber themselves; the numbers in one call are the '
+           'ones before it. Example: {"moves": [{"page": "4.1", "before": "2.1"}], "remove": ["6.1"]}.',
            moves={'type': 'array', 'minItems': 1, 'maxItems': 200, 'description': 'One after another, each with one of before, after and to.',
                   'items': fields('page', page=PAGE, before={**PAGE, 'description': 'Put it right before this page.'},
                                   after={**PAGE, 'description': 'Put it right after this page.'},
@@ -63,14 +62,14 @@ TOOLS = [
            remove=refs('Pages to take out of the binder.'), put_back=refs('Pages that were taken out, to put back.'),
            reset=yes_no('true: the app\'s own order again, every page in, combined pages split.'), seconds=120.0),
     change('combine_binder_pages', 'Put binder pages on one page',
-           'Put two or more drawings of the binder together on one page. Lists and tables cannot be combined. Where they '
-           'do not fit at their normal size this is refused, unless shrink is true.',
+           'Put two or more drawings on one page; not lists or tables. Refused where they do not fit at their normal '
+           'size, unless shrink is true.',
            'pages', pages=PAGES, shrink=yes_no('true: draw them smaller where they do not fit.'), seconds=180.0),
     change('split_binder_pages', 'Split a combined page',
            'Put the drawings of combined pages back on pages of their own.', 'pages', pages=PAGES, seconds=120.0),
     act('set_binder_paper', 'Set the binder\'s paper',
-        'The paper size of every binder, and whether its pages have a frame and a title block. These are the person\'s '
-        'preferences, kept for every show, so Undo does not take them back.',
+        "Paper size of every binder, and whether pages have a frame and a title block. The person's own preferences, "
+        "for every show: undo does not take them back.",
         sheet=one_of('The paper size.', 'letter', 'tabloid', 'archc', 'archd', 'a4', 'a3'),
         frame=yes_no('A frame round every page, with the title block.')),
 ]
