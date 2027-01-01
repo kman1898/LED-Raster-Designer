@@ -274,6 +274,9 @@ ON_A_LOCKED_SCREEN = {
     'put_screens_on_beach': {'screens': ['Roof'], 'beach': None},
     'place_in_3d': {'screens': ['Roof'], 'set': {'yaw': 10}},
     'set_header_footer': {'screens': ['Roof'], 'bars': 'auto'},
+    'mark_modules': {'screen': 'Roof', 'mark': 'x', 'modules': [{'column': 1, 'row': 1}]},
+    'set_modules': {'screens': ['Roof'], 'across': 2},
+    'clear_marks': {'screens': ['Roof']},
     'lay_bars': {'screen': 'Roof', 'bars': [{'from_panel': 1, 'size': 2}]},
 }
 # These change no screen that is there: a canvas's own name and size, the
