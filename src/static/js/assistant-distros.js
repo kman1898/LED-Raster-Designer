@@ -339,6 +339,8 @@ function settings(app, d) {
         beach: beach ? beach.name : null, service: feeder.service ? feeder.service.name || feeder.service.id : null,
         powered_thru: feeder.from ? app.distroLabel(feeder.from) : null, leg_order: d.phasing || null,
         single_outputs_paired: d.directPhasing === 'paired', two_fer_outputs: app.distroTwoferOutputs(d),
+        // (rows of outputs say it themselves, and the app hides the list)
+        ...(app.distroFace(d) ? {} : { offers: app.distroOutputs(d).map(t => t.id) }),
         outputs: app.distroRows(d).map(r => ({
             row: r.id, connector: r.connector, count: r.count, wired: wireWord(r.coupling), breaker_a: r.breakerA,
             ...(r.connectorA ? { connector_a: r.connectorA } : {}), ...(r.edisonType ? { edison: r.edisonType } : {}),
@@ -427,6 +429,13 @@ function setUp(ctx, said, id, v) {
     if (v.outputs !== undefined) {
         if (!sys) ctx.refuse('Give the distro a system first: outputs follow it.');
         patch.outputRows = rows(ctx, v.outputs, sys);
+    }
+    if (v.offers !== undefined) {
+        if (v.outputs === undefined ? app.distroFace(d) : v.outputs.length) {
+            ctx.refuse(`offers is for a distro with no fixed outputs, and ${app.distroLabel(d)} has rows of them. Change outputs, or send outputs [] with offers.`);
+        }
+        const has = app.distroOutputs(d).map(t => t.id), want = new Set(v.offers);
+        if (has.length !== want.size || !has.every(t => want.has(t))) patch.outputs = [...want];
     }
     if (Object.keys(patch).length) must(app.updateDistro(id, patch, 'Edit Distro'), 'The app did not take those settings.');
     if (v.outputs !== undefined) {
@@ -598,6 +607,7 @@ export const tools = {
                 id: c.id, name: c.name, circuits: c.circuits,
                 wired: Object.fromEntries(app.distroSystems().map(s => [s.id, app.connectorCouplings(c, s).map(o => wireWord(o.coupling))])
                     .filter(([, w]) => w.length)) })),
+            offers: app.getDistroOutputTypes().map(t => ({ id: t.id, name: t.name, circuits: t.boxSize, volts: t.volts, goes_to: t.sub })),
             leg_orders: [...app.powerPhasingSchemes().map(s => ({ id: s.id, name: s.name })),
                          { id: 'whole-ln', name: 'Whole multi on one leg (230/400 only)' }],
             beaches: app.getBeaches().map(b => b.name),

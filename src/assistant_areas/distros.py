@@ -61,6 +61,12 @@ SETTINGS = {
                 'description': 'Every row of outputs on its face, in order; the outputs are numbered from 1 down the '
                                'rows. It replaces the rows it has. [] is a distro with no fixed outputs, which grows '
                                'an output for each multi plugged into it.'},
+    'offers': {'type': 'array', 'maxItems': 4,
+               'items': one_of('soca208 is Multi 208, soca120 is Multi 120, l2130 is L21-30 (three 208 V circuits), '
+                               'l2130e is L21-30 Edison (six 120 V circuits).', 'soca208', 'soca120', 'l2130', 'l2130e'),
+               'description': 'For a distro with no fixed outputs: every type of output it offers the screens. The Power '
+                              'tray shows one of each to drag onto a screen. [] shows none; the whole distro still '
+                              'plugs in.'},
     'preset': text('Set it up from a preset of list_distro_choices, by name: system, power in, rating, breakers and '
                    'outputs at once. Anything else sent goes on top.', minLength=1, maxLength=200),
     'two_fer_outputs': {'type': 'array', 'items': integer('An output number.', minimum=1, maximum=999), 'maxItems': 200,
@@ -86,7 +92,8 @@ TOOLS = [
          'in use, the screen, the circuit and its amps and legs.',
          'distro', distro=DISTRO),
     read('list_distro_choices', 'List what a distro can be',
-         'What the settings of a distro take: systems, power ins, output connectors, leg orders, the beaches of the '
+         'What the settings of a distro take: systems, power ins, output connectors, the output types a distro with no '
+         'fixed outputs offers, leg orders, the beaches of the '
          'show, and the presets, the app\'s own and the saved ones.'),
     change('add_distro', 'Add a distro',
            'Add a distro, as the preferences have a new one unless the settings say otherwise. Example: name "SL", '
