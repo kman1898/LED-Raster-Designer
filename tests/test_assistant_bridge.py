@@ -280,13 +280,15 @@ ON_A_LOCKED_SCREEN = {
     'set_screen_power': {'screens': ['Roof'], 'set': {'voltage': 120}},
     'power_boxes': {'boxes': [{'box': 'XD1', 'screen': 'Roof', 'circuit': 1, 'at': 'end'}]},
     'unpower_boxes': {'screens': ['Roof']},
+    'delete_canvases': {'canvases': ['c1']},
 }
 # These reach no screen that is there: hardware, services, canvases, texts,
 # notes and beaches that are new or listed, and nothing a screen sits on (the
 # locked text, picture and beach are in test_assistant_layers.py and _beaches).
 ON_NO_SCREEN = {
     'add_processors', 'add_cards', 'add_distro', 'add_service',
-    'update_services', 'delete_services', 'order_distros',
+    'update_services', 'delete_services', 'order_distros', 'add_canvases',
+    'update_canvases', 'order_canvases', 'duplicate_canvas',
 }
 # Refused only where the new box takes over a port a locked screen is on:
 # test_assistant_processors.py, test_hardware_that_feeds_a_locked_screen.
