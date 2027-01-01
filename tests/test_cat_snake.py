@@ -33,12 +33,15 @@ Run locally (each session takes its own free port):
 import copy
 import os
 import sys
+import threading
+import time
 
 import pytest
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), '..', 'src'))
 sys.path.insert(0, os.path.dirname(__file__))
 
+import app as server  # noqa: E402
 import processor_catalog as catalog  # noqa: E402
 
 SHOTS = os.environ.get('CAT_SNAKE_SHOTS')
@@ -891,5 +894,54 @@ def test_ctrl_z_in_a_length_being_typed_steps_back_over_it(page):
     assert (_snake_now(pg, snake), pg.evaluate(HISTORY_JS)) == ({'strands': 6, 'ft': 150}, before)
     assert pg.locator(f'[data-lrd-field="fiber-cable-ft-{snake}"]').input_value() == '150'
     pg.evaluate('() => window.app.undo()')
+    assert settled(pg, lambda: _snake_now(pg, snake), lambda v: v == start, 5000) == start
+    assert ids['errors'] == []
+
+
+def test_an_edit_sent_behind_an_undo_can_be_undone(page, monkeypatch):
+    """Undo, and at once 5 channels. The server is still at work on the
+    undo's show when the channels reach it, so its answer to the undo has
+    them in it (it is held here until they are), and it is back before the
+    channels' own. Taken in as a repair, that answer wrote the 5 channels
+    into the step the undo had gone back to, and undoing them changed
+    nothing."""
+    pg, ids = page
+    snake = _snake_editor(pg, ids)
+    start = _snake_now(pg, snake)
+    assert start == {'strands': 4, 'ft': 150}, start
+    _channels_typed(pg, snake, 6)
+    real, seen, pause = server.normalize_idm_highlight, [], threading.Event()
+
+    def late(project):
+        until = time.monotonic() + 5
+        while not seen and time.monotonic() < until:
+            if any(c.get('id') == snake and c.get('strands') == 5 for c in project.get('fiberCables') or []):
+                seen.append(True)
+            pause.wait(0.01)
+        return real(project)
+
+    monkeypatch.setattr(server, 'normalize_idm_highlight', late)
+    pg.evaluate("""async (id) => {
+        const app = window.app, real = window.fetch, wait = (ms) => new Promise(ok => setTimeout(ok, ms));
+        window.fetch = async (url, o) => {
+            const r = await real(url, o);
+            if (String(url).includes('/api/fiber-cables/')) {
+                for (let i = 0; i < 400 && app._restorePutPending; i++) await wait(20);
+                await wait(100);
+            }
+            return r;
+        };
+        try {
+            app.undo();
+            await wait(150);
+            await app.setFiberCable(id, {strands: 5}, 'Set Cat Snake Channels');
+        } finally { window.fetch = real; }
+    }""", snake)
+    assert settled(pg, lambda: pg.evaluate("() => window.app._restorePutPending || 0"), lambda n: n == 0, 8000) == 0
+    monkeypatch.undo()
+    assert seen, 'the channels never reached the server while it was at work on the undo'
+    assert _snake_now(pg, snake)['strands'] == 5
+    pg.evaluate('() => window.app.undo()')
+    pg.wait_for_timeout(300)
     assert settled(pg, lambda: _snake_now(pg, snake), lambda v: v == start, 5000) == start
     assert ids['errors'] == []

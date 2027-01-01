@@ -873,6 +873,11 @@ class _History {
         // _wireNumberHold): the PUT carried those ticks, and taking the
         // answer into the entry would write them into the step undone to.
         if (this._numberHold && this._numberHold.action) return;
+        // An edit sent behind this PUT has not been answered yet, so it has
+        // no step: the server may have taken it in before it answered the
+        // PUT, and its figures would be written into the step undone to,
+        // which undoing the edit then goes back to (1.8.0 CI).
+        if ((this._historyWritesOut || 0) > 0) return;
         // No repair -> no adoption. Canonical compare, or the server's sorted
         // key order alone would count as one.
         if (this._canonicalJson(repaired)
