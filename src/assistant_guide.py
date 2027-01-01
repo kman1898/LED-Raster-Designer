@@ -80,10 +80,11 @@ _PROMPTS = {
         'description': 'Look for what is missing or does not add up, and change nothing.',
         'arguments': [],
         'text': 'Check the show open in LED Raster Designer and change nothing. Read the guide, then the show, its '
-                'screens, its cables and fiber links, and the pull sheet. Tell me, most important first: screens with no '
-                'name or the same name, screens with no data ports or no power circuits, cables with no length, fiber '
-                'links with no cable, and anything on the pull sheet that looks wrong. For each, say which screen or '
-                'cable it is and what you would do. Do not fix anything until I say so.'},
+                'screens and the pull sheet, and run every tool whose name starts with check_ (check_fiber and the '
+                'others). Tell me, most important first: screens with no name or the same name, every problem those '
+                'tools list, screens with no data ports or no power circuits, cables with no length, and anything on the '
+                'pull sheet that looks wrong. For each, say which screen or cable it is and what you would do. Do not '
+                'fix anything until I say so.'},
     'rename_screens': {
         'title': 'Rename screens',
         'description': 'Give many screens new names by one rule.',
