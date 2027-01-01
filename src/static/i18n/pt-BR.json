@@ -1441,6 +1441,7 @@
   "Delete {name} (after the barrel)": "Excluir {name} (depois do acoplador)",
   "Delete {name} (before the barrel)": "Excluir {name} (antes do acoplador)",
   "Delete {name} (this jump)": "Excluir {name} (este trecho)",
+  "Delete {n} layer: {names}? || Delete {n} layers: {names}?": {"one": "Excluir {n} camada: {names}?", "many": "Excluir {n} de camadas: {names}?", "other": "Excluir {n} camadas: {names}?"},
   "Delete {n} screen: {names}? || Delete {n} screens: {names}?": {"one": "Excluir {n} tela: {names}?", "other": "Excluir {n} telas: {names}?", "many": "Excluir {n} de telas: {names}?"},
   "Deleted preset \"{name}\".": "Preset “{name}” excluído.",
   "Deleted {name}. Undo brings it back.": "{name} foi excluído. Desfazer traz de volta.",

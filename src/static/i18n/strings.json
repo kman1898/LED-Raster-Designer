@@ -1441,6 +1441,7 @@
   "Delete {name} (after the barrel)": ["app-fiber-plan.js"],
   "Delete {name} (before the barrel)": ["app-fiber-plan.js"],
   "Delete {name} (this jump)": ["app-fiber-plan.js"],
+  "Delete {n} layer: {names}? || Delete {n} layers: {names}?": ["assistant-layers.js"],
   "Delete {n} screen: {names}? || Delete {n} screens: {names}?": ["assistant-build.js"],
   "Deleted preset \"{name}\".": ["app-cable-stock.js", "app-distro-systems.js"],
   "Deleted {name}. Undo brings it back.": ["app-fiber-plan.js"],

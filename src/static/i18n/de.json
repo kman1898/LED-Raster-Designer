@@ -1441,6 +1441,7 @@
   "Delete {name} (after the barrel)": "{name} löschen (nach der Kupplung)",
   "Delete {name} (before the barrel)": "{name} löschen (vor der Kupplung)",
   "Delete {name} (this jump)": "{name} löschen (dieses Teilstück)",
+  "Delete {n} layer: {names}? || Delete {n} layers: {names}?": {"one": "{n} Ebene löschen: {names}?", "other": "{n} Ebenen löschen: {names}?"},
   "Delete {n} screen: {names}? || Delete {n} screens: {names}?": {"one": "{n} Screen löschen: {names}?", "other": "{n} Screens löschen: {names}?"},
   "Deleted preset \"{name}\".": "Preset „{name}“ gelöscht.",
   "Deleted {name}. Undo brings it back.": "{name} gelöscht. Rückgängig holt es zurück.",
