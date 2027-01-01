@@ -902,7 +902,8 @@ def test_a_strand_let_go_on_a_barrel_swaps_it_and_on_plus_barrel_adds_one(page, 
     assert len(bars) == n and bars['bar1']['fromStrands'] == [7, 8], 'the same barrel, the pair swapped'
     before = _steps(page)
     plus = page.evaluate("""() => { const b = document.querySelector('[data-fp-barrel-add]').getBoundingClientRect(); return [b.x + b.width / 2, b.y + b.height / 2]; }""")
-    _drag(page, _dot(page, f"cab:{ids['home']}:r:6"), tuple(plus))
+    # (strand 5: 7 went to the barrel with 8)
+    _drag(page, _dot(page, f"cab:{ids['home']}:r:4"), tuple(plus))
     _patched(page, before)
     assert len(_plan(page)['barrels']) == n + 1, 'a new barrel at that location'
 
