@@ -39,25 +39,28 @@ def page(e2e_server, pw_browser):
     return pg
 
 
-def _options_for(page, processor_type, frame_rate=60):
-    """Rebuild the control for one processor and read back what it offers."""
-    return page.evaluate("""([proc, fr]) => {
+def _options_for(page, processor_type, frame_rate=60, settle=False):
+    """Rebuild the control for one processor and read back what it offers;
+    `settle`, as when the processor was just chosen for the screen."""
+    return page.evaluate("""([proc, fr, settle]) => {
         const a = window.app;
         const saved = { layer: a.currentLayer };
         a.currentLayer = Object.assign({}, a.project.layers[0] || {},
             { id: 9901, type: 'screen', processorType: proc, frameRate: fr });
         try {
+            if (settle) a.settleProcessing([a.currentLayer]);
             a.updateFrameRateOptions();
             const sel = document.getElementById('frame-rate');
             return {
-                offered: Array.from(sel.options).map(o => Number(o.value)),
+                offered: Array.from(sel.options).filter(o => !o.disabled).map(o => Number(o.value)),
+                text: sel.selectedOptions[0].textContent,
                 selected: Number(sel.value),
                 layerRate: a.currentLayer.frameRate,
             };
         } finally {
             a.currentLayer = saved.layer;
         }
-    }""", [processor_type, frame_rate])
+    }""", [processor_type, frame_rate, settle])
 
 
 # ── the rates that used to interpolate are simply not offerable ───────────
@@ -117,13 +120,13 @@ def test_every_offered_rate_resolves_without_interpolation(page):
         + ', '.join(mismatches))
 
 
-# ── an existing project on a rate that is no longer offerable ─────────────
+# ── a screen whose new processor does not publish its rate ─────────────────
 
 def test_an_unsupported_rate_falls_back_to_the_next_one_DOWN(page):
     """Owner's rule: a processor topping out at 60 asked for 72 or 120 lands
     on 60. The processor cannot run the faster rate, so the screen is really
     running a slower one and the published figure for THAT rate is the truth."""
-    got = _options_for(page, 'novastar-armor', frame_rate=100)
+    got = _options_for(page, 'novastar-armor', frame_rate=100, settle=True)
     assert got['selected'] == 60, got
     assert got['layerRate'] == 60, 'the layer itself was not moved'
 
@@ -131,20 +134,27 @@ def test_an_unsupported_rate_falls_back_to_the_next_one_DOWN(page):
 def test_the_fallback_does_not_jump_to_a_flat_default(page):
     """It used to snap to 60 regardless. A 240 Hz Armor screen dropping four
     rows to 60 would QUADRUPLE its pixels-per-port."""
-    got = _options_for(page, 'novastar-armor', frame_rate=240)
+    got = _options_for(page, 'novastar-armor', frame_rate=240, settle=True)
     assert got['selected'] == 120, got
     assert got['layerRate'] == 120
 
 
+def test_a_show_saved_on_such_a_rate_keeps_it_and_says_so(page):
+    """Looking at a screen does not change it (test_select_writes_nothing.py)."""
+    got = _options_for(page, 'novastar-armor', frame_rate=240)
+    assert (got['layerRate'], got['selected'], got['text']) == (240, 240, '240 Hz (not supported)'), got
+    assert 240 not in got['offered']
+
+
 def test_a_supported_rate_is_left_alone(page):
     for proc, rate in (('novastar-5g', 144), ('brompton', 100), ('brompton', 250)):
-        got = _options_for(page, proc, frame_rate=rate)
+        got = _options_for(page, proc, frame_rate=rate, settle=True)
         assert got['selected'] == rate, (proc, rate, got)
         assert got['layerRate'] == rate
 
 
 def test_a_rate_below_every_published_row_takes_the_lowest(page):
-    got = _options_for(page, 'novastar-armor', frame_rate=12)
+    got = _options_for(page, 'novastar-armor', frame_rate=12, settle=True)
     assert got['selected'] == min(got['offered']), got
 
 

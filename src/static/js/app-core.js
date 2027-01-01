@@ -2608,6 +2608,7 @@ export class LEDRasterApp {
         this.currentLayer.lowLatency = !!prefs.lowLatency;
         this.currentLayer.bitDepth = prefs.bitDepth;
         this.currentLayer.frameRate = prefs.frameRate;
+        this.settleProcessing([this.currentLayer]);
         // The pristine screen is re-MADE here, so it takes the Breakout
         // preference outright (when the preference voltage allows it, else
         // the voltage class default) - not merely normalized, which would
@@ -4631,10 +4632,8 @@ export class LEDRasterApp {
     // The frame rates the Screen Info #frame-rate dropdown offers, before the
     // processor narrows them.
     //
-    // TWIN of `baseRates` inside updateFrameRateOptions() (app-export-io.js),
-    // which owns that <select> and needs a currentLayer to render into. The
-    // group settings dialog has no current layer and no <select> to read, so
-    // the list is stated here for callers that only have a processor name.
+    // For the Screen Info list (updateFrameRateOptions, app-port-routing.js)
+    // and the group settings dialog alike.
     //
     // NOT a capacity table: no figure here feeds a calculation. It is the set
     // of rates a user may pick from; which of them a given processor actually

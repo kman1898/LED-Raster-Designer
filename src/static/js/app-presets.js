@@ -2796,6 +2796,7 @@ class _Presets {
         layer.frameRate = prefs.frameRate;
         layer.processorType = prefs.processorType;
         layer.lowLatency = !!prefs.lowLatency;
+        this.settleProcessing([layer]);
         layer.portMappingMode = 'organized';
         layer.halfFirstColumn = !!layer.halfFirstColumn;
         layer.halfLastColumn = !!layer.halfLastColumn;

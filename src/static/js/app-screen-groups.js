@@ -1923,11 +1923,10 @@ class _ScreenGroups {
 
     _applyGroupSettings(layers, chosen) {
         if (!chosen) return;
-        this._writeGroupSettings(layers, chosen);
-        // The processor owns which bit depths and frame rates exist, so the
-        // two Screen Info selects have to be rebuilt against what was just
-        // written - the same call the single-screen processor handler makes.
-        // Without it the sidebar keeps offering the OLD processor's rates.
+        this._sayRateMoved(this._writeGroupSettings(layers, chosen));
+        // The two Screen Info selects follow the processor just written, as
+        // the single-screen processor handler has them do. Without it the
+        // sidebar keeps offering the OLD processor's rates.
         if (typeof this.updateBitDepthOptions === 'function') this.updateBitDepthOptions();
         if (typeof this.updateFrameRateOptions === 'function') this.updateFrameRateOptions();
         if (typeof this.updateLowLatencyUI === 'function') this.updateLowLatencyUI();
@@ -1936,7 +1935,7 @@ class _ScreenGroups {
     // The chosen settings written onto `layers`, and nothing else (the
     // grouping's repack trial writes them too, _groupRepacksLocked).
     _writeGroupSettings(layers, chosen) {
-        if (!chosen) return;
+        if (!chosen) return [];
         Object.keys(chosen).forEach(field => {
             (layers || []).forEach(layer => {
                 if (!layer) return;
@@ -1960,6 +1959,8 @@ class _ScreenGroups {
                 layer[field] = chosen[field];
             });
         });
+        // The processor owns which bit depths and frame rates exist.
+        return 'processorType' in chosen ? this.settleProcessing(layers) : [];
     }
 
     // Resolves to the values to write ({} when nothing had to be chosen), or

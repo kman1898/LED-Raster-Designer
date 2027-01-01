@@ -1079,10 +1079,12 @@ class _Wiring {
         
         if (processorSelect) {
             processorSelect.addEventListener('change', () => {
+                const moved = [];
                 this.applyToSelectedLayers(layer => {
                     layer.processorType = processorSelect.value;
+                    moved.push(...this.settleProcessing([layer]));
                 });
-                // Update bit depth options based on processor
+                this._sayRateMoved(moved);
                 this.updateBitDepthOptions();
                 this.updateFrameRateOptions();
                 this.saveClientSideProperties();
@@ -1111,7 +1113,7 @@ class _Wiring {
                     else delete l[k];
                 }));
                 const cur = this.currentLayer || {};
-                if (bitDepthSelect) bitDepthSelect.value = cur.bitDepth || 8;
+                this.updateBitDepthOptions();
                 this.updateFrameRateOptions();
                 if (lowLatencyCheckbox) lowLatencyCheckbox.checked = !!cur.lowLatency;
                 if (typeof this.updateLowLatencyUI === 'function') this.updateLowLatencyUI();
@@ -1160,11 +1162,8 @@ class _Wiring {
                     this.applyToSelectedLayers(layer => {
                         layer.bitDepth = parseInt(bitDepthSelect.value);
                     });
-                    // Inside the change: a depth that does not publish the
-                    // current rate moves the rate too, and the guard must
-                    // weigh the pair.
-                    this.updateFrameRateOptions();
                 }, () => {
+                    this.updateBitDepthOptions();
                     this.saveClientSideProperties();
                     this.updatePortCapacityDisplay();
                     this.updatePortLabelEditor();
@@ -1179,6 +1178,7 @@ class _Wiring {
                 guardProcessing(() => this.applyToSelectedLayers(layer => {
                     layer.frameRate = parseFloat(frameRateSelect.value);
                 }), () => {
+                    this.updateFrameRateOptions();
                     this.saveClientSideProperties();
                     this.updatePortCapacityDisplay();
                     this.updatePortLabelEditor();

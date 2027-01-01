@@ -197,6 +197,7 @@ class _ClientProps {
             layer.lowLatency = !!prefs.lowLatency;
             layer.bitDepth = prefs.bitDepth;
             layer.frameRate = prefs.frameRate;
+            this.settleProcessing([layer]);
             // The pristine screen is re-made from the preferences on every
             // load, breakout included: the Breakout preference when the
             // preference voltage allows it, else the class default - the

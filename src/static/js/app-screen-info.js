@@ -1251,10 +1251,8 @@ class _ScreenInfo {
     // switch to the Power tab fills the panel again before it shows
     // (app-wiring.js). Every other caller of loadLayerToInputs (an edit,
     // undo or redo, a layer update) still runs them at once.
-    // `full` runs them anyway: a pick that just gave the screen defaults
-    // its ports are walked by.
-    _loadPickToInputs(full = false) {
-        this._pickLoading = !full;
+    _loadPickToInputs() {
+        this._pickLoading = true;
         try {
             this.loadLayerToInputs();
         } finally {
@@ -1331,118 +1329,13 @@ class _ScreenInfo {
         // Silent: the list and the canvas are drawn once, at the end - a
         // pick on another canvas drew the whole show twice.
         this._activateCanvasForLayer(layer, { silent: true });
-        // The fields the defaults below fill in, for the one select line.
-        const defaultsFilled = ['arrowLineWidth', 'arrowColor', 'dataFlowColor', 'dataFlowLabelSize',
-            'processorType', 'lowLatency'].filter(k => layer[k] === undefined);
-        // A default the port walk reads changes the plan: that pick
-        // refreshes everything (_loadPickToInputs).
-        const planDefaulted = ['bitDepth', 'frameRate', 'processorType', 'lowLatency', 'flowPattern']
-            .some(k => layer[k] === undefined);
-        
         console.log('SELECT LAYER - selected id:', this.currentLayer.id);
         
-        // Initialize client-side defaults if not set
-        if (this.currentLayer.arrowLineWidth === undefined) {
-            this.currentLayer.arrowLineWidth = 6;
-        }
-        if (this.currentLayer.arrowColor === undefined) {
-            this.currentLayer.arrowColor = '#0042AA';
-        }
-        if (this.currentLayer.dataFlowColor === undefined) {
-            this.currentLayer.dataFlowColor = '#FFFFFF';
-        }
-        if (this.currentLayer.dataFlowLabelSize === undefined) {
-            this.currentLayer.dataFlowLabelSize = 30;
-        }
-        if (this.currentLayer.portLabelTemplatePrimary === undefined) {
-            this.currentLayer.portLabelTemplatePrimary = 'P#';
-        }
-        if (this.currentLayer.portLabelTemplateReturn === undefined) {
-            this.currentLayer.portLabelTemplateReturn = 'R#';
-        }
-        if (this.currentLayer.portLabelOverridesPrimary === undefined) {
-            this.currentLayer.portLabelOverridesPrimary = {};
-        }
-        if (this.currentLayer.portLabelOverridesReturn === undefined) {
-            this.currentLayer.portLabelOverridesReturn = {};
-        }
-        if (this.currentLayer.customPortPaths === undefined) {
-            this.currentLayer.customPortPaths = {};
-        }
-        if (this.currentLayer.customPortIndex === undefined) {
-            this.currentLayer.customPortIndex = 1;
-        }
-        if (this.currentLayer.primaryColor === undefined) {
-            this.currentLayer.primaryColor = '#00FF00';
-        }
-        if (this.currentLayer.primaryTextColor === undefined) {
-            this.currentLayer.primaryTextColor = '#000000';
-        }
-        if (this.currentLayer.backupColor === undefined) {
-            this.currentLayer.backupColor = '#FF0000';
-        }
-        if (this.currentLayer.backupTextColor === undefined) {
-            this.currentLayer.backupTextColor = '#FFFFFF';
-        }
-        if (this.currentLayer.powerLabelBgColor === undefined) {
-            this.currentLayer.powerLabelBgColor = '#D95000';
-        }
-        if (this.currentLayer.powerLabelTextColor === undefined) {
-            this.currentLayer.powerLabelTextColor = '#000000';
-        }
-        if (this.currentLayer.flowPattern === undefined) {
-            this.currentLayer.flowPattern = 'tl-h';
-        }
-        if (this.currentLayer.screenNameSizeCabinet === undefined) {
-            this.currentLayer.screenNameSizeCabinet = 30;
-        }
-        if (this.currentLayer.screenNameSizeDataFlow === undefined) {
-            this.currentLayer.screenNameSizeDataFlow = 30;
-        }
-        if (this.currentLayer.screenNameSizePower === undefined) {
-            this.currentLayer.screenNameSizePower = 30;
-        }
-        if (this.currentLayer.showDataFlowPortInfo === undefined) {
-            this.currentLayer.showDataFlowPortInfo = false;
-        }
-        if (this.currentLayer.showDataFlowPortLoad === undefined) {
-            this.currentLayer.showDataFlowPortLoad = false;
-        }
-        if (this.currentLayer.showPowerCircuitInfo === undefined) {
-            this.currentLayer.showPowerCircuitInfo = false;
-        }
-        if (this.currentLayer.showPowerNferTags === undefined) {
-            this.currentLayer.showPowerNferTags = true;
-        }
-        if (this.currentLayer.showPowerCircuitAmps === undefined) {
-            this.currentLayer.showPowerCircuitAmps = false;
-        }
-        if (this.currentLayer.showPowerCableTags === undefined) {
-            this.currentLayer.showPowerCableTags = false;
-        }
-        if (this.currentLayer.showDataCableTags === undefined) {
-            this.currentLayer.showDataCableTags = false;
-        }
-        if (this.currentLayer.number_size === undefined) {
-            this.currentLayer.number_size = 30;
-        }
-        if (this.currentLayer.bitDepth === undefined) {
-            this.currentLayer.bitDepth = this.getPreferences().bitDepth;
-        }
-        if (this.currentLayer.frameRate === undefined) {
-            this.currentLayer.frameRate = this.getPreferences().frameRate;
-        }
-        if (this.currentLayer.processorType === undefined) {
-            this.currentLayer.processorType = this.getPreferences().processorType;
-        }
-        if (this.currentLayer.lowLatency === undefined) {
-            this.currentLayer.lowLatency = !!this.getPreferences().lowLatency;
-        }
-        if (!this.currentLayer.type) {
-            this.currentLayer.type = 'screen';
-        }
+        // Nothing is written to the screen here: a pick is no edit, and a
+        // locked screen is picked like any other. What a screen lacks is filled
+        // in as the show loads (_fillLayerDefaults), and its processing is
+        // settled where the processor is chosen (settleProcessing).
 
-        // One line a selection (it was two, before and after the defaults).
         sendClientLog('select_layer', {
             layerId: this.currentLayer.id,
             layerName: this.currentLayer.name,
@@ -1453,18 +1346,11 @@ class _ScreenInfo {
             bitDepth: this.currentLayer.bitDepth,
             frameRate: this.currentLayer.frameRate,
             tab: window.canvasRenderer ? window.canvasRenderer.viewMode : '?',
-            selectedLayerIds: this.selectedLayerIds ? [...this.selectedLayerIds] : [],
-            ...(defaultsFilled.length ? { defaultsFilled } : {})
+            selectedLayerIds: this.selectedLayerIds ? [...this.selectedLayerIds] : []
         });
         
-        console.log('SELECT LAYER - after defaults:', {
-            arrowLineWidth: this.currentLayer.arrowLineWidth,
-            arrowColor: this.currentLayer.arrowColor,
-            dataFlowLabelSize: this.currentLayer.dataFlowLabelSize
-        });
-
         this.renderLayers();
-        this._loadPickToInputs(planDefaulted);
+        this._loadPickToInputs();
         this.loadTextLayerToInputs();
         // Repopulate the active view's per-layer label editor so the port-rename
         // (data-flow view) or circuit-rename (power view) sidebar reflects the

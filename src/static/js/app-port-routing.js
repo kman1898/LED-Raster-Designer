@@ -55,81 +55,16 @@ class _PortRouting {
     // rows gets the exact formula, or the published row above it.)
     //
     // A rate with no published figure is now simply not offerable.
+    //
+    // A screen on a rate its processor does not publish keeps it until the
+    // processor is chosen again (settleProcessing): this only draws the list.
     updateFrameRateOptions() {
-        const frameRateSelect = document.getElementById('frame-rate');
-        if (!frameRateSelect || !this.currentLayer) return;
-
-        const processorType = this.currentLayer.processorType || 'novastar-armor';
-        const currentFrameRate = this.currentLayer.frameRate || 60;
-
-        const baseRates = [
-            23.976, 24, 25, 29.97, 30, 48, 50, 59.94, 60, 72, 100, 120, 144, 150, 180, 192, 200, 240, 250
-        ];
-
-        const published = this.publishedFrameRates(processorType);
-        // No table at all (an unknown processor) keeps every rate rather than
-        // emptying the control and stranding the user.
-        const allowedRates = published
-            ? baseRates.filter(rate => published.has(Math.round(rate)))
-            : baseRates;
-        if (allowedRates.length === 0) allowedRates.push(currentFrameRate);
-
-        frameRateSelect.innerHTML = '';
-        allowedRates.forEach(rate => {
-            const opt = document.createElement('option');
-            opt.value = rate;
-            opt.textContent = `${rate} Hz`;
-            frameRateSelect.appendChild(opt);
-        });
-
-        if (allowedRates.includes(currentFrameRate)) {
-            frameRateSelect.value = currentFrameRate;
-            return;
-        }
-
-        // An existing project on a rate this processor does not publish - a
-        // file saved before this list was narrowed, or a processor change.
-        // Fall back to the highest published rate BELOW it.
-        //
-        // Down, not up, because this is not an approximation of the capacity
-        // at the old rate - the processor cannot run that rate at all, so the
-        // screen is genuinely running a slower one, and the published figure
-        // for THAT rate is the true figure rather than a conservative stand-in.
-        // A processor topping out at 60 asked for 72 or 120 lands on 60.
-        //
-        // It used to fall back to a flat 60 Hz regardless, which could jump a
-        // 240 Hz screen down four rows and quadruple its pixels-per-port.
-        const below = allowedRates.filter(r => r < currentFrameRate);
-        const chosen = below.length ? Math.max(...below) : Math.min(...allowedRates);
-        frameRateSelect.value = chosen;
-        this.currentLayer.frameRate = chosen;
-        // Never silent: a slower rate means MORE pixels per port and so FEWER
-        // ports than the wall was planned with. The user has to see that the
-        // number moved and why.
-        if (typeof this._toast === 'function') {
-            // Name the processor the way the user sees it in the control -
-            // "NovaStar (Legacy)", not "novastar-armor".
-            const procSelect = document.getElementById('processor-type');
-            const procOpt = procSelect && Array.from(procSelect.options)
-                .find(o => o.value === processorType);
-            const procName = procOpt ? procOpt.textContent.trim() : processorType;
-            this._toast(
-                _t('{processor} has no published figure at {rate} Hz. '
-                    + 'This screen is now {now} Hz, so check its port count.',
-                   { processor: procName, rate: currentFrameRate, now: chosen }),
-                false, 7000);
-        }
-        if (typeof sendClientLog === 'function') {
-            sendClientLog('frame_rate_snapped_to_published', {
-                layerId: this.currentLayer.id,
-                processorType,
-                from: currentFrameRate,
-                to: chosen,
-                direction: below.length ? 'down' : 'lowest-published',
-            });
-        }
+        const layer = this.currentLayer;
+        if (!layer) return;
+        this._processingOptions('frame-rate', this.getSelectableFrameRates(layer.processorType || 'novastar-armor'),
+            layer.frameRate || 60, rate => `${rate} Hz`, rate => _t('{rate} Hz (not supported)', { rate }));
     }
-    
+
     // Calculate port assignments for panels
     //
     // `opts` is for the "fewest ports" question (getLayerPortsMinimum) and
