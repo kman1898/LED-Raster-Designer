@@ -14,6 +14,7 @@ import assistant_schema
 import assistant_tools
 import assistant_rig as rig
 import test_assistant_fiber as fiber_tools
+import test_assistant_paperwork as paper_tools
 from conftest import open_app, wait_live
 
 SRC = os.path.dirname(os.path.abspath(app_module.__file__))
@@ -258,7 +259,7 @@ def test_every_changing_tool_refuses_a_locked_screen(page, a, show):
     changing = {t.name for t in assistant_tools.all_tools().values() if t.kind == 'change'}
     # (the fiber's need fiber: test_assistant_fiber.py has them refused)
     fiber = set(fiber_tools.ON_A_LOCKED_SCREEN) | fiber_tools.ON_NO_SCREEN | fiber_tools.TESTED_HERE
-    assert changing - LOCKS - fiber == set(ON_A_LOCKED_SCREEN)
+    assert changing - LOCKS - fiber - paper_tools.ON_NO_SCREEN == set(ON_A_LOCKED_SCREEN)
     before = rig.show_json(page)
     for name, args in ON_A_LOCKED_SCREEN.items():
         for said in (a.refused(name, **args), a.refused('run_batch', calls=[{'tool': name, 'arguments': args}])):

@@ -1,4 +1,4 @@
-"""The assistant's tools that read and set the show's cables, its paperwork
+"""The assistant's tools that read and set the show's cables, its pull sheet
 and its pictures (assistant-cables.js, assistant-paperwork.js), and the
 guide and ready requests (assistant_guide.py)."""
 import base64
@@ -206,7 +206,7 @@ def test_pictures(page, a, wall):
     assert _picture(data).tobytes() != _picture(one).resize((512, 384)).tobytes()
     page.click('[data-mode="fiber-plan"]')
     try:
-        assert 'no picture of the Fiber Plan tab' in a.refused('get_picture')
+        assert 'Nothing stands on the Fiber Plan' in a.refused('get_picture')
     finally:
         page.click('[data-mode="pixel-map"]')
     assert rig.steps(page) == []

@@ -16,6 +16,8 @@ The windows' routes answer the pages on this computer only. They hand the
 key to that page, which shows it to the person who has to copy it.
 """
 import json
+import os
+import re
 
 from flask import Blueprint, Response, jsonify, request
 
@@ -26,7 +28,7 @@ import i18n
 import mcp_server
 import show_file
 from app import log_event, socketio
-from routes_dialog import _is_same_machine, foreign_page_reason, log_foreign_page
+from routes_dialog import _is_same_machine, foreign_page_reason, log_foreign_page, write_to_disk
 
 mcp_bp = Blueprint('mcp', __name__)
 
@@ -178,6 +180,57 @@ def assistant_save_show():
     if not path or path != show_file.own_file():
         return jsonify({'ok': False, 'error': i18n.say('The show has no file of its own to save over.')}), 409
     return jsonify(show_file.save_show(over=path))
+
+
+# What the app's own exports are saved as.
+EXPORT_ENDINGS = {'.pdf', '.xlsx', '.csv', '.png', '.svg', '.psd', '.obj', '.mtl', '.xml'}
+_NOT_A_NAME = re.compile(r'[\\/:*?"<>|\x00-\x1f]|^[\s.]|[\s.]$|^(con|prn|aux|nul|com\d|lpt\d)(\.|$)', re.IGNORECASE)
+
+
+def _export_path(name):
+    """Where an export of that name goes: a file in the folder the app's own
+    Save window starts in for this show, never another. None for a name that
+    is none, or where the show has no folder yet."""
+    folder = show_file.export_start()
+    if (not folder or not isinstance(name, str) or len(name) > 200 or _NOT_A_NAME.search(name)
+            or os.path.splitext(name)[1].lower() not in EXPORT_ENDINGS):
+        return None
+    return os.path.join(folder, name)
+
+
+@mcp_bp.route('/api/assistant/export', methods=['GET'])
+def assistant_export_folder():
+    return jsonify({'folder': show_file.export_start()})
+
+
+@mcp_bp.route('/api/assistant/export/there', methods=['POST'])
+def assistant_export_there():
+    """Which of {names} are in that folder already, for the question before
+    they are written over."""
+    names = (request.get_json(silent=True) or {}).get('names')
+    names = names if isinstance(names, list) else []
+    return jsonify({'there': [n for n in names if (path := _export_path(n)) and os.path.lexists(path)]})
+
+
+@mcp_bp.route('/api/assistant/export', methods=['POST'])
+def assistant_export():
+    """Write one export the page made: the form's `file`, called `name`. One
+    that is there already only with `over`, once the person allowed it."""
+    sent, name = request.files.get('file'), request.form.get('name')
+    path = _export_path(name)
+    if sent is None or path is None:
+        log_event('assistant_export_refused', {'name': str(name)[:200]})
+        return jsonify({'ok': False, 'error': i18n.say('That is not a file this app exports.')}), 400
+    if os.path.lexists(path) and request.form.get('over') != '1':
+        return jsonify({'ok': False, 'error': i18n.say('A file of that name is there already.')}), 409
+    try:
+        size = write_to_disk(path, sent.read())
+    except OSError as err:
+        log_event('assistant_export_failed', {'path': path, 'error': str(err)})
+        return jsonify({'ok': False, 'error': str(err)}), 500
+    show_file.note_export(os.path.dirname(path))
+    log_event('assistant_export', {'path': path, 'bytes': size})
+    return jsonify({'ok': True})
 
 
 @mcp_bp.route('/api/assistant/allow', methods=['POST'])

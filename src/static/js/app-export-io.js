@@ -1131,6 +1131,11 @@ class _ExportIo {
         // user-activation gesture fresh for createWritable. See bug fix for
         // 0-byte JSON saves on large multi-canvas projects.
         const resolveBlob = async () => (typeof blobOrFn === 'function' ? await blobOrFn() : blobOrFn);
+        // (an assistant's export: its tool writes the file, assistant-exports.js)
+        if (this._exportsTaken) {
+            this._exportsTaken({ filename, blob: await resolveBlob() });
+            return { saved: false, cancelled: true, path: null, how: 'assistant' };
+        }
         // 1. Try the File System Access API (Chrome/Edge on secure contexts).
         //    Skip on localhost, we have a better server-side native dialog
         //    available that doesn't break on cloud-synced folders (Nextcloud,
@@ -1239,6 +1244,7 @@ class _ExportIo {
         // Sanitize each filename so path separators (e.g. "/" in a project name)
         // don't break getFileHandle() with "Name is not allowed."
         files = files.map(f => ({ ...f, filename: this.sanitizeFilename(f.filename) }));
+        if (this._exportsTaken) { files.forEach(f => this._exportsTaken(f)); return; }
         sendClientLog('save_multiple_files_start', {
             count: files.length,
             hasDirectoryPicker: !!window.showDirectoryPicker,

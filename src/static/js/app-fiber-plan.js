@@ -7598,6 +7598,30 @@ class _FiberPlan {
         }
     }
 
+    // The whole plan as one picture, in print ink on white, no wider than
+    // `width` (an assistant's get_picture), or null where nothing stands on
+    // it. Its gear drawings are fetched first (_fpPreloadSprites).
+    fiberPlanPicture(width) {
+        return this._fpPrinting(null, () => {
+            const model = this._fpModel();
+            if (!model.procs.length && !model.boxes.length) return null;
+            const L = this._fpLayout(model);
+            const E = this._fpExtent(L);
+            const M = 20;
+            const s = Math.min(3, width / (E.w + 2 * M), 2 * width / (E.h + 2 * M));
+            const canvas = document.createElement('canvas');
+            canvas.width = Math.ceil((E.w + 2 * M) * s);
+            canvas.height = Math.ceil((E.h + 2 * M) * s);
+            const ctx = canvas.getContext('2d');
+            ctx.fillStyle = '#ffffff';
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+            ctx.scale(s, s);
+            ctx.translate(M - E.x, M - E.y);
+            this._fpPaint({ ctx }, model, L, s);
+            return canvas;
+        });
+    }
+
     // The fibers a barrel ties together make one run: { sel: {bars, ends,
     // cables} } and a name from its processors and boxes.
     _fpBarrelRuns(model) {

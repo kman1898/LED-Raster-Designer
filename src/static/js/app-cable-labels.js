@@ -278,8 +278,12 @@ class _CableLabels {
     _keepCableLabelChoices() {
         const w = this._cableLabels;
         if (!this.project || !w) return false;
-        if (JSON.stringify(w.choices) === JSON.stringify(this.cableLabelChoices())) return false;
-        this.project.cableLabels = JSON.parse(JSON.stringify(w.choices));
+        return this.setCableLabelChoices(w.choices);
+    }
+
+    setCableLabelChoices(choices) {
+        if (JSON.stringify(choices) === JSON.stringify(this.cableLabelChoices())) return false;
+        this.project.cableLabels = JSON.parse(JSON.stringify(choices));
         this.saveState('Set Cable Labels');
         // (the pull sheet's queue, which an undo or a File > Open waits for)
         this._postPullSheetState(['cableLabels']);
@@ -526,6 +530,20 @@ class _CableLabels {
     }
 
     // ---- the two files -------------------------------------------------------------
+
+    // Either file with the window shut (an assistant's export), by the
+    // choices the show keeps.
+    async exportCableLabels(format) {
+        if (this.isCableLabelsOpen()) return this.saveCableLabels(format);
+        const lang = this._cableLabelLanguage();
+        await lrdI18n.ready(lang);
+        const records = this._inPaperLanguage({ lang }, () => this.cableLabelRecords());
+        this._cableLabels = { records, choices: this.cableLabelChoices(), lang, layout: null };
+        try {
+            if (!this._cableLabelsPrinted().length) throw new Error(_t('No labels to print'));
+            return await this.saveCableLabels(format);
+        } finally { this._cableLabels = null; }
+    }
 
     // Save PDF and Save Spreadsheet: what the window shows, straight to a file.
     async saveCableLabels(format) {
