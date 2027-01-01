@@ -276,10 +276,10 @@ ON_A_LOCKED_SCREEN = {
     'set_header_footer': {'screens': ['Roof'], 'bars': 'auto'},
     'lay_bars': {'screen': 'Roof', 'bars': [{'from_panel': 1, 'size': 2}]},
 }
-# These change no screen that is there: a canvas's own name and size, things
-# added, texts and pictures (locked ones: test_assistant_layers.py), beaches
+# These change no screen that is there: a canvas's own name and size, the
+# show's notes, things added, texts and pictures (locked ones: test_assistant_layers.py), beaches
 # (one a locked screen sits on: test_assistant_beaches.py).
-NO_SCREEN = {'set_beaches', 'add_text', 'update_layers', 'duplicate_layers', 'delete_layers', 'add_canvases', 'update_canvases', 'order_canvases', 'duplicate_canvas', 'create_screens'}
+NO_SCREEN = {'edit_notes', 'set_beaches', 'add_text', 'update_layers', 'duplicate_layers', 'delete_layers', 'add_canvases', 'update_canvases', 'order_canvases', 'duplicate_canvas', 'create_screens'}
 # It is the one way a lock may change; its own tests are below.
 LOCKS = {'set_screens_locked', 'run_batch'}
 
