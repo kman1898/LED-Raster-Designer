@@ -109,6 +109,34 @@ def make_screens(page, specs, distros=()):
     return page.evaluate(MAKE, [specs, list(distros)])
 
 
+PLUG = """async ([deviceId, name, ids]) => {
+    const j = (method, url, body) => fetch(url, {method, headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify(body)}).then(r => r.json());
+    const app = window.app;
+    const had = new Set((app._processorsResolved || []).map(p => p.id));
+    await j('POST', '/api/processors', {deviceId, name});
+    await app.refreshProcessors(); await app.refreshPortAssignment();
+    const proc = app._processorsResolved.find(p => !had.has(p.id));
+    const card = proc.slots[0].card;
+    for (const id of ids) {
+        const said = await j('POST', '/api/port-assignments/place-overflow',
+            {layerId: String(id), cardId: card.id, screens: app._assignmentScreens()});
+        if (said.error) throw new Error(said.error);
+    }
+    app.project = await fetch('/api/project').then(r => r.json());
+    await app.refreshProcessors(); await app.refreshPortAssignment();
+    await app._assistantSettled();
+    app.resetHistory('Initial State');
+    return proc.id;
+}"""
+
+
+def plug_in(page, device, name, layer_ids=()):
+    """A one-piece processor with these screens on its first free ports, as
+    the show was opened with it: no undo step. Its id."""
+    return page.evaluate(PLUG, [device, name, list(layer_ids)])
+
+
 def show_json(page):
     """The show as the page and as the server hold it, screens only."""
     return page.evaluate("""async () => {
@@ -117,6 +145,16 @@ def show_json(page):
         const page = JSON.parse(JSON.stringify(window.app.project.layers, drop));
         const server = await fetch('/api/project').then(r => r.json());
         return { page, server: JSON.parse(JSON.stringify(server.layers, drop)) };
+    }""")
+
+
+def hardware(page):
+    """What the server holds of the hardware: processors, what is plugged
+    in, snakes."""
+    return page.evaluate("""async () => {
+        await window.app._assistantSettled();
+        const p = await fetch('/api/project').then(r => r.json());
+        return { processors: p.processors || [], pins: (p.port_assignments || {}).pins || [], snakes: p.snakes || [] };
     }""")
 
 
