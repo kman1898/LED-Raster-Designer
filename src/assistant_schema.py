@@ -170,6 +170,14 @@ def refs(description, **more):
     return {'type': 'array', 'items': REF, 'minItems': 1, 'maxItems': 2000, 'description': description, **more}
 
 
+# The cables between the cabinets of a run, data's and power's (app-jumpers.js).
+JUMPERS = {
+    'jumper_vertical': {'type': ['number', 'null'], 'minimum': 0.1, 'maximum': 1000,
+                        'description': 'The jumper to the cabinet above or below, in the show\'s unit. null is no cable. '
+                                       'Each screen has its own, in a group too.'},
+    'jumper_horizontal': {'type': ['number', 'null'], 'minimum': 0.1, 'maximum': 1000,
+                          'description': 'The jumper to the cabinet beside.'},
+}
 SCREENS = refs('Screens, each by its name or its id.')
 WHERE = {**fields(
     name=text('Name pattern; * stands for any letters. "SL *" is every screen starting with SL. '

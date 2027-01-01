@@ -81,6 +81,21 @@ def test_settings_of_many_screens_in_one_step(page, a, wall):
     assert rig.show_json(page)['server'] == before['server']
 
 
+def test_jumper_lengths(page, a, wall):
+    assert [data(a)[k] for k in ('jumper_vertical', 'jumper_horizontal')] == [6, 6]
+    got = a.call('set_screen_data', screens=['SL 1', 'SR 1'], set={'jumper_vertical': 2.5, 'jumper_horizontal': None})
+    assert got['changed'] == 2 and got['items'][0]['from_to'] == {'jumper_vertical': [6, 2.5], 'jumper_horizontal': [6, None]}
+    assert [(l.get('dataJumpV'), l.get('dataJumpH')) for l in rig.show_json(page)['server']] == [(2.5, None), (2.5, None), (None, None)]
+    sheet = a.call('get_pull_sheet', part='positions', position='SL 1', limit=200)['rows']
+    assert any(str(r['length']).startswith('2.5') for r in sheet), sheet
+    a.call('undo')
+    assert data(a)['jumper_horizontal'] == 6 and len(rig.steps(page)) == 0
+    # the cables of a mirror are its own
+    a.call('update_screens', screens=['IMAG'], set={'columns': 12, 'rows': 6})
+    a.call('set_screen_data', screens=['IMAG'], set={'mirror_of': 'SL 1', 'match': True})
+    assert a.call('set_screen_data', screens=['IMAG'], set={'jumper_vertical': 3})['changed'] == 1
+
+
 def test_a_processor_type_takes_only_what_it_has(page, a, wall):
     assert 'IMAG is at bit_depth 8, which megapixel-1g does not have. Send bit_depth too, one of 10, 12' in a.refused(
         'set_screen_data', screens=['IMAG'], set={'processor_type': 'megapixel-1g'})

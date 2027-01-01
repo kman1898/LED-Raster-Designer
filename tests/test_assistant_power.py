@@ -19,6 +19,7 @@ SET = {
     'pattern': ('br-v-z', {'powerFlowPattern': 'br-v-z'}), 'breakout': ('soca-l620', {'powerBreakoutType': 'soca-l620'}),
     'panel_input': ('powercon', {'powerPanelInput': 'powercon'}), 'sharing': (True, {}), 'max_splitter': (6, {}),
     'label_template': ('L#', {'powerLabelTemplate': 'L#'}), 'supply': (50, {'supplyHarmonics': 50}), 'line_width': (12, {'powerLineWidth': 12}),
+    'jumper_vertical': (3, {'powerJumpV': 3}), 'jumper_horizontal': (None, {'powerJumpH': None}),
     'label_size': (30, {'powerLabelSize': 30}), 'random_colors': (True, {'powerRandomColors': True}),
     'color_by_circuit': (True, {'powerColorCodedView': True}), 'show_names': (True, {'showPowerCircuitInfo': True}),
     'show_splitter_tags': (False, {'showPowerNferTags': False}), 'show_amps': (True, {'showPowerCircuitAmps': True}),

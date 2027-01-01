@@ -65,6 +65,8 @@ const SETTINGS = {
         app.saveClientSideProperties();
         app.updateLayers(app.getSettingsLayers(), true, 'Change Circuit Colors');
     }],
+    jumper_vertical: [(l, app) => app.screenJumperLengths(l).power.v, (app, v) => put('power-jump-v', v)],
+    jumper_horizontal: [(l, app) => app.screenJumperLengths(l).power.h, (app, v) => put('power-jump-h', v)],
     show_names: box('showPowerCircuitInfo', 'show-power-circuit-info'),
     show_splitter_tags: box('showPowerNferTags', 'show-power-nfer-tags', true),
     show_amps: box('showPowerCircuitAmps', 'show-power-circuit-amps'),

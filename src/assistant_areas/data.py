@@ -1,6 +1,6 @@
 """An assistant's tools for a screen's data: its settings, its ports and the
 ones drawn by hand (assistant-data.js)."""
-from assistant_schema import CURSOR, LIMIT, REF, SCREENS, WHERE, fields, integer, one_of, text, yes_no
+from assistant_schema import CURSOR, JUMPERS, LIMIT, REF, SCREENS, WHERE, fields, integer, one_of, text, yes_no
 from assistant_tools import change, read
 
 TYPES = ('novastar-armor', 'novastar-coex-1g', 'novastar-5g', 'brompton', 'megapixel-1g', 'megapixel-2.5g')
@@ -20,7 +20,7 @@ TOOLS = [
          limit=LIMIT, cursor=CURSOR),
     change('set_screen_data', 'Change the data settings of screens',
            'Change the Data Settings of screens. They decide how many ports a screen needs, so ports can come off: '
-           'read get_screen_data afterwards. Screens of a group share them.',
+           'read get_screen_data afterwards. Screens of a group share them, all but the jumpers.',
            'set', destructive=True, screens=SCREENS, where=WHERE,
            set=fields(
                processor_type=one_of(
@@ -38,6 +38,7 @@ TOOLS = [
                group_as_one=yes_no('For a screen in a group: whether the ports run over the whole group as one screen.'),
                port_names=text('How ports that are not plugged in are named, # is the number: "P#".', minLength=1, maxLength=100),
                backup_port_names=text('The same for their backup ends: "R#".', minLength=1, maxLength=100),
+               **JUMPERS,
                mirror_of={'type': ['string', 'integer', 'null'], 'maxLength': 300,
                           'description': 'The screen this one shows the same picture as, on the copy outputs of its '
                                          'processor. null makes it its own again.'},

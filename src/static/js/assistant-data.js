@@ -32,6 +32,8 @@ const SETTINGS = {
     port_order: [(l, app) => app.portNumberOrderOf(l), (app, v) => el(`port-number-${v}`).click()],
     port_names: [l => l.portLabelTemplatePrimary || 'P#', (app, v) => pick('port-label-template-primary', v)],
     backup_port_names: [l => l.portLabelTemplateReturn || 'R#', (app, v) => pick('port-label-template-return', v)],
+    jumper_vertical: [(l, app) => app.screenJumperLengths(l).data.v, (app, v) => pick('data-jump-v', v === null ? '' : v)],
+    jumper_horizontal: [(l, app) => app.screenJumperLengths(l).data.h, (app, v) => pick('data-jump-h', v === null ? '' : v)],
 };
 const placedOf = (app, layer) => ((app._assignment && app._assignment.screens) || []).find(s => s.layerId === String(layer.id));
 const live = (app, id) => app.project.layers.find(l => l.id === id);
@@ -102,7 +104,8 @@ function checkSet(ctx, list, set) {
         if (set.processor_type || set.frame_rate) allowed('frame_rate', l.frameRate || 60, ratesOf(app, type));
         if (set.low_latency && !app.getLowLatencyProfile(type)) ctx.refuse(`low_latency: ${type} has none.`);
         if (set.pattern && app.isCustomFlow(l)) ctx.refuse(`${l.name} is drawn by hand, so a pattern does not change it. Use clear_drawn_ports with to "automatic" first.`);
-        if (set.mirror_of === undefined && app.mirrorSourceOf(l)) ctx.refuse(lrdI18n.toEnglish(app._mirrorErrorText(l)));
+        // (its own cables are all a mirror does not take from the other)
+        if (set.mirror_of === undefined && app.mirrorSourceOf(l) && !Object.keys(set).every(k => k.startsWith('jumper_'))) ctx.refuse(lrdI18n.toEnglish(app._mirrorErrorText(l)));
     });
 }
 

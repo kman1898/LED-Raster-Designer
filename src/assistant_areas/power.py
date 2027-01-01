@@ -1,7 +1,7 @@
 """An assistant's tools for the Power Settings of the screens: what their
 panels draw, what a circuit may carry, and how the circuits are laid out and
 shown (assistant-power.js)."""
-from assistant_schema import CURSOR, LIMIT, SCREENS, WHERE, fields, integer, number, one_of, text, yes_no
+from assistant_schema import CURSOR, JUMPERS, LIMIT, SCREENS, WHERE, fields, integer, number, one_of, text, yes_no
 from assistant_tools import change, read
 
 from .circuits import PATTERNS
@@ -54,6 +54,7 @@ TOOLS = [
                panel_input=one_of('What plugs into the panels, where the breakout does not say it.', 'true1', 'powercon'),
                sharing=yes_no('true to put neighboring runs on one circuit with splitters, as many as fit.'),
                max_splitter=integer('The largest splitter with sharing on: 2 is a 2fer, 3 a 3fer.', minimum=2, maximum=24),
+               **JUMPERS,
                label_template=text('How circuits that are not plugged in are named, # is the number: "S1-#".', minLength=1,
                                    maxLength=100),
                supply=_supply('LED power supplies, for the neutral: pfc (active PFC), nopfc, the percent of third '
