@@ -169,7 +169,11 @@ export const tools = {
                         if (!off.length) continue;
                         const want = new Map(off.map(l => [l.id, text(wanted(app, l, k, set[k]))]));
                         app._assistantSelect({ ids: off.map(l => l.id), current: off[0].id });
-                        SETTINGS[k][1](app, set[k]);
+                        // idle watts are the panel's: every screen with the same one takes them, but a locked one
+                        if (k === 'idle_watts') {
+                            const same = [...new Set(off.flatMap(l => app.samePanelScreens(l)))].filter(l => num(l.panelWattsIdle) !== num(set[k]));
+                            planned.stays(app, said, same, 'locked, so its idle watts stay as they are', () => SETTINGS[k][1](app, set[k]));
+                        } else SETTINGS[k][1](app, set[k]);
                         app._circuitTailCache = null;
                         const kept = live().find(l => want.has(l.id) && text(SETTINGS[k][0](l, app)) !== want.get(l.id));
                         if (kept) planned.stop(ctx, said, `The app kept ${kept.name} at ${k} ${text(SETTINGS[k][0](kept, app))}.`);

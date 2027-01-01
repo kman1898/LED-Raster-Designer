@@ -119,7 +119,8 @@ TOOLS = [
            'services', services=SERVICES, destructive=True),
     change('balance_distros', 'Balance the legs',
            'Even out the load on the legs of distros, by moving multis and circuits between the outputs of the same '
-           'distro. It renumbers multis, so use it before the cables are labeled, or when the person asks. A dry_run '
+           'distro. A locked screen keeps its circuits where they are and is listed under refused; the rest moves around '
+           'it. It renumbers multis, so use it before the cables are labeled, or when the person asks. A dry_run '
            'says what would move and the amps before and after. With back_to_order, the multis go back to being numbered '
            'in the order of the screens instead.',
            'distros', distros=DISTROS,

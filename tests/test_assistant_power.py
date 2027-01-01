@@ -115,3 +115,24 @@ def test_what_it_cannot_be(page, a):
     assert power.whole(page) == before and rig.steps(page) == [] and page.evaluate(FIELDS) == fields
     a.call('draw_circuits', drawings=[{'screen': 'SR', 'custom': True, 'fill': {'pattern': 'tl-h'}}])
     assert 'SR is drawn by hand' in a.refused('set_screen_power', screens=['SR'], set={'pattern': 'tl-v'})
+
+
+def test_idle_watts_reach_the_same_panels_but_a_locked_one(page, a):
+    """Idle watts are the panel's: SL's go to SR, which has the same panel,
+    and not to Roof, which has it too and is locked."""
+    sl, sr, roof = power.build(page)
+    page.evaluate("""async () => {
+        const app = window.app;
+        app.project.layers.forEach(l => { l.panelModelName = 'Panel A'; });
+        app.updateLayers(app.project.layers, false);
+        await app._assistantSettled();
+        app.resetHistory('Initial State');
+    }""")
+    was = held(page, roof)
+    got = power.do(page, a, 'set_screen_power', screens=['SL'], set={'idle_watts': 25, 'line_width': 12})
+    assert [(i['name'], i['from_to']['idle_watts']) for i in got['items']] == [('SL', [None, 25]), ('SR', [None, 25])]
+    assert got['refused'] == [{'id': roof, 'name': 'Roof', 'why': 'locked, so its idle watts stay as they are'}]
+    assert held(page, roof) == was and not was[0].get('panelWattsIdle')
+    assert all(l['panelWattsIdle'] == 25 for l in held(page, sr))
+    # named itself, a locked screen still refuses the call
+    assert a.refused('set_screen_power', screens=['SL', 'Roof'], set={'idle_watts': 30}).startswith('Roof is locked.')
