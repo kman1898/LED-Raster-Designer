@@ -2,7 +2,7 @@
 // corners and lock positions. Written as app-assistant.js says. An angle here
 // has the sign the person sees under Angles: minus turns the pixels closer
 // together. The app keeps it the other way around.
-import { count, pick, same, worked } from './app-assistant-hand.js';
+import { count, pick, same, worked } from './hand-controls.js';
 
 const turned = (a) => Math.round(-a * 1000) / 1000 || 0;
 const ENTRY = { percent: 'percent', degrees: 'degrees', radius_m: 'radius' };

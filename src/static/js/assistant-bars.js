@@ -1,6 +1,6 @@
 // Header and footer bars (src/assistant_areas/bars.py). Written as
 // app-assistant.js says.
-import { count, pick, same, worked } from './app-assistant-hand.js';
+import { count, pick, same, worked } from './hand-controls.js';
 
 const barsOf = (row) => row.placed.map(b => ({ from_panel: b.start + 1, size: b.size }));
 

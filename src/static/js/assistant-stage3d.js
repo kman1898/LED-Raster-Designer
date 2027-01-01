@@ -1,6 +1,6 @@
 // Where screens stand on the 3D stage (src/assistant_areas/stage3d.py).
 // Written as app-assistant.js says. The app keeps millimeters.
-import { count, pick } from './app-assistant-hand.js';
+import { count, pick } from './hand-controls.js';
 
 const KEYS = { x_m: 'x', y_m: 'y', z_m: 'z', pitch: 'pitch', yaw: 'yaw', roll: 'roll' };
 const MM = (k) => (k.endsWith('_m') ? 1000 : 1);

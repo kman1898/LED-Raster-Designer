@@ -1,7 +1,7 @@
 // How screens are drawn (src/assistant_areas/looks.py): the labels, colors
 // and grid of the Pixel Map, Cabinet ID, Show Look and Header/Footer. Written
 // as app-assistant.js says.
-import { colorOk, field, hexOf, inView, pick, radio, readAll, settingsPlan } from './app-assistant-hand.js';
+import { colorOk, field, hexOf, inView, pick, radio, readAll, settingsPlan } from './hand-controls.js';
 import { showLookMatchesPixelMap } from './helpers.js';
 
 const on = (k, otherwise) => (l) => (l[k] === undefined ? otherwise : !!l[k]);

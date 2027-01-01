@@ -1,6 +1,6 @@
 // Text and picture layers (src/assistant_areas/layers.py). Written as
 // app-assistant.js says.
-import { colorOk, count, field, forPerson, inView, pick, settingsPlan, type } from './app-assistant-hand.js';
+import { colorOk, count, field, forPerson, inView, pick, settingsPlan, type } from './hand-controls.js';
 
 const kind = (l) => l.type || 'screen';
 const WORD = { text: 'text layer', image: 'picture' };
