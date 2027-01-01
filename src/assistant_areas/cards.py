@@ -53,14 +53,17 @@ TOOLS = [
                                                     'clears it.'},
                         boxes_in_order=yes_no('true puts its boxes on the outputs in the order they are listed.'))}),
     change('update_boxes', 'Change breakout boxes',
-           'Change names, models, inputs, port names and the copy role of breakout boxes, one entry a box.',
+           'Change names, models, inputs, beach, port names and the copy role of breakout boxes, one entry '
+           'a box.',
            'updates', destructive=True,
            updates={'type': 'array', 'minItems': 1, 'maxItems': 500, 'description': 'One entry a box.',
                     'items': fields(
                         'box', box={**REF, 'description': 'The box, by its name or its id.'},
                         name=text('Its name. "" clears it.', maxLength=200), model=MODEL, accept_over_limits=OVER,
-                        inputs=integer('How many of its fiber inputs are used. Only some boxes have a choice.',
-                                       minimum=1, maximum=8),
+                        inputs=integer('How many of its fiber inputs are used, where a box has the choice. On a switch this is '
+                                       'its uplink: 1 is 10G over one fiber, 2 is 20G over two.', minimum=1, maximum=8),
+                        beach={'type': ['string', 'null'], 'maxLength': 200,
+                               'description': 'The beach it sits on, one of the show\'s, by its name or its id. null for none.'},
                         port_names=LABEL, backup_port_names=BACK_LABEL, copy_role=ROLE)}),
     change('remove_cards_and_boxes', 'Remove cards and breakout boxes',
            'Remove cards and breakout boxes. A card goes with its boxes. Every screen port on them comes off. The '

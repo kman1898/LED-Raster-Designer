@@ -6,7 +6,8 @@
 // Backup, askCopyRole); here the call has to say it, and the same request
 // goes out.
 import {
-    askRemove, cardModels, en, findModel, findProcessor, findUnit, lockedOnUnit, modelCheck, procName, putCard, refuseIfLocked, units,
+    askRemove, beachChange, cardModels, en, findModel, findProcessor, findUnit, lockedOn, lockedOnUnit, modelCheck, procName, putCard,
+    refuseIfLocked, units,
 } from './hardware-tree.js';
 
 const SHAPES = { another_card: '1to1', every_other_port: 'sequential', halves: 'halves', by_hand: 'manual' };
@@ -43,6 +44,18 @@ function boxBody(ctx, unit, job) {
     }
     return { ...body, ...(landing ? { copyRole: job.copy_role } : {}), ...(job.name ? { name: job.name } : {}) };
 }
+
+// The ports a box takes over from its card, which delivers them itself now:
+// the ones of the outputs it goes on.
+function takesOver(app, card, body) {
+    const device = app._processorDevice(body.deviceId) || {};
+    const takes = body.inputs || device.defaultInputs || device.trunksIn || 1;
+    const at = body.trunk === undefined ? app._cardNextTrunk(card, takes) : body.trunk;
+    const per = card.portsPerTrunk;
+    if (at === null || !per) return [];
+    return ownPorts(card).filter(n => n > at * per && n <= (at + takes) * per);
+}
+const ownPorts = (card) => (card.ports || []).filter(p => !p.cvtId).map(p => Number(p.number));
 
 // Where the ports of locked screens are and what they are called: a box
 // takes ports over from its card, and a locked screen's keep their place.
@@ -127,9 +140,12 @@ export const tools = {
         // it as they come: each changes what is left.
         const seen = new Set();
         const items = jobs.map(j => {
-            if (!seen.has(j.unit.id)) boxBody(ctx, j.unit, j);
+            const { card } = j.unit;
+            if (!seen.has(j.unit.id)) refuseIfLocked(ctx, lockedOn(app, card.id, takesOver(app, card, boxBody(ctx, j.unit, j))));
             seen.add(j.unit.id);
-            return { on: j.unit.name, model: j.model };
+            const held = ctx.call.args.dry_run ? lockedOn(app, card.id, ownPorts(card)).map(l => l.name) : [];
+            return { on: j.unit.name, model: j.model, ...(held.length ? { not_checked: `${held.join(', ')} ${held.length === 1 ? 'is' : 'are'} `
+                + `locked and plugged into ${j.unit.name} itself. If a box moves one of those ports, the real call is refused.` } : {}) };
         });
         return {
             label: jobs.length === 1 ? `Add a box to ${jobs[0].unit.name}` : `Add ${jobs.length} boxes`,
@@ -241,6 +257,11 @@ export const tools = {
                 if (!box.copyRoleChoice) ctx.refuse(`${unit.name} is not on a copy output that takes a pick, so it has no copy_role.`);
                 from_to.copy_role = [box.copyRole || null, u.copy_role];
                 send({ copyRole: u.copy_role }, 'Set Box Copy');
+            }
+            const beach = u.beach === undefined ? null : beachChange(ctx, box, u.beach);
+            if (beach) {
+                from_to.beach = beach.from_to;
+                send({ beachId: beach.id }, 'Set Box Beach');
             }
             if (!steps.length) continue;
             refuseIfLocked(ctx, lockedOnUnit(app, unit));
