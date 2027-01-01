@@ -101,3 +101,16 @@ export function inView(view, build) {
     r.viewMode = view;
     try { return build(); } finally { r.viewMode = was; }
 }
+
+// A screen's box, turned as it is drawn: on the Pixel Map, or in the Show Look.
+export function boxOf(layer, show = false) {
+    const r = window.canvasRenderer;
+    const o = r.getLayerFootprintOffset(layer, show ? 'show' : 'pixel');
+    const b = r._withTurn(show ? 'hung' : 'pixel', () => r.getLayerFootprintBounds(layer));
+    const at = (own, pixel) => Number(show && own !== undefined && own !== null ? own : pixel) || 0;
+    return { x: at(layer.showOffsetX, layer.offset_x) + o.dx, y: at(layer.showOffsetY, layer.offset_y) + o.dy, width: b.width, height: b.height };
+}
+export const around = (boxes) => {
+    const x = Math.min(...boxes.map(b => b.x)), y = Math.min(...boxes.map(b => b.y));
+    return { x, y, width: Math.max(...boxes.map(b => b.x + b.width)) - x, height: Math.max(...boxes.map(b => b.y + b.height)) - y };
+};

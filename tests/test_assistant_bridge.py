@@ -286,6 +286,11 @@ ON_A_LOCKED_SCREEN = {
     'duplicate_screens': {'screens': ['Roof']},
     'delete_screens': {'screens': ['Roof']},
     'set_cabinets': {'screens': ['Roof'], 'areas': [{}], 'hidden': True},
+    'arrange_screens': {'screens': ['Roof'], 'move': {'x': 1}},
+    'turn_screens': {'screens': ['Roof'], 'set': {'turn': 90}},
+    'order_screens': {'screens': ['Roof'], 'place': 'bottom'},
+    'set_screens_visible': {'screens': ['Roof'], 'visible': False},
+    'move_screens_to_canvas': {'screens': ['Roof'], 'canvas': 'c1'},
 }
 # These reach no screen that is there: hardware, services, canvases, texts,
 # notes and beaches that are new or listed, and nothing a screen sits on (the
