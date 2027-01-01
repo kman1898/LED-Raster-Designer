@@ -16,27 +16,33 @@
  *
  * Shape: { 'MAJOR.MINOR' | 'X.Y.Z': { title: str, items: [{ h: str, d: str }] } }
  *   h: short heading, d: one or two plain sentences. No markup, no emoji.
+ *
+ * Each text of the running MAJOR.MINOR's entries is in _tk('...'), so it is
+ * translated where whatsnew.js shows it, with the names of the app's buttons,
+ * tabs and menus in {braces} as the app writes them ({Auto patch}; said,
+ * quickstart.js); then run scripts/collect_strings.py. Entries of an older
+ * MAJOR.MINOR are never shown by this build and stay plain English.
  */
 window.WHATS_NEW_CONTENT = {
     '1.8': {
-        title: 'A Fiber Plan tab, new fiber pages in the binder, nine languages, patching fiber from a phone, bad strands, and dragging strands to swap them',
+        title: _tk('A {Fiber Plan} tab, new fiber pages in the binder, nine languages, patching fiber from a phone, bad strands, and dragging strands to swap them'),
         items: [
-            { h: 'The Fiber Plan tab',
-              d: 'A new tab draws the show\'s LED fiber live: the processors, a bubble for each fiber cable, and the breakout boxes and screens they feed. Drag from an output to its box to give a link a fiber, drag across a location to put a barrel there, or turn on Auto patch and it runs every one. Right-click a port, a processor or a box to change its fiber.' },
-            { h: 'Labels for your cables',
-              d: 'File > Cable Labels puts two stickers for every data cable, snake, fiber and power multi on letter-size sticker sheets, with the names your show already has. Click a label to leave its cable out, start partway down a used sheet, and save a PDF or a spreadsheet.' },
-            { h: 'See and arrange the paperwork',
-              d: 'View > Show Paperwork lays out the binder\'s pages as they will export. Drag a page to move it, click its X to leave it out, or pick a few, right-click and Combine them on one page, in a Full or a Simple binder. The show keeps the order, and the red Export Binder button saves the binder as you see it.' },
-            { h: 'A drawing and a strand map for every fiber cable',
-              d: 'The binder draws each fiber cable as one bubble with every link fanning into it: the processor and output on one side, the breakout box and input on the other, strand colors at both ends and fan-out lengths. Each cable also gets a strand map: a row per strand with both ends, the spares, and any bad strand in red.' },
-            { h: 'Brightness lowers the power',
-              d: 'Set a screen\'s Brightness in its power settings and the app plans its power lower and fits more panels on each circuit. It is an estimate, not verified: a panel is taken to idle at 16% of its max power until you type its Idle power per panel.' },
-            { h: 'The Amperage you set holds on a distro',
-              d: 'A screen set to 10 A keeps 10 A circuits when you plug it into 20 A breakers. It used to be laid out again at 20 A. A show saved while that was wrong opens with its circuits back at the Amperage you set and says which screens changed: check their power pages and export them again.' },
-            { h: 'The app in your language',
-              d: 'Help > Language shows the app in Spanish, French, German, Brazilian Portuguese, Italian, Japanese, Simplified Chinese or Korean, and the binder and the pull sheet can print in another one. The languages marked New have not been checked by a person yet, and the guides are still in English.' },
-            { h: 'Patch from a phone, bad strands and swaps',
-              d: 'On the Fiber Plan tab or a breakout box\'s cable sheet, click Patch on a phone, scan the code and check off each plug. Mark a strand bad on the phone or the computer and the link moves to the next good one by itself. Strands, on a box\'s cable sheet, opens every strand of a cable: drag a row onto another to swap them.' },
+            { h: _tk('The {Fiber Plan} tab'),
+              d: _tk('A new tab draws the show\'s LED fiber live: the processors, a bubble for each fiber cable, and the breakout boxes and screens they feed. Drag from an output to its box to give a link a fiber, drag across a location to put a barrel there, or turn on {Auto patch} and it runs every one. Right-click a port, a processor or a box to change its fiber.') },
+            { h: _tk('Labels for your cables'),
+              d: _tk('{File} > {Cable Labels} puts two stickers for every data cable, snake, fiber and power multi on letter-size sticker sheets, with the names your show already has. Click a label to leave its cable out, start partway down a used sheet, and save a PDF or a spreadsheet.') },
+            { h: _tk('See and arrange the paperwork'),
+              d: _tk('{View @@ menu} > {Show Paperwork} lays out the binder\'s pages as they will export. Drag a page to move it, click its X to leave it out, or pick a few, right-click and {Combine} them on one page, in a {Full} or a {Simple} binder. The show keeps the order, and the red {Export Binder} button saves the binder as you see it.') },
+            { h: _tk('A drawing and a strand map for every fiber cable'),
+              d: _tk('The binder draws each fiber cable as one bubble with every link fanning into it: the processor and output on one side, the breakout box and input on the other, strand colors at both ends and fan-out lengths. Each cable also gets a strand map: a row per strand with both ends, the spares, and any bad strand in red.') },
+            { h: _tk('{Brightness} lowers the power'),
+              d: _tk('Set a screen\'s {Brightness} in its power settings and the app plans its power lower and fits more panels on each circuit. It is an estimate, not verified: a panel is taken to idle at 16% of its max power until you type its Idle power per panel.') },
+            { h: _tk('The {Amperage} you set holds on a distro'),
+              d: _tk('A screen set to 10 A keeps 10 A circuits when you plug it into 20 A breakers. It used to be laid out again at 20 A. A show saved while that was wrong opens with its circuits back at the {Amperage} you set and says which screens changed: check their power pages and export them again.') },
+            { h: _tk('The app in your language'),
+              d: _tk('{Help} > {Language} shows the app and its guides in Spanish, French, German, Brazilian Portuguese, Italian, Japanese, Simplified Chinese or Korean, and the binder and the pull sheet can print in another one. The languages marked {New @@ a language} have not been checked by a person yet.') },
+            { h: _tk('Patch from a phone, bad strands and swaps'),
+              d: _tk('On the {Fiber Plan} tab or a breakout box\'s cable sheet, click {Patch on a phone}, scan the code and check off each plug. Mark a strand bad on the phone or the computer and the link moves to the next good one by itself. {Strands}, on a box\'s cable sheet, opens every strand of a cable: drag a row onto another to swap them.') },
         ]
     },
     '1.7.5': {

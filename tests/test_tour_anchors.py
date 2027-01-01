@@ -588,7 +588,8 @@ def test_step_copy_is_one_action(page):
     for name, steps in shapes.items():
         for i, s in enumerate(steps):
             where = f"{name} step {i + 1} ({s['title']!r})"
-            body = _strip_html(s['body'])
+            # (as it reads: a name of the app stands in braces, quickstart.js said)
+            body = re.sub(r'\{([^{}]+?)(?: @@ [^{}]+)?\}', r'\1', _strip_html(s['body']))
             if len(body) > 220:
                 problems.append(f"{where}: body is {len(body)} chars")
             sentences = len(re.findall(r'[.!?](\s|$)', body))

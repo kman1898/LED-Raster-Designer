@@ -17,6 +17,7 @@ tests/test_languages.py runs the same checks: the list is up to date, no
 text is built in a way that cannot be translated, and each language's file
 (problems_in_language) fits the list.
 """
+import html
 import json
 import os
 import re
@@ -31,8 +32,8 @@ import i18n  # noqa: E402
 
 TEMPLATES = ('index.html', 'idm_phone.html', 'fiber_phone.html', 'phone_boot.html', 'output.html',
              '../launcher_window.html')
-# Round 2, English until then: the guides and What's New.
-LATER = {'quickstart.js', 'whatsnew.js', 'whatsnew_content.js'}
+# Written with HTML entities (&rsquo;), read back as text before they are shown
+ENTITIES = {'quickstart.js'}
 NOT_OURS = {'socket.io.min.js', 'i18n.js'}
 
 
@@ -181,7 +182,7 @@ def collect():
         take(i18n.template_strings(_read(os.path.join(SRC, 'templates', name))), os.path.basename(name))
     for name in js_files() + ['i18n.js']:
         keys, bad = js_strings(_read(os.path.join(JS, name)))
-        take([k for k, _line in keys], name)
+        take([html.unescape(k) if name in ENTITIES else k for k, _line in keys], name)
         if name != 'i18n.js':
             wrong += [f'{name}:{line}: {why}' for why, line in bad]
     for name in sorted(n for n in os.listdir(SRC) if n.endswith('.py') and n != 'i18n.py'):
@@ -243,7 +244,7 @@ def problems_in_language(code, texts, listed, state):
             want = _marks(key.split(i18n.PLURAL_SEP)[1])
             values = [(c, v, want) for c, v in value.items()]
         else:
-            values = [('', value, _marks(key.split(i18n.CONTEXT_SEP)[0]))]
+            values = [('', value, _marks(i18n.text_of(key)))]
         for c, text, want in values:
             if not isinstance(text, str) or not text.strip():
                 out.append(f'{code}: an empty translation: {key!r} {c}')
@@ -323,7 +324,7 @@ def main(argv):
             return 0
         total = 0
         for name in js_files():
-            n = len(left(name)) if name not in LATER else 0
+            n = len(left(name))
             total += n
             if n:
                 print(f'{n:5} {len(js_strings(_read(os.path.join(JS, name)))[0]):5} {name}')

@@ -92,7 +92,7 @@ def test_entries_are_4_to_8_items():
     for key, body in _content_entries().items():
         n = len(re.findall(r'\{\s*h:', body))
         assert 4 <= n <= 8, '%s entry has %d items; the splash wants 4-8' % (key, n)
-        assert re.search(r"title:\s*'", body), '%s entry has no title' % key
+        assert re.search(r"title:\s*(?:_tk\()?'", body), '%s entry has no title' % key
 
 
 def test_content_is_plain_text_no_emoji():
@@ -103,7 +103,7 @@ def test_content_is_plain_text_no_emoji():
             'emoji %r in whatsnew_content.js; the splash is plain text' % ch)
     # No HTML markup inside item strings (textContent rendering, plain voice).
     for key, body in _content_entries().items():
-        for m in re.finditer(r"[hd]:\s*'([^']*)'", body):
+        for m in re.finditer(r"[hd]:\s*(?:_tk\()?'([^']*)'", body):
             assert '<' not in m.group(1), '%s entry contains markup: %r' % (key, m.group(1))
 
 
@@ -152,9 +152,9 @@ def test_every_item_is_its_own_subject():
     items share a heading, and no item is the run-on that grew by
     accretion - each d stays under a short paragraph."""
     for key, body in _content_entries().items():
-        heads = re.findall(r"h:\s*'([^']*)'", body)
+        heads = re.findall(r"h:\s*(?:_tk\()?'([^']*)'", body)
         assert len(heads) == len(set(heads)), '%s repeats a heading: %r' % (key, heads)
-        for m in re.finditer(r"d:\s*'([^']*)'", body):
+        for m in re.finditer(r"d:\s*(?:_tk\()?'([^']*)'", body):
             d = m.group(1)
             assert len(d) <= 1000, (
                 '%s item %r runs to %d characters; split it into entries a '
@@ -837,7 +837,9 @@ def test_guide_bodies_name_corner_bars_by_their_parts():
     parts, "Header Bar, Corner (1 panel)" and "(2 panel)" (rigging-math.js
     cornerName): a step that names one names a real part, by its name
     since 2026-12-03 (the owner: a comma, never " - ")."""
-    bodies = re.findall(r"^\s*body: '((?:[^'\\]|\\.)*)'", _read(QUICKSTART_JS), re.M)
+    # (a name of the app stands in braces: as it reads on the page)
+    bodies = [re.sub(r'\{([^{}]+)\}', r'\1', b) for b in
+              re.findall(r"^\s*body: _tk\('((?:[^'\\]|\\.)*)'\)", _read(QUICKSTART_JS), re.M)]
     assert len(bodies) > 100
     wrong = [b for b in bodies if re.search(r'(Header|Footer) Bar, Corner(?! \([12] panel\))', b)]
     assert not wrong, wrong

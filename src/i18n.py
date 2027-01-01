@@ -54,6 +54,7 @@ STATES = ('draft', 'new', 'checked')
 
 PLURAL_SEP = ' || '
 CONTEXT_SEP = ' @@ '
+_MEANING_RE = re.compile(re.escape(CONTEXT_SEP) + r'[^{}]*$')
 
 _lock = threading.Lock()
 _files = {}
@@ -162,9 +163,10 @@ def page_language():
 
 # ── text ────────────────────────────────────────────────────────────────
 
-# {name}, {key:preferences}, {len:50:15}: what code fills in; <b>, <1>: the
+# {name}, {key:preferences}, {len:50:15}: what code fills in; {Show Logs}:
+# a name of the app's own, said as the app says it (i18n.js names); <b>, <1>: the
 # tags a sentence holds. A translation carries every one of them.
-MARK_RE = re.compile(r'\{[A-Za-z_][^{}]*\}|</?(?:\d+|b|strong|i|em|kbd|code|br|sub|sup|small|span|a|u)\s*/?>')
+MARK_RE = re.compile(r'\{[^{}]+\}|</?(?:\d+|b|strong|i|em|kbd|code|br|sub|sup|small|span|a|u)\s*/?>')
 FILL_RE = re.compile(r'\{([A-Za-z_]\w*)\}')
 
 _ACCENTS = str.maketrans('aeiouAEOUnc', 'áéíöüÅÉØÜñç')
@@ -203,6 +205,12 @@ def fill(text, params):
         v = params[m.group(1)]
         return listed(v) if isinstance(v, (list, tuple)) else str(v)
     return FILL_RE.sub(one, text)
+
+
+def text_of(key):
+    """A key without the meaning at its end: 'Open @@ verb' is 'Open'. The
+    meaning of a name inside a sentence, '{New @@ a language}', stays."""
+    return _MEANING_RE.sub('', key)
 
 
 def lookup(key, lang, english=None):
@@ -618,7 +626,7 @@ def translate_template(source, lang):
     attribute set. English: the source as it is."""
     if lang == SOURCE:
         return source
-    out = _walk(source, lambda key: lookup(key, lang, key.split(CONTEXT_SEP)[0]))
+    out = _walk(source, lambda key: lookup(key, lang, text_of(key)))
     return re.sub(r'(<html\b[^>]*\blang=")en(")', r'\g<1>' + lang + r'\g<2>', out, count=1)
 
 

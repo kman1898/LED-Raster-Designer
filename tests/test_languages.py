@@ -132,6 +132,13 @@ def test_what_is_wrong_with_a_file_is_found():
     assert 'long dash' in one(Close='Cerrar \u2014 ya')
     assert 'a plural needs' in one(**{'{n} page || {n} pages': '{n} páginas'})
     assert 'no plural of this language' in one(**{'{n} page || {n} pages': {'few': '{n} p', 'other': '{n} p'}})
+    # a name inside a sentence may say which one it is: that is no end of
+    # the text, and each name has to be in the translation
+    named = {'{New @@ a language} marks {n} more.': [], 'Open {Top @@ view}': []}
+    assert check('es', {k: k for k in named}, named, 'checked') == []
+    for key in named:
+        out = check('es', {**{k: k for k in named}, key: key.split('{')[0] + 'algo'}, named, 'checked')
+        assert len(out) == 1 and '{values} and <tags> differ' in out[0], out
     short = {k: v for k, v in good.items() if k != 'Close'}
     assert check('es', short, listed, 'draft') == []
     assert check('es', short, listed, 'new') == ["es: missing: 'Close'"]
@@ -214,6 +221,13 @@ def test_a_word_with_two_meanings_takes_its_own_in_a_template():
     for name in os.listdir(TEMPLATES):
         named.update(re.findall(r'data-context="([^"]+)"', _source(name)))
     assert named and named <= {k.split(i18n.CONTEXT_SEP)[1] for k in listed if i18n.CONTEXT_SEP in k}
+
+
+def test_a_text_without_its_meaning():
+    assert [i18n.text_of(k) for k in ('Open', 'Open @@ verb', '{New @@ a language} is {n}.', 'Open {Top @@ view}')] == \
+        ['Open', 'Open', '{New @@ a language} is {n}.', 'Open {Top @@ view}']
+    out = i18n.translate_template('<div data-context="menu">View</div>', i18n.PRETEND)
+    assert i18n.pretend('View') in out and '@@' not in out
 
 
 def test_what_is_never_a_text():

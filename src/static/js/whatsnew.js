@@ -242,6 +242,10 @@
         return n;
     }
 
+    // A text marked with _tk (whatsnew_content.js, a step's title) in the
+    // page's language, the names of the app's buttons as the app has them.
+    function said(text) { return lrdI18n.names(_t(text || '')); }
+
     // A step title is written with HTML entities (&rsquo;); the window
     // shows text.
     function plain(html) {
@@ -254,9 +258,10 @@
     // for steps alone, the version they came in, or "since" the version
     // last run when they span several.
     function heading(win) {
-        if (win.key) return 'What’s new in v' + win.key;
+        if (win.key) return _t('What’s new in v{version}', { version: win.key });
         var one = win.steps.every(function (k) { return clean(stepSince(k)) === win.upTo; });
-        return one || !win.after ? 'What’s new in v' + win.upTo : 'What’s new since v' + win.after;
+        return one || !win.after ? _t('What’s new in v{version}', { version: win.upTo })
+            : _t('What’s new since v{version}', { version: win.after });
     }
 
     function itemList(items) {
@@ -264,10 +269,10 @@
         (items || []).forEach(function (item) {
             var row = el('div', 'padding:11px 0;border-bottom:1px solid #333;');
             row.appendChild(el('div',
-                'color:#fff;font-weight:600;font-size:13px;' + (item.d ? 'margin-bottom:3px;' : ''), item.h));
+                'color:#fff;font-weight:600;font-size:13px;' + (item.d ? 'margin-bottom:3px;' : ''), said(item.h)));
             if (item.d) {
                 row.appendChild(el('div',
-                    'color:#c0c0c0;font-size:12.5px;line-height:1.5;', item.d));
+                    'color:#c0c0c0;font-size:12.5px;line-height:1.5;', said(item.d)));
             }
             list.appendChild(row);
         });
@@ -278,7 +283,7 @@
         var panel = build().firstChild;
         panel.innerHTML = '';
         var entry = win.key ? content()[win.key] : {
-            title: 'New in the guides',
+            title: _tk('New in the guides'),
             items: win.steps.map(function (k) { return { h: plain(stepTitle(k)) }; })
         };
 
@@ -286,7 +291,7 @@
             'color:#888;font-size:11px;letter-spacing:.06em;text-transform:uppercase;margin-bottom:4px;',
             heading(win)));
         panel.appendChild(el('h2',
-            'margin:0 0 16px;color:#fff;font-size:19px;', entry.title));
+            'margin:0 0 16px;color:#fff;font-size:19px;', said(entry.title)));
         panel.appendChild(itemList(entry.items));
 
         // The other patch entries since the version last run, newest first.
@@ -295,9 +300,9 @@
             if (!more) return;
             panel.appendChild(el('div',
                 'color:#888;font-size:11px;letter-spacing:.06em;text-transform:uppercase;margin:22px 0 4px;',
-                'And in v' + k));
+                _t('And in v{version}', { version: k })));
             panel.appendChild(el('h2',
-                'margin:0 0 16px;color:#fff;font-size:17px;', more.title));
+                'margin:0 0 16px;color:#fff;font-size:17px;', said(more.title)));
             panel.appendChild(itemList(more.items));
         });
 
@@ -307,19 +312,18 @@
         // from its own entry snapshot. Only when there are some.
         var q = guide();
         if (win.steps.length && q && q.startSteps) {
-            var show = el('button', null, 'Show me');
+            var show = el('button', null, _t('Show me'));
             show.id = 'whatsnew-show-me';
             show.className = 'btn';
             show.style.cssText = 'background:#3a3a3a;padding:8px 16px;';
-            show.title = win.steps.length === 1 ? 'Play the new guide step'
-                : 'Play the ' + win.steps.length + ' new guide steps';
+            show.title = _tn('Play the new guide step', 'Play the {n} new guide steps', win.steps.length);
             show.onclick = function () {
                 dismiss();
                 q.startSteps(win.steps);
             };
             btns.appendChild(show);
         }
-        var close = el('button', null, 'Close');
+        var close = el('button', null, _t('Close'));
         close.id = 'whatsnew-close';
         close.className = 'btn';
         close.style.cssText =

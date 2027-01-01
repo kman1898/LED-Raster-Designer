@@ -23,7 +23,10 @@
  * Fully self-contained and offline (no CDN).
  *
  * A step is { target, place, title, body, center?, before?, after?, act?,
- * check? }. `act(t)` is the demonstration and `t` the toolkit (moveTo, hover,
+ * check? }. Title and body are in _tk('...'), a check's note in _t('...',
+ * { values }), and the name of a button, tab or menu in {braces}, as the app
+ * writes it: {Auto}, {Top @@ view} (said, below). Then run
+ * scripts/collect_strings.py. `act(t)` is the demonstration and `t` the toolkit (moveTo, hover,
  * click, type, select, drag, rightClick, pickMenu, cabinetPoint, wait, pause,
  * say, spot; `t.pace` is the timing table). `check(mem)` returns the result note when the action took, or null
  * when it did not. The tours are composed from ONE step library (STEPS)
@@ -54,6 +57,38 @@
     function R() { return window.canvasRenderer; }
     function $(sel, root) { return (root || document).querySelector(sel); }
     function $$(sel, root) { return Array.prototype.slice.call((root || document).querySelectorAll(sel)); }
+    // A text in the page's language with the app's own words for the names
+    // in it ({Auto}, {Show Logs}): what a button says is what the guide says.
+    function said(text, values) { return lrdI18n.names(_t(text, values)); }
+    // What the page shows, in English: a check that reads a text the app
+    // wrote compares this, so a step passes in every language.
+    function inEnglish(text) { return lrdI18n.toEnglish(String(text || '').trim()); }
+    // Names in a sentence: English says "A and B and C", as it always did.
+    function andSaid(names) {
+        return names.length < 3 || lrdI18n.lang() !== 'en' ? _tList(names) : names.join(' and ');
+    }
+    // (titles and bodies are written with entities, &rsquo;)
+    function plain(html) {
+        var t = document.createElement('textarea');
+        t.innerHTML = String(html == null ? '' : html);
+        return t.value;
+    }
+    // A guide's name, as Help > Guides has it.
+    function guideSaid(title) { return lrdI18n.names('{' + title + '}'); }
+    function tourSaid(tour) {
+        return tour.version ? _t('What’s New in {version}', { version: tour.version }) : guideSaid(plain(tour.title));
+    }
+    // A step's title and body as they are read. Its `title` stays English:
+    // the shipped snapshots are signed with it, and the log names it.
+    function stepValues(step) {
+        return { key: _tKeys(MOD_KEY), alt: _tKeys(IS_MAC ? 'Option' : 'Alt'), place: FP_LOCATION,
+                 // (the menu item a step picks, whole, as the menu has it)
+                 item: step.item ? step.item() : '',
+                 guide: step.guide ? guideSaid(step.guide) : '',
+                 next: step.next ? guideSaid(step.next) : '' };
+    }
+    function titleSaid(step) { return said(step.says || plain(step.title), stepValues(step)); }
+    function bodySaid(step) { return said(plain(step.body), stepValues(step)); }
     function esc(s) {
         return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) {
             return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c];
@@ -210,6 +245,8 @@
     // usable · Edison 5-20"), and the one under it that names the output
     // the circuits are on ('' while hidden).
     function usableText() { var el = $('#power-amperage-usable'); return el ? el.textContent.trim() : ''; }
+    // (the Edison outlet it ends with)
+    function usableOutlet(name) { return inEnglish(usableText()).slice(-('Edison ' + name).length) === 'Edison ' + name; }
     function sourceLine() {
         var el = $('#power-amperage-source');
         return el && el.style.display !== 'none' ? el.textContent.trim() : '';
@@ -473,8 +510,9 @@
     // Those in words: "the left side builds 10°, 2.8% of a circle and the
     // right side 10°, 2.8% of a circle".
     function sideSweepsSaid(sides) {
-        var said = sides.map(function (s, i) { return 'the ' + s.side + (i ? ' ' : ' builds ') + s.builds; });
-        return said.length < 2 ? said.join('') : said.slice(0, -1).join(', ') + ' and ' + said[said.length - 1];
+        return _tList(sides.map(function (s, i) {
+            return i ? _t('the {side} {curve}', { side: s.side, curve: s.builds }) : _t('the {side} builds {curve}', { side: s.side, curve: s.builds });
+        }));
     }
     // The Header/Footer tab's Curve with nothing to warn of: laid and drawn
     // from its answer, no "Out of range" and no "Off the drawing" warning,
@@ -679,7 +717,7 @@
     }
     function boxStrandsText(bl) {
         var a = A();
-        return bl.link.strands.map(function (n) { return a.fiberStrandName(n, bl.cable); }).join(' and ');
+        return _tList(bl.link.strands.map(function (n) { return a.fiberStrandName(n, bl.cable); }));
     }
     // ── the Fiber Plan tab (1.8.0, app-fiber-plan.js) ────────────────────
     // The tab listens for pointer events: pointerdown on its canvas (a
@@ -717,6 +755,39 @@
         var el = typeof target === 'string' ? $(target) : target;
         var r = el ? el.getBoundingClientRect() : null;
         return r && (r.width || r.height) ? { x: r.left + r.width / 2, y: r.top + r.height / 2 } : null;
+    }
+    // The way from point to point round every other fiber's bubble: a drag
+    // takes the ones it passes over. Where the bubbles stand depends on how
+    // wide the plan's words are, so on the language.
+    function fpRound(pts) {
+        var rects = $$('#fp-stage .fp-bubble').map(function (el) { return el.getBoundingClientRect(); });
+        var on = function (p, r, pad) { return p.x > r.left - pad && p.x < r.right + pad && p.y > r.top - pad && p.y < r.bottom + pad; };
+        var over = function (a, b) {
+            return rects.filter(function (r) {
+                if (on(a, r, 0) || on(b, r, 0)) return false;
+                for (var k = 1; k < 200; k++) {
+                    if (on({ x: a.x + (b.x - a.x) * k / 200, y: a.y + (b.y - a.y) * k / 200 }, r, 5)) return true;
+                }
+                return false;
+            });
+        };
+        var far = function (a, b) { return Math.hypot(a.x - b.x, a.y - b.y); };
+        return pts.reduce(function (out, b) {
+            var a = out[out.length - 1], hit = a ? over(a, b) : [];
+            if (hit.length) {
+                var ways = [{ x: a.x, y: b.y }, { x: b.x, y: a.y }];
+                hit.forEach(function (r) {
+                    [r.left - 14, r.right + 14].forEach(function (x) {
+                        ways.push({ x: x, y: r.top - 14 }, { x: x, y: r.bottom + 14 });
+                    });
+                });
+                ways = ways.filter(function (p) { return !over(a, p).length && !over(p, b).length; })
+                    .sort(function (p, q) { return far(a, p) + far(p, b) - far(a, q) - far(q, b); });
+                if (ways.length) out.push(ways[0]);
+            }
+            out.push(b);
+            return out;
+        }, []);
     }
     function fpDot(id) { return '#fp-stage [data-fp-dot="' + CSS.escape(id) + '"]'; }
     // The tab's points for `targets`, each inside the canvas: the whole
@@ -1527,7 +1598,7 @@
             + 'border:1px solid #555;border-radius:7px;padding:8px;font:600 12.5px inherit;cursor:pointer;}'
             + '#qs-callout .qs-cta:hover{background:#474747;}'
             + '#qs-callout .qs-row{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px 10px;}'
-            + '#qs-callout .qs-btns{display:flex;gap:6px;margin-left:auto;}'
+            + '#qs-callout .qs-btns{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:6px;margin-left:auto;}'
             + '#qs-callout button{font:600 12.5px -apple-system,"Segoe UI",sans-serif;border-radius:7px;padding:7px 11px;cursor:pointer;border:1px solid #4a4a4a;}'
             + '#qs-callout .qs-skip{background:transparent;color:#9a9a9a;border-color:transparent;padding:7px 6px;}'
             + '#qs-callout .qs-skip:hover{color:#e0e0e0;}'
@@ -1589,10 +1660,12 @@
     }
     function showCursor() { if (S.fast) return; if (els) els.cursor.classList.add('qs-show'); cur.shown = true; }
     function hideCursor() { if (els) els.cursor.classList.remove('qs-show'); cur.shown = false; badge(''); press(false); }
+    // (the others are keys)
+    var BADGES = [_tk('Drag'), _tk('Right-click'), _tk('Double-click'), _tk('Wheel')];
     function badge(text) {
         if (!els) return;
         var b = els.cursor.querySelector('.qs-badge');
-        b.textContent = text || '';
+        b.textContent = BADGES.indexOf(text) >= 0 ? _t(text) : _tKeys(text || '');
         b.classList.toggle('qs-on', !!text);
     }
     function press(on) { if (els) els.cursor.classList.toggle('qs-press', !!on); }
@@ -2001,7 +2074,8 @@
         var dockW = dockWidth();
         call.style.width = dockW ? dockW + 'px' : '';
         var cw = call.offsetWidth || 334, ch = call.offsetHeight || 170;
-        if (step && step.act && resultEmpty()) ch += RESULT_RESERVE;
+        // (another language's result line takes up to twice the lines)
+        if (step && step.act && resultEmpty()) ch += lrdI18n.page() === 'en' ? RESULT_RESERVE : 2 * RESULT_RESERVE;
         var vw = window.innerWidth, vh = window.innerHeight;
         var arrow = call.querySelector('.qs-arrow');
         if (arrow) arrow.style.display = 'none';
@@ -2023,6 +2097,26 @@
             var moved = { x: b.x, y: y, p: b.p };
             moved.clear = clear(moved) && !(r && hits(moved, cw, ch, r, 8));
             return moved;
+        };
+        // The steps are fitted to that column in English. Another
+        // language's card is taller, and where no height in the column is
+        // left for it, it stands just left of the sidebar for the step
+        // rather than over the control.
+        var besideColumn = function (at) {
+            var side = $('#right-sidebar');
+            if (!side) return null;
+            var x = side.getBoundingClientRect().left - cw - 12;
+            if (x < 12) return null;
+            var ys = [at.y, 12, vh - ch - 12];
+            if (r) ys.push(r.bottom + 12, r.top - ch - 12);
+            for (var xs = [x, r ? r.left - cw - 12 : x, 12], i = 0; i < xs.length; i++) {
+                if (xs[i] < 12 || xs[i] > x) continue;
+                for (var j = 0; j < ys.length; j++) {
+                    var b = { x: xs[i], y: ys[j], p: null, clear: true };
+                    if (b.y >= 12 && b.y + ch <= vh - 12 && !(r && hits(b, cw, ch, r, 8)) && clear(b)) return b;
+                }
+            }
+            return null;
         };
         var box;
         if (!r || step.center) {
@@ -2047,6 +2141,12 @@
             var locked = lockedBox(cw, ch, r, keep);
             if (locked) {
                 locked = inWindow(locked);
+                // (over it in earnest: a ring the size of the canvas reaches
+                // a few pixels under the card in every language)
+                if (!locked.clear && lrdI18n.page() !== 'en') {
+                    if ([r].concat(keep).some(function (q) { return hits(locked, cw, ch, q, -12); })) locked = besideColumn(locked) || locked;
+                    else locked.clear = true;      // (so a card that stepped aside comes home)
+                }
                 if (dry) return locked;
                 moveBox(locked.x, locked.y);
                 return;
@@ -2983,11 +3083,13 @@
         var box = els.callout.querySelector('.qs-result');
         if (!box) return;
         box.classList.remove('qs-result-fail', 'qs-result-wait');
-        if (kind === 'wait') { box.classList.add('qs-result-wait'); box.textContent = note || ''; return; }
-        if (note) { box.textContent = note; }
+        if (kind === 'wait') { box.classList.add('qs-result-wait'); box.textContent = lrdI18n.names(note || ''); return; }
+        if (note) { box.textContent = lrdI18n.names(note); }
         else {
             box.classList.add('qs-result-fail');
-            box.textContent = 'This step did not take.' + (err ? ' (' + (err.message || err) + ')' : '');
+            // (why is for the log, in English: logVerdict)
+            box.textContent = _t('This step did not take.')
+                + (err && lrdI18n.lang() === 'en' ? ' (' + (err.message || err) + ')' : '');
         }
     }
 
@@ -2997,20 +3099,21 @@
         var offerFull = last && S.name === 'quick';
         els.callout.innerHTML =
             '<div class="qs-arrow"></div>'
-            + '<h3>' + step.title + '</h3>'
-            + '<p>' + step.body + '</p>'
+            + '<h3>' + esc(titleSaid(step)) + '</h3>'
+            + '<p>' + esc(bodySaid(step)) + '</p>'
             + '<div class="qs-result"></div>'
-            + '<div class="qs-prog"><span>Step ' + (S.idx + 1) + ' of ' + S.list.length + '</span>'
-            + '<span class="qs-hint">Enter = Next</span>'
-            + '<label class="qs-jump">Go to <input id="qs-jump" type="number" min="1" max="' + S.list.length
-            + '" inputmode="numeric" title="Type a step number and press Enter"></label></div>'
-            + (offerFull ? '<button class="qs-cta" id="qs-full">Next: the ' + TOURS[GUIDES[0]].title + ' guide &rsaquo;</button>' : '')
+            + '<div class="qs-prog"><span>' + _h('Step {n} of {total}', { n: S.idx + 1, total: S.list.length }) + '</span>'
+            + '<span class="qs-hint">' + esc(said(_tk('Enter = {Next}'))) + '</span>'
+            + '<label class="qs-jump">' + _h('Go to') + ' <input id="qs-jump" type="number" min="1" max="' + S.list.length
+            + '" inputmode="numeric" title="' + _h('Type a step number and press Enter') + '"></label></div>'
+            + (offerFull ? '<button class="qs-cta" id="qs-full">'
+                + _h('Next: the {guide} guide ›', { guide: guideSaid(TOURS[GUIDES[0]].title) }) + '</button>' : '')
             + '<div class="qs-row">'
             + '  <div class="qs-btns">'
-            + '    <button class="qs-skip" id="qs-skip">Skip</button>'
-            + (S.idx > 0 ? '    <button class="qs-back" id="qs-back">Back</button>' : '')
-            + (step.act ? '    <button class="qs-replay" id="qs-replay" title="Play this step again">&#8635;</button>' : '')
-            + '    <button class="qs-next" id="qs-next">' + (last ? 'Done' : 'Next') + '</button>'
+            + '    <button class="qs-skip" id="qs-skip">' + _h('Skip') + '</button>'
+            + (S.idx > 0 ? '    <button class="qs-back" id="qs-back">' + esc(_tc('Back', 'guide step')) + '</button>' : '')
+            + (step.act ? '    <button class="qs-replay" id="qs-replay" title="' + _h('Play this step again') + '">&#8635;</button>' : '')
+            + '    <button class="qs-next" id="qs-next">' + (last ? _h('Done') : _h('Next')) + '</button>'
             + '  </div>'
             + '</div>';
         els.callout.querySelector('#qs-skip').onclick = function () { end(); };
@@ -3169,7 +3272,8 @@
             (function (k) {
                 chain = chain.then(function () {
                     if (!S.visible || stopped) return;
-                    fastBanner('Going to step ' + n, 'applying step ' + (k + 1) + ' of ' + S.list.length, (k - from) / Math.max(1, total));
+                    fastBanner(_t('Going to step {n}', { n: n }), _t('applying step {n} of {total}', { n: k + 1, total: S.list.length }),
+                        (k - from) / Math.max(1, total));
                     return go(k).then(function () {
                         if (els && els.callout.getAttribute('data-qs-state') === 'failed') stopped = true;
                     });
@@ -3237,7 +3341,7 @@
         var list = buildList(tour), base = (tour.prep || []).length;
         var at = S.entryAt;
         var from = at && at.tour === e.tour && at.k <= e.k ? base + at.k : null;
-        return applyBehind(list, from, base + e.k, 'Getting the step ready', tour.seed)
+        return applyBehind(list, from, base + e.k, _t('Getting the step ready'), tour.seed)
             .then(function () { S.entryAt = e; },
                   function (err) { S.entryAt = null; throw err; });
     }
@@ -3268,7 +3372,7 @@
                 (function (j) {
                     chain = chain.then(function () {
                         if (!S.visible) throw new Error('the guide was closed');
-                        fastBanner(what, 'applying step ' + (j - j0 + 1) + ' of ' + (to - j0),
+                        fastBanner(what, _t('applying step {n} of {total}', { n: j - j0 + 1, total: to - j0 }),
                                    (j - j0) / Math.max(1, to - j0));
                         return applyStep(STEPS[keys[j]]);
                     });
@@ -3295,7 +3399,7 @@
                 return restoreProject(snaps[0], 'Tutorial Start');
             }
             S.startedVia = 'apply';
-            return applyBehind(prep, 0, prep.length, 'Setting up the demo show').catch(function (e) {
+            return applyBehind(prep, 0, prep.length, _t('Setting up the demo show')).catch(function (e) {
                 // Said as what it is: the steps still play, and the first
                 // one its demo show is short of fails with its own note.
                 S.startedVia = 'failed';
@@ -3403,6 +3507,7 @@
         var entries = picked.map(locate);
         return show('whatsNew', {
             title: 'What&rsquo;s New' + (newest && newest.length >= 2 ? ' in ' + newest[0] + '.' + newest[1] : ''),
+            version: newest && newest.length >= 2 ? newest[0] + '.' + newest[1] : null,
             seed: TOURS[entries[0].tour].seed, steps: picked,
             entries: entries
         });
@@ -3668,7 +3773,7 @@
         where.targetFound = found;
         where.view = mode();
         where.error = why;
-        if (box && box.textContent) where.shown = box.textContent.slice(0, 160);
+        if (box && box.textContent) where.shown = lrdI18n.toEnglish(box.textContent).slice(0, 160);
         glog('guide_step_failed', where, 'error',
              'Guide ' + S.name + ' step ' + (S.idx + 1) + ' (' + key + ') FAILED after ' + took + ' ms: ' + why
              + (sel ? '; looked for ' + String(sel).slice(0, 80) + (found ? ' (on the page)' : ' (not on the page)') : '')
@@ -3996,7 +4101,7 @@
             if (R()) { R().fitToView(); }
             clearStash();
             if (typeof a._toast === 'function') {
-                a._toast('Your project was put back after an interrupted guide.', false, 6000);
+                a._toast(_t('Your project was put back after an interrupted guide.'), false, 6000);
             }
             return true;
         }).catch(function (e) {
@@ -4243,7 +4348,7 @@
             if (stashHeldElsewhere()) {
                 var a1 = A();
                 if (a1 && typeof a1._toast === 'function') {
-                    a1._toast('A guide is running in another window. Finish it there first.', true, 5000);
+                    a1._toast(_t('A guide is running in another window. Finish it there first.'), true, 5000);
                 }
                 watchHeldStash();
                 return Promise.resolve();
@@ -4283,7 +4388,7 @@
         els.catch.style.display = 'block';
         els.spot.style.display = 'block';
         els.callout.style.display = 'block';
-        els.callout.innerHTML = '<h3>' + tour.title + '</h3><p>Setting up a scratch show&hellip;</p>';
+        els.callout.innerHTML = '<h3>' + esc(tourSaid(tour)) + '</h3><p>' + _h('Setting up a scratch show…') + '</p>';
         setState('running');
         setSpot(null);
         place({ center: true });
@@ -4549,7 +4654,7 @@
     function idmMarks(l) { return (l && l.idm && l.idm.marks) || {}; }
     function idmText(l, key) {
         var a = A(), d = a && a._idmDescribe ? a._idmDescribe(l, key) : null;
-        return d ? d.text : (l ? l.name : 'the screen');
+        return d ? d.text : (l ? l.name : _t('the screen'));
     }
     function openIdm() {
         switchView('idm');
@@ -4618,21 +4723,21 @@
     // Each guide's intro and outro are made with the guides (GUIDE_DEFS).
     var STEPS = {
         introQuick: {
-            title: 'Welcome to LED Raster Designer', center: true,
-            body: 'Watch a wall get built, wired and exported on a scratch project. Your own project is put back when you leave, and you can skip at any time.',
+            title: _tk('Welcome to LED Raster Designer'), center: true,
+            body: _tk('Watch a wall get built, wired and exported on a scratch project. Your own project is put back when you leave, and you can skip at any time.'),
             before: function () { switchView('pixel-map'); }
         },
         projectName: {
-            target: '#project-name', place: 'bottom', title: 'Name the project',
-            body: 'Type the show&rsquo;s name here. It names every export and the binder&rsquo;s title block.',
+            target: '#project-name', place: 'bottom', title: _tk('Name the project'),
+            body: _tk('Type the show&rsquo;s name here. It names every export and the binder&rsquo;s title block.'),
             before: function () { switchView('pixel-map'); },
             act: function (t) { return t.type('#project-name', 'Demo Show', { enter: true }); },
-            check: function () { return A().project.name === 'Demo Show' ? 'The project is called Demo Show.' : null; }
+            check: function () { return A().project.name === 'Demo Show' ? _t('The project is called Demo Show.') : null; }
         },
         cabinetSize: {
-            target: '#cabinet-width', ring: ['#cabinet-width', '#cabinet-height'], place: 'right', title: 'Cabinet size',
+            target: '#cabinet-width', ring: ['#cabinet-width', '#cabinet-height'], place: 'right', title: _tk('Cabinet size'),
             avoid: ['#cabinet-width', '#cabinet-height'],
-            body: 'The pixel size of one cabinet, width then height. Every cabinet on the wall takes it.',
+            body: _tk('The pixel size of one cabinet, width then height. Every cabinet on the wall takes it.'),
             before: function () { switchView('pixel-map'); },
             act: function (t) {
                 return t.type('#cabinet-width', '200').then(function () {
@@ -4663,7 +4768,7 @@
             check: function () {
                 var w = wall();
                 return w && Number(w.cabinet_width) === 200 && Number(w.cabinet_height) === 200
-                    ? 'Each cabinet is 200 × 200 px.' : null;
+                    ? _t('Each cabinet is 200 × 200 px.') : null;
             }
         },
         // The panel saved on the screen (1.6.0, app-screen-info.js
@@ -4674,9 +4779,9 @@
         // demo wall names its own here; the pull sheet's panel rows print it.
         panelName: {
             since: '1.6.0',
-            target: '#panel-model-name', place: 'right', title: 'Name the panel',
+            target: '#panel-model-name', place: 'right', title: _tk('Name the panel'),
             avoid: ['#panel-model-name'],
-            body: 'Panel is the cabinet as the pull sheet names it. A pick from the panel library fills it in; for a panel of your own, type its name.',
+            body: _tk('{Panel} is the cabinet as the pull sheet names it. A pick from the panel library fills it in; for a panel of your own, type its name.'),
             before: function () { switchView('pixel-map'); },
             act: function (t) {
                 return t.type('#panel-model-name', 'Demo Panel', { enter: true }).then(function () {
@@ -4690,7 +4795,8 @@
                 var w = wall();
                 if (!w || w.panelModelName !== 'Demo Panel') return null;
                 var types = A().pullPanelTypes(w);
-                return (w.name || 'The screen') + ' hangs ' + types.none + ': the pull sheet counts its cabinets by that name, and a half tile as ' + types.height + '.';
+                return _t('{screen} hangs {panel}: the pull sheet counts its cabinets by that name, and a half tile as {half}.',
+                    { screen: w.name || _t('The screen'), panel: types.none, half: types.height });
             }
         },
         // The start page a launch opens on (1.6.0, app-start-page.js):
@@ -4701,8 +4807,8 @@
         startPage: {
             since: '1.6.0',
             target: function () { return startPageUp() ? '#start-page-modal .start-page-content' : '#btn-open'; },
-            place: 'right', title: 'The start page',
-            body: 'The app opens on a start page: New project, Open file&hellip;, or a show from your recent files. A recent show is read from its file, so it opens as you last saved it.',
+            place: 'right', title: _tk('The start page'),
+            body: _tk('The app opens on a start page: {New project}, {Open file&hellip;}, or a show from your recent files. A recent show is read from its file, so it opens as you last saved it.'),
             // Opened before the callout is placed, so the callout sits
             // beside the page rather than under it.
             before: function () {
@@ -4721,7 +4827,7 @@
             check: function () {
                 var n = $('#start-page-new'), o = $('#start-page-open');
                 return startPageUp() && n && o && n.textContent === _t('New project')
-                    ? 'New project opens the panel library, Open file… is File > Open, and Recent lists the shows you saved or opened, newest first.' : null;
+                    ? _t('{New project} opens the panel library, {Open file…} is {File} > Open, and {Recent} lists the shows you saved or opened, newest first.') : null;
             },
             after: function () { var a = A(); if (a && a.closeStartPage) a.closeStartPage(); }
         },
@@ -4733,8 +4839,8 @@
         // nothing changed.
         startPanel: {
             since: '1.6.0',
-            target: '#btn-new', place: 'bottom', title: 'Pick a panel to start',
-            body: 'A new project opens the panel library first. The panel you pick makes the first screen and names it in Panel; Cancel starts with no screens.',
+            target: '#btn-new', place: 'bottom', title: _tk('Pick a panel to start'),
+            body: _tk('A new project opens the panel library first. The panel you pick makes the first screen and names it in {Panel}; {Cancel} starts with no screens.'),
             before: function () { switchView('pixel-map'); },
             act: function (t) {
                 return t.hover('#btn-new').then(function (p) {
@@ -4751,7 +4857,7 @@
             check: function () {
                 var title = $('#preset-picker-title');
                 return pickerOpen() && A()._pickerMode === 'startup' && title && title.textContent === _t('Choose a panel')
-                    ? 'File > New opens this: pick a panel, and Use Panel makes Screen1 of it.' : null;
+                    ? _t('{File} > New opens this: pick a panel, and {Use Panel} makes Screen1 of it.') : null;
             },
             after: function () { closePicker(); }
         },
@@ -4763,8 +4869,8 @@
         sameAsLast: {
             since: '1.6.0',
             target: function () { return pickerOpen() ? '#preset-picker-summary' : '#layers-list .canvas-add-btn'; },
-            place: 'top', title: 'Add Screen copies the last panel',
-            body: 'Add Screen with nothing picked makes a screen of the last screen&rsquo;s panel. The line at the foot says which panel that is.',
+            place: 'top', title: _tk('Add Screen copies the last panel'),
+            body: _tk('{Add Screen} with nothing picked makes a screen of the last screen&rsquo;s panel. The line at the foot says which panel that is.'),
             window: 'picker:add',
             before: function () { switchView('pixel-map'); },
             act: function (t) {
@@ -4781,7 +4887,8 @@
             check: function () {
                 var s = pickerOpen() ? $('#preset-picker-summary') : null;
                 var last = s && s.dataset.copies === 'last' ? A()._lastScreenLayer() : null;
-                return last ? 'With nothing picked, the new screen hangs ' + A()._lastScreenPanelText(last) + ', the panel on ' + (last.name || 'the last screen') + '.' : null;
+                return last ? _t('With nothing picked, the new screen hangs {panel}, the panel on {screen}.',
+                    { panel: A()._lastScreenPanelText(last), screen: last.name || _t('the last screen') }) : null;
             },
             after: function () { closePicker(); }
         },
@@ -4793,9 +4900,9 @@
         avgPower: {
             since: '1.6.0',
             target: function () { return $(AVG_ROW) ? AVG_ROW : '#layers-list .canvas-add-btn'; },
-            place: 'left', title: 'Average power in the library',
+            place: 'left', title: _tk('Average power in the library'),
             avoid: ['#panel-catalog-search'],
-            body: 'The panel library shows a panel&rsquo;s average power beside its max where the spec sheet gives one. Power is still planned on the max.',
+            body: _tk('The panel library shows a panel&rsquo;s average power beside its max where the spec sheet gives one. Power is still planned on the max.'),
             window: 'picker:add',
             before: function () { switchView('pixel-map'); },
             act: function (t) {
@@ -4813,16 +4920,15 @@
             },
             check: function () {
                 var row = pickerOpen() ? $(AVG_ROW) : null;
-                var m = row && /(\d+(?:\.\d+)?)W max · (\d+(?:\.\d+)?)W avg/.exec(row.textContent);
-                return m ? 'The BP2V2 reads ' + m[1] + 'W max · ' + m[2] + 'W avg; a screen of them is planned at '
-                    + m[1] + ' W a panel.' : null;
+                var m = row && /(\d+(?:\.\d+)?)W max · (\d+(?:\.\d+)?)W avg/.exec(inEnglish(row.textContent));
+                return m ? _t('The BP2V2 reads {max}W max · {avg}W avg; a screen of them is planned at {max} W a panel.', { max: m[1], avg: m[2] }) : null;
             },
             after: function () { closePicker(); }
         },
         gridSize: {
-            target: '#screen-columns', ring: ['#screen-columns', '#screen-rows'], place: 'right', title: 'Columns and rows',
+            target: '#screen-columns', ring: ['#screen-columns', '#screen-rows'], place: 'right', title: _tk('Columns and rows'),
             avoid: ['#screen-columns', '#screen-rows'],
-            body: 'How many cabinets wide and tall the wall is. The wall redraws as each number lands.',
+            body: _tk('How many cabinets wide and tall the wall is. The wall redraws as each number lands.'),
             before: function () { switchView('pixel-map'); },
             act: function (t) {
                 return t.type('#screen-columns', '12').then(function () {
@@ -4833,12 +4939,12 @@
             },
             check: function () {
                 var w = wall();
-                return w && w.panels && w.panels.length === 72 ? '12 × 6 = 72 cabinets.' : null;
+                return w && w.panels && w.panels.length === 72 ? _t('{columns} × {rows} = {n} cabinets.', { columns: 12, rows: 6, n: 72 }) : null;
             }
         },
         fit: {
-            target: '#btn-fit', place: 'bottom', title: 'Fit',
-            body: 'Fit frames the whole canvas in the window. Scroll to zoom and Space+drag to pan from there.',
+            target: '#btn-fit', place: 'bottom', title: _tk('Fit'),
+            body: _tk('{Fit} frames the whole canvas in the window. Scroll to zoom and Space+drag to pan from there.'),
             before: function () { switchView('pixel-map'); },
             act: function (t) { return t.click('#btn-fit').then(function () { return t.pause(300); }); },
             check: function () {
@@ -4848,12 +4954,12 @@
                 var b = T.cabinetPoint(w, { index: w.panels.length - 1, raw: true });
                 var rect = r.canvas.getBoundingClientRect();
                 var inside = function (p) { return p && p.x >= rect.left && p.x <= rect.right && p.y >= rect.top && p.y <= rect.bottom; };
-                return inside(a) && inside(b) ? 'The whole wall is in view.' : null;
+                return inside(a) && inside(b) ? _t('The whole wall is in view.') : null;
             }
         },
         blankCabinet: {
-            target: '#main-canvas', place: 'top', title: 'Blank a cabinet',
-            body: 'Alt+click a cabinet on the Pixel Map and it goes blank: a hole in the wall for a non-rectangular shape.',
+            target: '#main-canvas', place: 'top', title: _tk('Blank a cabinet'),
+            body: _tk('Alt+click a cabinet on the {Pixel Map} and it goes blank: a hole in the wall for a non-rectangular shape.'),
             // Fit just framed the whole raster; the wall comes back to
             // working size for the steps that read its cabinets.
             before: function () { switchView('pixel-map'); frameWalls(); },
@@ -4874,7 +4980,7 @@
             check: function () {
                 var w = wall();
                 var n = w ? w.panels.filter(function (p) { return p.hidden; }).length : 0;
-                return n === 1 ? 'One cabinet is blanked; the wall keeps its numbering around it.' : null;
+                return n === 1 ? _t('One cabinet is blanked; the wall keeps its numbering around it.') : null;
             }
         },
         // Quick Palettes (1.7.0, app-quick-palettes.js): a pair on the wall,
@@ -4883,9 +4989,9 @@
         // the pointer down, the value as the cursor glides, the release.
         quickPalettes: {
             since: '1.7.0',
-            target: '#quick-palettes-panel', place: 'right', title: 'Quick Palettes',
+            target: '#quick-palettes-panel', place: 'right', title: _tk('Quick Palettes'),
             avoid: ['#quick-palette-swatches', '#quick-palette-hue'],
-            body: 'Click a pair to color the selected screens, and drag Hue to turn the pairs and the screens together. Preferences &gt; Palettes keeps eight of your own.',
+            body: _tk('Click a pair to color the selected screens, and drag {Hue} to turn the pairs and the screens together. {Preferences} &gt; {Palettes} keeps eight of your own.'),
             before: function () {
                 switchView('pixel-map');
                 var a = A(), w = wall();
@@ -4936,13 +5042,13 @@
             check: function (mem) {
                 var s = $('#quick-palette-hue');
                 return s && Number(s.value) === mem.hue && $('#quick-palette-swatches [aria-pressed="true"]')
-                    ? 'The wall took a pair, and Hue turned it and the eight by ' + mem.hue + '\u00b0.' : null;
+                    ? _t('The wall took a pair, and {Hue} turned it and the eight by {n}°.', { n: mem.hue }) : null;
             }
         },
         cabinetIdStyle: {
-            target: 'input[name="cabinet-id-style"][value="row-col"]', place: 'right', title: 'Cabinet ID view',
+            target: 'input[name="cabinet-id-style"][value="row-col"]', place: 'right', title: _tk('Cabinet ID view'),
             avoid: ['[data-mode="cabinet-id"]', 'input[name="cabinet-id-style"][value="row-col"]'],
-            body: 'Cabinet ID numbers every cabinet for the install crew. Pick the numbering style the crew reads.',
+            body: _tk('{Cabinet ID} numbers every cabinet for the install crew. Pick the numbering style the crew reads.'),
             act: function (t) {
                 return t.click('[data-mode="cabinet-id"]').then(function () {
                     return t.click('input[name="cabinet-id-style"][value="row-col"]');
@@ -4953,13 +5059,13 @@
             check: function () {
                 var w = wall();
                 return mode() === 'cabinet-id' && w && w.cabinetIdStyle === 'row-col'
-                    ? 'Cabinets now read 1,1  1,2  1,3 across each row.' : null;
+                    ? _t('Cabinets now read 1,1  1,2  1,3 across each row.') : null;
             }
         },
         showLook: {
-            target: '#main-canvas', place: 'top', title: 'Show Look view',
+            target: '#main-canvas', place: 'top', title: _tk('Show Look view'),
             avoid: ['[data-mode="show-look"]'],
-            body: 'Show Look is the real stage layout. Shift+drag a screen to put it where it stands; Data and Power follow this layout.',
+            body: _tk('{Show Look} is the real stage layout. Shift+drag a screen to put it where it stands; {Data} and {Power} follow this layout.'),
             act: function (t) {
                 return t.click('[data-mode="show-look"]').then(function () {
                     var w = wall();
@@ -4988,13 +5094,13 @@
             check: function (mem) {
                 var w = wall();
                 return w && Number(w.showOffsetX) !== mem.x
-                    ? 'DEMO WALL moved stage right; its Pixel Map position is untouched.' : null;
+                    ? _t('DEMO WALL moved stage right; its {Pixel Map} position is untouched.') : null;
             }
         },
         processing: {
-            target: '#processor-type', place: 'right', title: 'Data view and processing',
+            target: '#processor-type', place: 'right', title: _tk('Data view and processing'),
             avoid: ['[data-mode="data-flow"]', '#processor-type'],
-            body: 'Data plans the signal. Processing sets the pixels a port carries and the ports required, and it is the platform wall: a screen lands only on gear it matches.',
+            body: _tk('{Data} plans the signal. {Processing} sets the pixels a port carries and the ports required, and it is the platform wall: a screen lands only on gear it matches.'),
             act: function (t) {
                 return t.click('[data-mode="data-flow"]').then(function () {
                     return t.select('#processor-type', 'novastar-coex-1g');
@@ -5008,12 +5114,12 @@
                 var sel = $('#processor-type');
                 var name = sel && sel.selectedOptions[0] ? sel.selectedOptions[0].textContent.trim() : 'NovaStar COEX 1G';
                 var req = $('#ports-required') ? $('#ports-required').textContent.trim() : '?';
-                return name + '. Ports required: ' + req + '.';
+                return _t('{processing}. Ports required: {n}.', { processing: name, n: req });
             }
         },
         flowPattern: {
-            target: '.flow-pattern-btn[data-pattern="tl-v"]:not(.power-flow-pattern-btn)', place: 'right', title: 'Flow pattern',
-            body: 'The top row of patterns are snakes: each row or column runs back the other way. This one starts top-left and runs down each column.',
+            target: '.flow-pattern-btn[data-pattern="tl-v"]:not(.power-flow-pattern-btn)', place: 'right', title: _tk('Flow pattern'),
+            body: _tk('The top row of patterns are snakes: each row or column runs back the other way. This one starts top-left and runs down each column.'),
             before: function () { switchView('data-flow'); },
             act: function (t) {
                 return t.click('.flow-pattern-btn[data-pattern="tl-v"]:not(.power-flow-pattern-btn)').then(function () {
@@ -5022,7 +5128,7 @@
             },
             check: function () {
                 var w = wall();
-                return w && w.flowPattern === 'tl-v' ? 'Ports now run top-left, vertical first.' : null;
+                return w && w.flowPattern === 'tl-v' ? _t('Ports now run top-left, vertical first.') : null;
             }
         },
         // The Z patterns (tl-h-z ...), the row under the snakes. The step
@@ -5032,8 +5138,8 @@
         // on the map it always has.
         zPattern: {
             since: '1.6.0',
-            target: '.flow-pattern-btn[data-pattern="tl-v-z"]:not(.power-flow-pattern-btn)', place: 'right', title: 'Z patterns',
-            body: 'The row under the snakes holds the Z patterns: every row or column starts again from the same side, the way a cable goes back to the start. This one starts top-left and reads every column from the top.',
+            target: '.flow-pattern-btn[data-pattern="tl-v-z"]:not(.power-flow-pattern-btn)', place: 'right', title: _tk('Z patterns'),
+            body: _tk('The row under the snakes holds the Z patterns: every row or column starts again from the same side, the way a cable goes back to the start. This one starts top-left and reads every column from the top.'),
             before: function () { switchView('data-flow'); },
             act: function (t) {
                 var sel = function (p) { return '.flow-pattern-btn[data-pattern="' + p + '"]:not(.power-flow-pattern-btn)'; };
@@ -5056,7 +5162,7 @@
             check: function (mem) {
                 var w = wall();
                 if (!mem.zTop || !w || w.flowPattern !== 'tl-v') return null;
-                return 'On the Z pattern every column started at the top. The wall is back on top-left, vertical first.';
+                return _t('On the Z pattern every column started at the top. The wall is back on top-left, vertical first.');
             }
         },
         // Port order (layer.portNumberOrder): shown only where Organized
@@ -5065,9 +5171,9 @@
         // port: each row is a port of 5 and a port of 3.
         portNumbers: {
             since: '1.6.0',
-            target: '#port-number-order-row', place: 'right', title: 'Port order',
+            target: '#port-number-order-row', place: 'right', title: _tk('Port order'),
             avoid: ['#port-number-down'],
-            body: 'A row too long for one port is cut into ports of whole cabinets. Across first numbers them along each row; Down first numbers down one section, so port 2 sits under port 1, then starts the next section.',
+            body: _tk('A row too long for one port is cut into ports of whole cabinets. {Across first} numbers them along each row; {Down first} numbers down one section, so port 2 sits under port 1, then starts the next section.'),
             before: function () { closePrefs(); hideMenus(); closePopover(); switchView('data-flow'); },
             act: function (t) {
                 var a = A();
@@ -5110,7 +5216,7 @@
                 var l = (a.project.layers || []).find(function (x) { return x.id === mem.layer; });
                 if (!l || l.portNumberOrder !== 'down') return null;
                 var start = (a.calculatePortAssignments(l) || []).find(function (x) { return x.port === 2 && x.isPortStart; });
-                return start ? 'Port 2 now starts row ' + (start.panel.row + 1) + ' of LONG ROWS, under port 1.' : null;
+                return start ? _t('Port 2 now starts row {row} of LONG ROWS, under port 1.', { row: start.panel.row + 1 }) : null;
             }
         },
         // Ports required is the minimum (1.6.0, app-screen-info.js
@@ -5120,9 +5226,9 @@
         // which starts it empty, and the readout holds.
         portsMinimum: {
             since: '1.6.0',
-            target: '#ports-required', place: 'right', title: 'Ports required is the minimum',
+            target: '#ports-required', place: 'right', title: _tk('Ports required is the minimum'),
             avoid: ['#custom-flow-toggle'],
-            body: 'Ports required is the fewest ports the screen needs in its Organized or Max Capacity setting. In custom mode it still reads that, however many ports you&rsquo;ve drawn.',
+            body: _tk('Ports required is the fewest ports the screen needs in its {Organized} or {Max Capacity} setting. In custom mode it still reads that, however many ports you&rsquo;ve drawn.'),
             before: function () { closePrefs(); hideMenus(); closePopover(); switchView('data-flow'); },
             act: function (t) {
                 var a = A();
@@ -5150,13 +5256,13 @@
                 var drawn = Object.keys(paths).filter(function (k) { return (paths[k] || []).length; }).length;
                 var req = $('#ports-required') ? $('#ports-required').textContent.trim() : '';
                 if (drawn || !req || req !== mem.before || !(Number(req) > 0)) return null;
-                return 'LONG ROWS is in custom mode with no ports drawn, and Ports required still reads ' + req + '.';
+                return _t('LONG ROWS is in custom mode with no ports drawn, and Ports required still reads {n}.', { n: req });
             }
         },
         addProcessor: {
-            target: '#hw-dock-data-controls', place: 'top', title: 'Add a processor',
+            target: '#hw-dock-data-controls', place: 'top', title: _tk('Add a processor'),
             avoid: ['#processor-add-device', '#processor-add-btn'],
-            body: 'Pick a model in the tray&rsquo;s header and press Add. Its ports appear in the tray, ready to drag onto screens.',
+            body: _tk('Pick a model in the tray&rsquo;s header and press {Add}. Its ports appear in the tray, ready to drag onto screens.'),
             before: function () { switchView('data-flow'); },
             act: function (t) {
                 return t.select('#processor-add-device', 'novastar-mx40-pro').then(function () {
@@ -5169,13 +5275,15 @@
                 var p = proc(), c = card();
                 if (!p) return null;
                 var n = c && c.ports ? c.ports.length : null;
-                return (p.deviceName || 'The processor') + ' is in the tray' + (n ? ' with ' + n + ' ports.' : '.');
+                var name = p.deviceName || _t('The processor');
+                return n ? _t('{processor} is in the tray with {n} ports.', { processor: name, n: n })
+                    : _t('{processor} is in the tray.', { processor: name });
             }
         },
         nameProcessor: {
             target: function () { var p = proc(); return p ? '[data-lrd-field="processor-name-' + p.id + '"]' : '[data-lrd-field^="processor-name-"]'; },
-            place: 'top', title: 'Name it on its header',
-            body: 'Every header holds its own name box. Name the processor SR and its ports read SR-1, SR-2 on the wall.',
+            place: 'top', title: _tk('Name it on its header'),
+            body: _tk('Every header holds its own name box. Name the processor SR and its ports read SR-1, SR-2 on the wall.'),
             before: function () { switchView('data-flow'); },
             act: function (t) {
                 var p = proc();
@@ -5183,13 +5291,13 @@
                     return t.wait(function () { var q = proc(); return q && q.name === 'SR'; });
                 });
             },
-            check: function () { var p = proc(); return p && p.name === 'SR' ? 'Its ports now read SR-1, SR-2 …' : null; }
+            check: function () { var p = proc(); return p && p.name === 'SR' ? _t('Its ports now read SR-1, SR-2 …') : null; }
         },
         dropProcessor: {
             target: function () { var p = proc(); return p ? '[data-hwdock="processor-' + p.id + '"]' : '[data-hwdock^="processor-"]'; },
-            place: 'top', title: 'Drag it onto the wall',
+            place: 'top', title: _tk('Drag it onto the wall'),
             avoid: [function () { var w = wall(); return w ? T.cabinetPoint(w, { index: lastCabinet(w) }) : null; }],
-            body: 'Drag the processor onto the screen: its unplaced ports fill in order up to the port under your cursor, so a drop on the last cabinet takes them all. Nothing lands on hardware by itself.',
+            body: _tk('Drag the processor onto the screen: its unplaced ports fill in order up to the port under your cursor, so a drop on the last cabinet takes them all. Nothing lands on hardware by itself.'),
             before: function () { switchView('data-flow'); },
             act: function (t) {
                 var p = proc();
@@ -5207,9 +5315,11 @@
                 var socks = ps.map(function (p) { return Number(p.port); }).sort(function (a, b) { return a - b; });
                 var name = proc() && proc().name ? proc().name : '';
                 var odd = proc() && proc().redundancy && socks.every(function (s) { return s % 2 === 1; });
-                return ps.length + ' ports on ' + (odd ? 'the odd sockets ' : 'sockets ') + socks[0] + ' to ' + socks[socks.length - 1]
-                    + (name ? ', labeled ' + name + '-' + socks[0] + ' …' : '')
-                    + (odd ? ' Their returns ride the even sockets.' : '.');
+                var v = { n: ps.length, first: socks[0], last: socks[socks.length - 1], name: name };
+                return odd && name ? _t('{n} ports on the odd sockets {first} to {last}, labeled {name}-{first} … Their returns ride the even sockets.', v)
+                    : odd ? _t('{n} ports on the odd sockets {first} to {last}. Their returns ride the even sockets.', v)
+                    : name ? _t('{n} ports on sockets {first} to {last}, labeled {name}-{first} ….', v)
+                    : _t('{n} ports on sockets {first} to {last}.', v);
             }
         },
         releasePort: {
@@ -5217,8 +5327,8 @@
                 var c = card(); var n = lastPinnedSocket();
                 return c && n ? '[data-hwdock="port-' + c.id + '-' + n + '"]' : '#hardware-dock-body .hw-dock-tile';
             },
-            place: 'top', title: 'Release a port',
-            body: 'Drag a port chip back onto the tray and its run comes off the socket. Nothing is ever unpinned silently.',
+            place: 'top', title: _tk('Release a port'),
+            body: _tk('Drag a port chip back onto the tray and its run comes off the socket. Nothing is ever unpinned silently.'),
             before: function () { switchView('data-flow'); },
             act: function (t) {
                 var c = card(); var n = lastPinnedSocket();
@@ -5232,12 +5342,13 @@
                 if (wallPins().length !== mem.before - 1) return null;
                 var flag = $('#hw-dock-flag');
                 var red = flag && !flag.classList.contains('hw-dock-flag-ok');
-                return 'Socket ' + mem.socket + ' is free again' + (red ? '; the flag turns red: one screen not all attached.' : '.');
+                return red ? _t('Socket {n} is free again; the flag turns red: one screen not all attached.', { n: mem.socket })
+                    : _t('Socket {n} is free again.', { n: mem.socket });
             }
         },
         attachmentFlag: {
-            target: '#hw-dock-flag', place: 'top', title: 'The attachment flag',
-            body: 'Red with a screen count while any port is off the hardware, green when everything is held. Click it to list the screens.',
+            target: '#hw-dock-flag', place: 'top', title: _tk('The attachment flag'),
+            body: _tk('Red with a screen count while any port is off the hardware, green when everything is held. Click it to list the screens.'),
             before: function () { switchView('data-flow'); },
             act: function (t) {
                 return t.click('#hw-dock-flag').then(function () {
@@ -5250,15 +5361,15 @@
                 if (!rows.length) return null;
                 var name = rows[0].querySelector('.hw-dock-attach-name');
                 var cnt = rows[0].querySelector('.hw-dock-attach-cnt');
-                return (name ? name.textContent : 'One screen') + ': ' + (cnt ? cnt.textContent : 'not all attached') + '.';
+                return _t('{screen}: {state}.', { screen: name ? name.textContent : _t('One screen'), state: cnt ? cnt.textContent : _t('not all attached') });
             },
             after: function () { closeFlag(); }
         },
         pinPort: {
             target: function () { var c = card(); return c ? '[data-hwdock="port-' + c.id + '-' + sparePinSocket() + '"]' : '#hardware-dock-body .hw-dock-tile'; },
-            place: 'top', title: 'Pin a port by hand',
+            place: 'top', title: _tk('Pin a port by hand'),
             avoid: [function () { var w = wall(); return w ? T.cabinetPoint(w, { port: unpinnedScreenPort() }) : null; }],
-            body: 'Drag a spare port chip onto the run that lost its port and that screen port is pinned to this socket, wherever it is on the processor.',
+            body: _tk('Drag a spare port chip onto the run that lost its port and that screen port is pinned to this socket, wherever it is on the processor.'),
             before: function () { switchView('data-flow'); },
             act: function (t) {
                 var c = card();
@@ -5274,7 +5385,9 @@
                 if (!wallPins().some(function (p) { return Number(p.port) === mem.sock; })) return null;
                 var flag = $('#hw-dock-flag');
                 var ok = flag && flag.classList.contains('hw-dock-flag-ok');
-                return 'Screen port ' + mem.num + ' is pinned to socket ' + mem.sock + (ok ? '; the flag is green again.' : '.');
+                var v = { port: mem.num, socket: mem.sock };
+                return ok ? _t('Screen port {port} is pinned to socket {socket}; the flag is green again.', v)
+                    : _t('Screen port {port} is pinned to socket {socket}.', v);
             }
         },
         // The right-click clears (Matt, 2026-09-15: "Release port also
@@ -5286,9 +5399,9 @@
         // a circuit chip clears that circuit; a multi header clears the
         // multi; a distro header clears every multi on it.
         clearPortByMenu: {
-            target: '#main-canvas', place: 'top', title: 'Clear a port with a right-click',
+            target: '#main-canvas', place: 'top', title: _tk('Clear a port with a right-click'),
             avoid: [function () { var w = wall(), n = handPinnedScreenPort(); return w && n ? T.cabinetPoint(w, { port: n }) : null; }],
-            body: 'Right-click a run on the wall and pick Clear port: that screen port comes off its socket and the flag turns red. Undo puts it back.',
+            body: _tk('Right-click a run on the wall and pick Clear port: that screen port comes off its socket and the flag turns red. {Undo} puts it back.'),
             before: function () { switchView('data-flow'); },
             act: function (t) {
                 var w = wall(), n = handPinnedScreenPort();
@@ -5305,15 +5418,17 @@
             check: function (mem) {
                 var still = wallPins().some(function (p) { return Number(p.index) + 1 === mem.num; });
                 if (still || wallPins().length !== mem.before - 1) return null;
-                return (mem.label || 'Clear port') + ': screen port ' + mem.num + ' is off its socket'
-                    + (flagOk() ? '.' : '; the flag is red, ' + flagCount() + ' screen not all attached.');
+                var v = { item: mem.label || _t('Clear Port'), port: mem.num, n: flagCount() };
+                return flagOk() ? _t('{item}: screen port {port} is off its socket.', v)
+                    : _tn('{item}: screen port {port} is off its socket; the flag is red, {n} screen not all attached.',
+                        '{item}: screen port {port} is off its socket; the flag is red, {n} screens not all attached.', v.n, v);
             }
         },
         clearCard: {
             target: function () { var c = card(); return c ? '[data-hwdock="card-' + c.id + '"]' : '[data-hwdock^="card-"]'; },
-            place: 'top', title: 'Clear the whole processor',
+            place: 'top', title: _tk('Clear the whole processor'),
             avoid: [function () { var c = card(); return c ? '[data-hwdock="card-' + c.id + '"]' : null; }],
-            body: 'Right-click the header over the processor&rsquo;s ports and pick Clear: every port on it comes off in one undoable step, and the flag counts what is unattached.',
+            body: _tk('Right-click the header over the processor&rsquo;s ports and pick {Clear}: every port on it comes off in one undoable step, and the flag counts what is unattached.'),
             before: function () { switchView('data-flow'); },
             act: function (t) {
                 var c = card();
@@ -5327,13 +5442,15 @@
             },
             check: function (mem) {
                 if (!mem.before || wallPins().length) return null;
-                return (mem.label || 'Clear') + ': ' + mem.before + ' ports came off; the wall holds none'
-                    + (flagOk() ? '.' : ', and the flag reads ' + flagCount() + ' screen not all attached.');
+                var v = { item: mem.label || _t('Clear'), ports: mem.before, n: flagCount() };
+                return flagOk() ? _t('{item}: {ports} ports came off; the wall holds none.', v)
+                    : _tn('{item}: {ports} ports came off; the wall holds none, and the flag reads {n} screen not all attached.',
+                        '{item}: {ports} ports came off; the wall holds none, and the flag reads {n} screens not all attached.', v.n, v);
             }
         },
         snakePorts: {
-            target: '#hardware-dock-body .hw-dock-grid', place: 'top', title: 'Snake the ports',
-            body: 'Hold Alt (Option on a Mac) and drag across port chips, then let go. Pick Snake from the menu that opens, and the four ports ride one home run.',
+            target: '#hardware-dock-body .hw-dock-grid', place: 'top', title: _tk('Snake the ports'),
+            body: _tk('Hold Alt (Option on a Mac) and drag across port chips, then let go. Pick {Snake} from the menu that opens, and the four ports ride one home run.'),
             before: function () { switchView('data-flow'); closeSheet(); },
             act: function (t) {
                 var c = card();
@@ -5378,12 +5495,12 @@
                 var s = snake();
                 if (!s || !s.members || s.members.length !== 4) return null;
                 var tag = A().snakeTagText ? A().snakeTagText(s, false) : (s.name || 'SNAKE A');
-                return tag + ' carries four ports on one home run.';
+                return _t('{snake} carries four ports on one home run.', { snake: tag });
             }
         },
         cableSheet: {
-            target: '#hardware-dock-body .hw-dock-cablebtn-data', place: 'top', title: 'The cable sheet',
-            body: 'The &#8801; over the processor&rsquo;s ports flips its chips into a cable sheet: checkbox, port, screen, home run and snake, one row per port.',
+            target: '#hardware-dock-body .hw-dock-cablebtn-data', place: 'top', title: _tk('The cable sheet'),
+            body: _tk('The &#8801; over the processor&rsquo;s ports flips its chips into a cable sheet: checkbox, port, screen, home run and snake, one row per port.'),
             before: function () { switchView('data-flow'); },
             act: function (t) {
                 return t.click('#hardware-dock-body .hw-dock-cablebtn-data').then(function () {
@@ -5391,14 +5508,14 @@
                 }).then(function () { return t.spot($('#hardware-dock-body .hw-dock-cablesheet-data')); })
                 .then(function () { return t.pause(PACE.opened); });
             },
-            check: function () { return sheetOpen() ? 'The chips are a sheet now; the snake reads as one folded row.' : null; },
+            check: function () { return sheetOpen() ? _t('The chips are a sheet now; the snake reads as one folded row.') : null; },
             after: function (next) { if (!next || !next.sheetStep) closeSheet(); }
         },
         snakeHomeRun: {
             sheetStep: true,
             target: function () { var o = owner(), s = snake(); return o && s ? '[data-lrd-field="data-snake-ft-' + o.id + '-' + s.id + '"]' : '[data-lrd-field^="data-snake-ft-"]'; },
-            place: 'top', title: 'The snake&rsquo;s home run',
-            body: 'Type the snake&rsquo;s home run on its row, in the show&rsquo;s cable unit. Tab walks down the column to the next length.',
+            place: 'top', title: _tk('The snake&rsquo;s home run'),
+            body: _tk('Type the snake&rsquo;s home run on its row, in the show&rsquo;s cable unit. Tab walks down the column to the next length.'),
             before: function () { switchView('data-flow'); openSheet(); },
             act: function (t) {
                 var o = owner(), s = snake();
@@ -5418,7 +5535,7 @@
             },
             check: function () {
                 var s = snake();
-                return s && Number(s.ft) === 100 ? (s.name || 'SNAKE A') + ' has a 100 ft home run; Tab moved to the next length.' : null;
+                return s && Number(s.ft) === 100 ? _t('{snake} has a 100 ft home run; Tab moved to the next length.', { snake: s.name || 'SNAKE A' }) : null;
             }
         },
         // A snake picked per port, like a TAC (1.8.0; owner, 2026-12-21:
@@ -5430,8 +5547,8 @@
             sheetStep: true,
             since: '1.8.0',
             target: function () { var o = owner(); return o ? '[data-lrd-field="data-snake-pick-' + o.id + '-' + loosePinnedSocket() + '"]' : '[data-lrd-field^="data-snake-pick-"]'; },
-            place: 'top', title: 'Add a port to a snake',
-            body: 'Every port has a Snake list, like a TAC: pick a snake and the port joins it with its name and home run, or pick New snake. Click a port chip open in the tray, or right-click it, for the same list.',
+            place: 'top', title: _tk('Add a port to a snake'),
+            body: _tk('Every port has a {Snake} list, like a TAC: pick a snake and the port joins it with its name and home run, or pick {New snake}. Click a port chip open in the tray, or right-click it, for the same list.'),
             before: function () { switchView('data-flow'); openSheet(); },
             act: function (t) {
                 var o = owner(), s = snake(), n = loosePinnedSocket();
@@ -5446,15 +5563,15 @@
             check: function (mem) {
                 var s = snake();
                 if (!s || !(s.members || []).some(function (m) { return m.socket === mem.socket; })) return null;
-                return 'Port ' + mem.socket + ' joined ' + (s.name || 'SNAKE A') + ', which is '
-                    + A().snakeSizeText(s.name, s.members.length) + ' now on one home run.';
+                return _t('Port {n} joined {snake}, which is {size} now on one home run.',
+                    { n: mem.socket, snake: s.name || 'SNAKE A', size: A().snakeSizeText(s.name, s.members.length) });
             }
         },
         loosePortLength: {
             sheetStep: true,
             target: function () { var o = owner(); return o ? '[data-lrd-field="data-cable-ft-' + o.id + '-' + loosePinnedSocket() + '"]' : '[data-lrd-field^="data-cable-ft-"]'; },
-            place: 'top', title: 'A loose port&rsquo;s length',
-            body: 'A port off the snake carries its own home run: type its length on its row and the chip wears it.',
+            place: 'top', title: _tk('A loose port&rsquo;s length'),
+            body: _tk('A port off the snake carries its own home run: type its length on its row and the chip wears it.'),
             before: function () { switchView('data-flow'); openSheet(); },
             act: function (t) {
                 var o = owner(); var n = loosePinnedSocket();
@@ -5468,13 +5585,13 @@
             },
             check: function (mem) {
                 var q = owner(); var c = q && q.rec && q.rec.portCables && q.rec.portCables[String(mem.socket)];
-                return c && Number(c.ft) === 50 ? 'Port ' + mem.socket + ' carries its own 50 ft home run.' : null;
+                return c && Number(c.ft) === 50 ? _t('Port {n} carries its own 50 ft home run.', { n: mem.socket }) : null;
             },
             after: function (next) { if (!next || !next.sheetStep) closeSheet(); }
         },
         dataCableTags: {
-            target: '#show-data-cable-tags', place: 'right', title: 'Show Cable Tags',
-            body: 'Per screen, off by default: check it and every port prints its snake or its length beside the port on the wall and in the export.',
+            target: '#show-data-cable-tags', place: 'right', title: _tk('Show Cable Tags'),
+            body: _tk('Per screen, off by default: check it and every port prints its snake or its length beside the port on the wall and in the export.'),
             before: function () { switchView('data-flow'); },
             act: function (t) {
                 return t.click('#show-data-cable-tags').then(function () {
@@ -5483,13 +5600,13 @@
             },
             check: function () {
                 var w = wall();
-                return w && w.showDataCableTags === true ? 'The snake and the 50 ft run print as tags beside the ports.' : null;
+                return w && w.showDataCableTags === true ? _t('The snake and the 50 ft run print as tags beside the ports.') : null;
             }
         },
         redundancy: {
             target: function () { var p = proc(); return p ? '[data-hwpop="proc-' + p.id + '"]' : '#hardware-dock-body .hw-dock-gear'; },
-            place: 'top', title: 'Redundancy, one bar',
-            body: 'Behind the processor&rsquo;s &#9881; one bar under REDUNDANCY sets it. Per port pairs the sockets, 1 backed by 2, and the header wears a gold pill that reads the shape.',
+            place: 'top', title: _tk('Redundancy, one bar'),
+            body: _tk('Behind the processor&rsquo;s &#9881; one bar under {REDUNDANCY} sets it. {Per port} pairs the sockets, 1 backed by 2, and the header wears a gold pill that reads the shape.'),
             window: procGearWindow,
             before: function () { switchView('data-flow'); },
             act: function (t) {
@@ -5514,8 +5631,10 @@
                 var p = proc();
                 if (!p || !p.redundancy) return null;
                 var pill = $('#hardware-dock-body .hw-dock-redpill');
-                return 'Redundancy is on' + (mem.level === 'port' ? ', per port: the even sockets back up the odd ones' : '')
-                    + (pill ? '; the pill reads ' + pill.textContent.trim() + '.' : '.');
+                var per = mem.level === 'port', v = { pill: pill ? pill.textContent.trim() : '' };
+                return per && pill ? _t('Redundancy is on, per port: the even sockets back up the odd ones; the pill reads {pill}.', v)
+                    : per ? _t('Redundancy is on, per port: the even sockets back up the odd ones.')
+                    : pill ? _t('Redundancy is on; the pill reads {pill}.', v) : _t('Redundancy is on.');
             },
             after: function () { closePopover(); }
         },
@@ -5523,8 +5642,8 @@
         // and otherwise automatic - no second unit is added to the tray.
         backupProcessor: {
             target: function () { var p = proc(); return p ? '[data-hwpop="proc-' + p.id + '"]' : '#hardware-dock-body .hw-dock-gear'; },
-            place: 'top', title: 'A backup processor',
-            body: 'Under REDUNDANCY, switch BACKUP PROCESSOR on: a second unit of this model mirrors this one on the boxes&rsquo; backup inputs. Name it here; everything else follows the main.',
+            place: 'top', title: _tk('A backup processor'),
+            body: _tk('Under {REDUNDANCY}, switch {BACKUP PROCESSOR} on: a second unit of this model mirrors this one on the boxes&rsquo; backup inputs. Name it here; everything else follows the main.'),
             window: procGearWindow,
             before: function () { switchView('data-flow'); },
             act: function (t) {
@@ -5543,7 +5662,8 @@
             check: function () {
                 var p = proc();
                 if (!p || !p.backupUnit) return null;
-                return p.backupUnit.name + ' backs up ' + (p.name || p.deviceName) + ' output for output; the header reads Backup: ' + p.backupUnit.name + '.';
+                return _t('{backup} backs up {main} output for output; the header reads Backup: {backup}.',
+                    { backup: p.backupUnit.name, main: p.name || p.deviceName });
             },
             after: function () { closePopover(); }
         },
@@ -5554,8 +5674,8 @@
         processorIp: {
             since: '1.7.0',
             target: function () { var p = proc(); return p ? '[data-hwpop="proc-' + p.id + '"]' : '#hardware-dock-body .hw-dock-gear'; },
-            place: 'top', title: 'IP addresses',
-            body: 'Under NETWORK, type each unit&rsquo;s IP, and its backup&rsquo;s; a bad address turns red. The show&rsquo;s subnet and gateway fill any left blank, and every unit prints on the binder&rsquo;s Network page.',
+            place: 'top', title: _tk('IP addresses'),
+            body: _tk('Under {NETWORK}, type each unit&rsquo;s IP, and its backup&rsquo;s; a bad address turns red. The show&rsquo;s subnet and gateway fill any left blank, and every unit prints on the binder&rsquo;s {Network} page.'),
             window: procGearWindow,
             before: function () { switchView('data-flow'); },
             act: function (t) {
@@ -5572,7 +5692,7 @@
             check: function () {
                 var p = proc();
                 if (!p || !p.network || p.network.ip !== '10.0.0.10') return null;
-                return (p.name || p.deviceName) + ' is at 10.0.0.10. Its header shows the IP, and the binder prints it.';
+                return _t('{processor} is at 10.0.0.10. Its header shows the IP, and the binder prints it.', { processor: p.name || p.deviceName });
             },
             after: function () { closePopover(); }
         },
@@ -5595,9 +5715,9 @@
                        var c = ((chassis() || {}).slots || []).filter(function (s) { return s.card; })[2];
                        return c ? '#hw-gear-popover [data-lrd-field="processor-card-shape-' + c.card.id + '"]' : null;
                    }],
-            place: 'top', title: 'Mixed redundancy on a chassis',
+            place: 'top', title: _tk('Mixed redundancy on a chassis'),
             avoid: ['#processor-add-btn'],
-            body: 'On a chassis like an H9 the bar adds Mixed, and each card picks its own. Here card 1 is backed up 1:1 by card 2, and card 3 splits its own ports.',
+            body: _tk('On a chassis like an H9 the bar adds {Mixed}, and each card picks its own. Here card 1 is backed up 1:1 by card 2, and card 3 splits its own ports.'),
             before: function () { switchView('data-flow'); closePopover(); },
             act: function (t) {
                 var a = A(), pid = null;
@@ -5658,7 +5778,8 @@
                 var mode = cs[2] && cs[2].redundancyShape ? cs[2].redundancyShape.mode : null;
                 if (cs.length < 3 || cs[0].backupCardId !== cs[1].id || !cs[1].backupFor
                         || !mode || ['1to1', 'sequential', 'manual'].indexOf(mode) >= 0) return null;
-                return (h.name || h.deviceName) + ' runs Mixed: card 2 backs up card 1 port for port, and card 3 brings its own returns back on ports 9 to 16.';
+                return _t('{processor} runs {Mixed}: card 2 backs up card 1 port for port, and card 3 brings its own returns back on ports 9 to 16.',
+                    { processor: h.name || h.deviceName });
             },
             after: function () { closePopover(); }
         },
@@ -5673,8 +5794,8 @@
                 var s = h && (h.slots || []).find(function (x) { return x && x.card; });
                 return s ? '[data-hwdock="card-' + s.card.id + '"] .hw-dock-unit-name' : '#hw-dock-data-controls';
             },
-            place: 'top', title: 'Cards by slot',
-            body: 'A card you haven&rsquo;t named reads Card 1, Card 2, Card 3 by its slot, in the tray, its settings and the binder. Its &#9881; still shows the model under the name.',
+            place: 'top', title: _tk('Cards by slot'),
+            body: _tk('A card you haven&rsquo;t named reads Card 1, Card 2, Card 3 by its slot, in the tray, its settings and the binder. Its &#9881; still shows the model under the name.'),
             before: function () { switchView('data-flow'); closePopover(); },
             act: function (t) {
                 var h = chassis();
@@ -5693,15 +5814,15 @@
                 var pop = popover();
                 var found = A()._dockFindCard ? A()._dockFindCard(mem.card) : null;
                 var model = found ? found.card.deviceName : '';
-                if (!name || name.textContent.trim() !== 'Card 1' || !pop || !model
+                if (!name || inEnglish(name.textContent) !== 'Card 1' || !pop || !model
                         || pop.textContent.indexOf(model) < 0) return null;
-                return 'Slot 1 reads Card 1, and its settings name the model, ' + model + '. A name you type still wins.';
+                return _t('Slot 1 reads Card 1, and its settings name the model, {model}. A name you type still wins.', { model: model });
             },
             after: function () { closePopover(); }
         },
         overrideRun: {
-            target: '#main-canvas', place: 'top', title: 'Take over one run',
-            body: 'Hold Alt and the run under the cursor lights up. Alt+click takes that port over: click its first cabinet to start again there, then the rest in a new order, and Esc when done.',
+            target: '#main-canvas', place: 'top', title: _tk('Take over one run'),
+            body: _tk('Hold Alt and the run under the cursor lights up. Alt+click takes that port over: click its first cabinet to start again there, then the rest in a new order, and Esc when done.'),
             before: function () { switchView('data-flow'); closePopover(); },
             act: function (t) {
                 var w = wall();
@@ -5770,8 +5891,7 @@
                 if (!ov.includes(2) || !mem.clicked || !mem.clicked.length) return null;
                 var path = ((w.customPortPaths || {})[2] || []).map(function (e) { return e.row + ',' + e.col; });
                 if (path.join(' ') !== mem.clicked.join(' ')) return null;
-                return 'Port 2 is redrawn: its ' + path.length + ' cabinets run in the order they were '
-                    + 'clicked, and the rest of the screen keeps its runs.';
+                return _t('Port 2 is redrawn: its {n} cabinets run in the order they were clicked, and the rest of the screen keeps its runs.', { n: path.length });
             }
         },
         // A breakout box (Matt, 2026-09-15: "show how to set breakout
@@ -5782,10 +5902,10 @@
         // data steps that read those ports off the card - see TOURS.
         addBreakoutBox: {
             target: function () { var c = card(); return c ? '[data-hwpop="card-' + c.id + '"]' : '#hardware-dock-body .hw-dock-gear'; },
-            place: 'top', title: 'Add a breakout box',
+            place: 'top', title: _tk('Add a breakout box'),
             avoid: [function () { var c = card(); return c ? '[data-lrd-field="processor-cvt-add-' + c.id + '"]' : null; },
                     function () { var c = card(); var p = c && $('[data-lrd-field="processor-cvt-add-' + c.id + '"]'); return p ? p.nextElementSibling : null; }],
-            body: 'Behind the &#9881; over the processor&rsquo;s ports the picker lists only the boxes that fit its trunks. Pick a CVT10-S and press +: the box appears in the tray with its ten sockets, numbered as its face reads.',
+            body: _tk('Behind the &#9881; over the processor&rsquo;s ports the picker lists only the boxes that fit its trunks. Pick a CVT10-S and press +: the box appears in the tray with its ten sockets, numbered as its face reads.'),
             before: function () { switchView('data-flow'); closePopover(); },
             act: function (t) {
                 var c = card();
@@ -5829,9 +5949,10 @@
                 if (!b) return null;
                 var n = (b.ports || []).length;
                 var locals = (b.ports || []).map(function (q) { return q.localNumber || q.number; });
-                var span = locals.length ? Math.min.apply(null, locals) + ' to ' + Math.max.apply(null, locals) : '';
-                return (b.displayTitle || b.deviceName) + ' is on ' + (p && p.name ? p.name : 'the unit') + ' with ' + n + ' sockets'
-                    + (span ? ', ' + span + ' on its face' : '') + '; the picker offered ' + mem.offered + ' boxes that fit this unit.';
+                var span = locals.length ? _t('{first} to {last}', { first: Math.min.apply(null, locals), last: Math.max.apply(null, locals) }) : '';
+                var v = { box: b.displayTitle || b.deviceName, processor: p && p.name ? p.name : _t('the unit'), n: n, span: span, offered: mem.offered };
+                return span ? _t('{box} is on {processor} with {n} sockets, {span} on its face; the picker offered {offered} boxes that fit this unit.', v)
+                    : _t('{box} is on {processor} with {n} sockets; the picker offered {offered} boxes that fit this unit.', v);
             },
             after: function () { closePopover(); }
         },
@@ -5845,8 +5966,8 @@
         fiberMode: {
             since: '1.6.0',
             target: function () { var b = box(); return b ? '[data-lrd-field="box-fiber-mode-' + b.id + '"]' : '#hardware-dock-body .hw-dock-fiber-mode'; },
-            place: 'top', title: 'Single mode or multimode',
-            body: 'NovaStar makes the CVT10, CVT10 Pro and CVT4K in single mode and multimode, and the picker lists the single mode boxes first. Each box says which on its header, and the two never share a fiber cable.',
+            place: 'top', title: _tk('Single mode or multimode'),
+            body: _tk('NovaStar makes the CVT10, CVT10 Pro and CVT4K in single mode and multimode, and the picker lists the single mode boxes first. Each box says which on its header, and the two never share a fiber cable.'),
             before: function () { switchView('data-flow'); closePopover(); closeSheet(); },
             act: function (t) {
                 var b = box();
@@ -5867,8 +5988,8 @@
                 var order = fits.map(function (d) { return d.fiberMode; }).join(' ');
                 if (!singles.length || !multis.length || order !== singles.map(function () { return 'single'; })
                         .concat(multis.map(function () { return 'multi'; })).join(' ')) return null;
-                return (b.displayTitle || b.deviceName) + ' takes single mode fiber. The picker lists '
-                    + singles.join(', ') + ', then ' + multis.join(', ') + '.';
+                return _t('{box} takes single mode fiber. The picker lists {single}, then {multi}.',
+                    { box: b.displayTitle || b.deviceName, single: singles.join(', '), multi: multis.join(', ') });
             }
         },
         // A processor as a fiber converter (1.7.0; owner, 2026-12-01: "per
@@ -5881,8 +6002,8 @@
         fiberConverter: {
             since: '1.7.0',
             target: function () { var c = card(); return c ? '[data-lrd-field="dock-addbox-' + c.id + '"]' : '#hardware-dock-body .hw-dock-addbox'; },
-            place: 'top', title: 'A processor as a fiber converter',
-            body: 'Some NovaStar processors run as fiber converters, so + Box also lists the ones that work behind this processor, like the VX1000 Pro (fiber converter). One works just like a CVT and counts as that processor.',
+            place: 'top', title: _tk('A processor as a fiber converter'),
+            body: _tk('Some NovaStar processors run as fiber converters, so {+ Box} also lists the ones that work behind this processor, like the VX1000 Pro (fiber converter). One works just like a CVT and counts as that processor.'),
             before: function () { switchView('data-flow'); closePopover(); closeSheet(); },
             act: function (t) {
                 var c = card();
@@ -5903,8 +6024,8 @@
                 if (names.indexOf('VX1000 Pro (fiber converter)') < 0
                         || names.indexOf('NovaPro UHD Jr (fiber converter)') >= 0) return null;
                 if (!$('[data-lrd-field="dock-addbox-' + c.id + '-novastar-vx1000-pro-converter"]')) return null;
-                return 'Behind ' + ((p && (p.name || p.deviceName)) || 'the processor') + ' the + Box list offers '
-                    + names.length + ' processors as fiber converters: ' + names.join(', ') + '.';
+                return _t('Behind {processor} the {+ Box} list offers {n} processors as fiber converters: {names}.',
+                    { processor: (p && (p.name || p.deviceName)) || _t('the processor'), n: names.length, names: names.join(', ') });
             },
             after: function () { closePopover(); }
         },
@@ -5914,8 +6035,8 @@
         // ft, ST - and the next step moves its link onto other strands.
         boxFiber: {
             target: function () { var b = box(); return b ? '[data-lrd-field="data-cable-sheet-' + b.id + '"]' : '#hardware-dock-body .hw-dock-cablebtn-data'; },
-            place: 'top', title: 'Fiber to the box',
-            body: 'A box&rsquo;s fiber is a TAC, an MTP or an opticalCON, set at the top of its &#8801; sheet. A TAC, MTP or opticalCON is shared by the strand: the next box that picks it takes the next free strands.',
+            place: 'top', title: _tk('Fiber to the box'),
+            body: _tk('A box&rsquo;s fiber is a TAC, an MTP or an opticalCON, set at the top of its &#8801; sheet. A TAC, MTP or opticalCON is shared by the strand: the next box that picks it takes the next free strands.'),
             before: function () { switchView('data-flow'); closePopover(); closeSheet(); },
             act: function (t) {
                 var b = box();
@@ -5943,16 +6064,17 @@
                 var bl = boxLink();
                 if (!bl) return null;
                 var c = bl.cable;
-                return (c.name || 'TAC A') + ' · ' + c.strands + ' strands · ' + (c.ft ? c.ft + '\' · ' : '')
-                    + (c.connector || '') + '. ' + bl.title + ' rides ' + boxStrandsText(bl) + '.';
+                var v = { cable: c.name || 'TAC A', n: c.strands, ft: c.ft, connector: c.connector || '', link: bl.title, strands: boxStrandsText(bl) };
+                return c.ft ? _t("{cable} · {n} strands · {ft}' · {connector}. {link} rides {strands}.", v)
+                    : _t('{cable} · {n} strands · {connector}. {link} rides {strands}.', v);
             },
             after: function (next) { if (!next || !next.fiberStep) closeBoxSheet(); }
         },
         fiberStrands: {
             fiberStep: true,
             target: function () { var b = box(); return b ? '[data-lrd-field="fiber-strand-' + b.id + '-p1-0"]' : '#hardware-dock-body .hw-dock-fiber-strand'; },
-            place: 'top', title: 'Pick the strands',
-            body: 'Click a strand to move the link, here onto 3 Green and 4 Brown. Edit reads a cable by color, number or sub-unit, NovaStar and Megapixel boxes have BiDi for one strand a link, and the binder maps every strand.',
+            place: 'top', title: _tk('Pick the strands'),
+            body: _tk('Click a strand to move the link, here onto 3 {Green} and 4 {Brown}. {Edit} reads a cable by color, number or sub-unit, NovaStar and Megapixel boxes have BiDi for one strand a link, and the binder maps every strand.'),
             before: function () { switchView('data-flow'); closePopover(); openBoxSheet(); },
             act: function (t) {
                 var b = box();
@@ -5991,7 +6113,8 @@
             check: function () {
                 var bl = boxLink();
                 if (!bl || bl.link.strands.join() !== '3,4') return null;
-                return bl.title + ' rides ' + boxStrandsText(bl) + ' of ' + (bl.cable.name || 'TAC A') + '; 1 and 2 are spare for the next box.';
+                return _t('{link} rides {strands} of {cable}; 1 and 2 are spare for the next box.',
+                    { link: bl.title, strands: boxStrandsText(bl), cable: bl.cable.name || 'TAC A' });
             },
             after: function (next) { if (!next || !next.fiberStep) closeBoxSheet(); }
         },
@@ -6007,8 +6130,8 @@
             since: '1.6.0',
             // the link's row: there before + Extension and after it
             target: function () { var b = box(); return b ? '[data-lrd-fiber-link="' + b.id + ':p1"]' : '#hardware-dock-body .hw-dock-cable-fiber'; },
-            place: 'top', title: 'Extend a TAC or MTP',
-            body: 'On a link, + Extension adds a fan-out to LC duplex off a TAC; give its length for the pull sheet and the binder. An MTP needs none: it always has an MTP breakout at each end, and a patch cable where you type its length.',
+            place: 'top', title: _tk('Extend a TAC or MTP'),
+            body: _tk('On a link, {+ Extension} adds a fan-out to LC duplex off a TAC; give its length for the pull sheet and the binder. An MTP needs none: it always has an MTP breakout at each end, and a patch cable where you type its length.'),
             before: function () { switchView('data-flow'); closePopover(); openBoxSheet(); },
             act: function (t) {
                 var b = box();
@@ -6033,7 +6156,8 @@
                 var bl = boxLink(), a = A();
                 var e = bl && bl.link.extension;
                 if (!e || e.boxEnd !== 'LC duplex' || Number(e.ft) !== 10) return null;
-                return bl.title + ' on ' + (bl.cable.name || 'TAC A') + ' now has its extension: ' + a.fiberExtensionText(e, bl.cable) + '.';
+                return _t('{link} on {cable} now has its extension: {extension}.',
+                    { link: bl.title, cable: bl.cable.name || 'TAC A', extension: a.fiberExtensionText(e, bl.cable) });
             },
             after: function (next) { if (!next || !next.fiberStep) closeBoxSheet(); }
         },
@@ -6045,9 +6169,9 @@
             since: '1.8.0',
             window: 'strands',
             target: function () { var b = box(); return b ? '[data-lrd-field="fiber-strands-' + b.id + '-p1"]' : '#hardware-dock-body .hw-dock-cable-fiber'; },
-            place: 'bottom', title: 'Swap or move strands',
+            place: 'bottom', title: _tk('Swap or move strands'),
             avoid: ['#strands-modal .strands-list'],
-            body: 'Strands lists every strand of a cable and what is on it. Drag a row onto another to swap them, or onto a spare to move it, here to 1 Blue and 2 Orange.',
+            body: _tk('{Strands} lists every strand of a cable and what is on it. Drag a row onto another to swap them, or onto a spare to move it, here to 1 {Blue} and 2 {Orange}.'),
             before: function () {
                 switchView('data-flow'); closePopover(); openBoxSheet();
                 var bl = boxLink(), a = A();
@@ -6066,7 +6190,8 @@
             check: function () {
                 var bl = boxLink();
                 if (!bl || !strandsOpen() || bl.link.strands.join() !== '1,2') return null;
-                return bl.title + ' rides ' + boxStrandsText(bl) + ' of ' + (bl.cable.name || 'TAC A') + ' now, and the strands it left are spares.';
+                return _t('{link} rides {strands} of {cable} now, and the strands it left are spares.',
+                    { link: bl.title, strands: boxStrandsText(bl), cable: bl.cable.name || 'TAC A' });
             },
             after: function (next) {
                 closeStrandsWindow();
@@ -6079,9 +6204,9 @@
             fiberStep: true,
             since: '1.8.0',
             window: 'strands',
-            target: '#strands-modal .strands-dialog', place: 'bottom', title: 'Mark a bad strand',
+            target: '#strands-modal .strands-dialog', place: 'bottom', title: _tk('Mark a bad strand'),
             avoid: ['#strands-modal .strands-list', '#strands-menu'],
-            body: 'Click or right-click a strand to mark it bad, and its link moves to the next good one. Set Plugs to Duplex and the whole pair moves, as it does on opticalCON and MTP.',
+            body: _tk('Click or right-click a strand to mark it bad, and its link moves to the next good one. Set {Plugs} to {Duplex} and the whole pair moves, as it does on opticalCON and MTP.'),
             before: function () {
                 switchView('data-flow'); closePopover(); openBoxSheet();
                 var bl = boxLink(), a = A();
@@ -6105,7 +6230,7 @@
             check: function () {
                 var bl = boxLink();
                 if (!bl || !strandsOpen() || (bl.cable.badStrands || []).join() !== '1' || bl.link.strands.join() !== '3,2') return null;
-                return '1 Blue is bad, so ' + bl.title + ' rides ' + boxStrandsText(bl) + '. Nothing is offered a bad strand again.';
+                return _t('1 {Blue} is bad, so {link} rides {strands}. Nothing is offered a bad strand again.', { link: bl.title, strands: boxStrandsText(bl) });
             },
             after: function () { closeStrandsWindow(); closeBoxSheet(); }
         },
@@ -6119,8 +6244,8 @@
         procCableList: {
             since: '1.6.0',
             target: function () { var p = proc(); return p ? '#hardware-dock-body .hw-dock-cablebtn-proc[data-lrd-field="data-cable-sheet-' + p.id + '"]' : '#hardware-dock-body .hw-dock-cablebtn-proc'; },
-            place: 'top', title: 'Every box in one list',
-            body: 'The &#8801; on the processor&rsquo;s own header opens one cable list of every box on it, a section per box, folded or open. A length typed here is the one the box&rsquo;s own list holds.',
+            place: 'top', title: _tk('Every box in one list'),
+            body: _tk('The &#8801; on the processor&rsquo;s own header opens one cable list of every box on it, a section per box, folded or open. A length typed here is the one the box&rsquo;s own list holds.'),
             before: function () { switchView('data-flow'); closePopover(); closeBoxSheet(); closeProcList(); },
             act: function (t) {
                 var b = box();
@@ -6142,9 +6267,9 @@
                 var p = proc(), b = box(), l = procList();
                 if (!p || !b || !l || !l.querySelector('[data-lrd-proc-sheet-sec="cvt:' + b.id + '"]')) return null;
                 var n = l.querySelectorAll('[data-lrd-proc-sheet-sec^="cvt:"]').length;
-                return 'One list holds every box’s cables on ' + (p.name || 'this processor')
-                    + (n > 1 ? ' (' + n + ' boxes)' : '')
-                    + '; a length typed here is the same one the box’s own list shows.';
+                var v = { processor: p.name || _t('this processor'), n: n };
+                return n > 1 ? _t('One list holds every box’s cables on {processor} ({n} boxes); a length typed here is the same one the box’s own list shows.', v)
+                    : _t('One list holds every box’s cables on {processor}; a length typed here is the same one the box’s own list shows.', v);
             },
             after: function () { closeProcList(); }
         },
@@ -6153,8 +6278,8 @@
         // ≡ would, and pressed in it closes them all.
         allProcLists: {
             since: '1.7.0',
-            target: '#hw-dock-proc-sheets', place: 'bottom', title: 'Every processor at once',
-            body: 'The &#8801; at the top of the tray, beside Add, opens every processor&rsquo;s cable list at once. Pressed in, it closes them all.',
+            target: '#hw-dock-proc-sheets', place: 'bottom', title: _tk('Every processor at once'),
+            body: _tk('The &#8801; at the top of the tray, beside {Add}, opens every processor&rsquo;s cable list at once. Pressed in, it closes them all.'),
             before: function () { switchView('data-flow'); closePopover(); closeBoxSheet(); closeAllProcLists(); },
             act: function (t) {
                 return t.click('#hw-dock-proc-sheets').then(function () {
@@ -6168,8 +6293,8 @@
                 var a = A();
                 if (!a._allProcSheetsOpen()) return null;
                 var n = a._procSheetOwners().length;
-                return 'Every processor’s cable list is open' + (n > 1 ? ' (' + n + ')' : '')
-                    + '; each one’s own \u2261 still opens or closes it alone.';
+                return n > 1 ? _t('Every processor’s cable list is open ({n}); each one’s own ≡ still opens or closes it alone.', { n: n })
+                    : _t('Every processor’s cable list is open; each one’s own ≡ still opens or closes it alone.');
             },
             after: function () { closeAllProcLists(); }
         },
@@ -6183,8 +6308,8 @@
         boxModel: {
             since: '1.7.0',
             target: function () { var b = box(); return b ? '[data-hwpop="box-' + b.id + '"]' : '#hardware-dock-body .hw-dock-gear'; },
-            place: 'top', title: 'Change a model',
-            body: 'Behind a box&rsquo;s or processor&rsquo;s &#9881;, MODEL changes it to another model and keeps its name, screens and cables. Anything the new model cannot hold is unplugged and listed.',
+            place: 'top', title: _tk('Change a model'),
+            body: _tk('Behind a box&rsquo;s or processor&rsquo;s &#9881;, {MODEL} changes it to another model and keeps its name, screens and cables. Anything the new model cannot hold is unplugged and listed.'),
             before: function () { switchView('data-flow'); closePopover(); closeBoxSheet(); closeAllProcLists(); },
             act: function (t) {
                 var b = box();
@@ -6215,8 +6340,8 @@
             check: function (mem) {
                 var b = box();
                 if (!b || !mem.to || b.deviceId !== mem.to) return null;
-                return (b.displayTitle || b.name || 'The box') + ' was a ' + mem.fromName + ' and is a ' + b.deviceName
-                    + ' now, on the same OPT with its name and fiber kept. Undo puts the old model back.';
+                return _t('{box} was a {before} and is a {model} now, on the same OPT with its name and fiber kept. {Undo} puts the old model back.',
+                    { box: b.displayTitle || b.name || _t('The box'), before: mem.fromName, model: b.deviceName });
             },
             after: function () { closePopover(); }
         },
@@ -6224,9 +6349,9 @@
         // vertical and horizontal lengths on the Data sidebar, and the same
         // pair on the Power sidebar.
         dataJumpers: {
-            target: '#data-jump-v', place: 'right', title: 'Jumpers, link by link',
+            target: '#data-jump-v', place: 'right', title: _tk('Jumpers, link by link'),
             avoid: ['#data-jump-h'],
-            body: 'The next cabinet above or below takes a vertical jumper, the one beside a horizontal one; blank means the panels link themselves. One not touching takes a long jumper, rounded up to 3, 6, 10, 15 or 25 ft, and a tag.',
+            body: _tk('The next cabinet above or below takes a vertical jumper, the one beside a horizontal one; blank means the panels link themselves. One not touching takes a long jumper, rounded up to 3, 6, 10, 15 or 25 ft, and a tag.'),
             before: function () { switchView('data-flow'); closeSheet(); },
             act: function (t) {
                 return t.type('#data-jump-v', '2').then(function () {
@@ -6238,13 +6363,13 @@
             check: function () {
                 var w = wall();
                 if (!w || Number(w.dataJumpV) !== 2 || Number(w.dataJumpH) !== 3) return null;
-                return (w.name || 'The screen') + ' takes 2 ft vertical and 3 ft horizontal data jumpers.';
+                return _t('{screen} takes 2 ft vertical and 3 ft horizontal data jumpers.', { screen: w.name || _t('The screen') });
             }
         },
         powerJumpers: {
-            target: '#power-jump-v', place: 'right', title: 'Power jumpers',
+            target: '#power-jump-v', place: 'right', title: _tk('Power jumpers'),
             avoid: ['#power-jump-h'],
-            body: 'The same two lengths for the power runs, per screen. The defaults for a new screen live in Preferences.',
+            body: _tk('The same two lengths for the power runs, per screen. The defaults for a new screen live in {Preferences}.'),
             before: function () { switchView('power'); },
             act: function (t) {
                 return t.type('#power-jump-v', '2').then(function () {
@@ -6256,7 +6381,7 @@
             check: function () {
                 var w = wall();
                 if (!w || Number(w.powerJumpV) !== 2 || Number(w.powerJumpH) !== 3) return null;
-                return (w.name || 'The screen') + ' takes 2 ft vertical and 3 ft horizontal power jumpers.';
+                return _t('{screen} takes 2 ft vertical and 3 ft horizontal power jumpers.', { screen: w.name || _t('The screen') });
             }
         },
         // One power jumper name per connector (1.6.0, app-pull-list.js
@@ -6267,9 +6392,9 @@
         jumperNames: {
             since: '1.6.0',
             window: 'export:pull-sheet',
-            target: '#export-pull-sheet-power-jump-name-true1', place: 'left', title: 'A name for each jumper',
+            target: '#export-pull-sheet-power-jump-name-true1', place: 'left', title: _tk('A name for each jumper'),
             avoid: ['#export-pull-sheet-power-jump-name-true1', '#export-pull-sheet-power-jump-name-powercon'],
-            body: 'The pull sheet names TRUE1 and powerCON jumpers apart. Type what your shop calls them in the Export dialog; Preferences holds the names a new show starts with.',
+            body: _tk('The pull sheet names TRUE1 and powerCON jumpers apart. Type what your shop calls them in the {Export} dialog; {Preferences} holds the names a new show starts with.'),
             before: function () {
                 switchView('power');
                 var a = A();
@@ -6290,8 +6415,7 @@
             check: function () {
                 var s = A().getPullSheetSettings();
                 if (s.powerJumpNameTrue1 !== 'TRUE1 Jumper') return null;
-                return 'TRUE1 jumpers print as TRUE1 Jumper, one row per length; a powerCON screen\'s print as '
-                    + s.powerJumpNamePowercon + '.';
+                return _t("TRUE1 jumpers print as TRUE1 Jumper, one row per length; a powerCON screen's print as {name}.", { name: s.powerJumpNamePowercon });
             },
             after: function () { closeExport(); }
         },
@@ -6304,10 +6428,10 @@
         pullPanels: {
             since: '1.6.0',
             target: function () { return pullSheetOpen() ? PANEL_ROW : '#export-pull-sheet-edit-rows'; },
-            place: 'left', title: 'Panels on the pull sheet',
+            place: 'left', title: _tk('Panels on the pull sheet'),
             avoid: ['#export-pull-sheet-edit-rows'],
             window: ['export:pull-sheet', 'pull-sheet'],
-            body: 'Edit rows opens the pull sheet. Each screen with a named panel gets a row for every panel type it hangs, half tiles on rows of their own, and a blank cabinet isn&rsquo;t counted.',
+            body: _tk('{Edit rows} opens the pull sheet. Each screen with a named panel gets a row for every panel type it hangs, half tiles on rows of their own, and a blank cabinet isn&rsquo;t counted.'),
             before: function () {
                 closePullSheet();
                 var a = A();
@@ -6330,16 +6454,17 @@
                 var full = counts[0];
                 var blank = (w.panels || []).filter(function (p) { return p && (p.blank || p.hidden); }).length;
                 if (!full) return null;
-                return 'The pull sheet lists ' + full.qty + ' ' + full.type + ' for ' + (w.name || 'the screen')
-                    + (blank ? ', the ' + (blank === 1 ? 'blank cabinet' : blank + ' blank cabinets') + ' left out' : '')
-                    + ', and TOTALS adds up every screen.';
+                var v = { n: blank, count: full.qty, type: full.type, screen: w.name || _t('the screen') };
+                return blank ? _tn('The pull sheet lists {count} {type} for {screen}, the blank cabinet left out, and TOTALS adds up every screen.',
+                    'The pull sheet lists {count} {type} for {screen}, the {n} blank cabinets left out, and TOTALS adds up every screen.', blank, v)
+                    : _t('The pull sheet lists {count} {type} for {screen}, and TOTALS adds up every screen.', v);
             },
             after: function () { closePullSheet(); closeExport(); }
         },
         panelWatts: {
-            target: '#power-panel-watts', place: 'right', title: 'Power view and the math',
+            target: '#power-panel-watts', place: 'right', title: _tk('Power view and the math'),
             avoid: ['[data-mode="power"]', '#power-panel-watts', '#power-amperage-usable'],
-            body: 'Voltage, amperage and watts per cabinet set the cabinets a circuit carries and the circuits required. Beside Amperage you see the amps you can use: the whole breaker on no distro, 80% on a standard US distro.',
+            body: _tk('{Voltage}, amperage and watts per cabinet set the cabinets a circuit carries and the circuits required. Beside {Amperage} you see the amps you can use: the whole breaker on no distro, 80% on a standard US distro.'),
             act: function (t) {
                 return t.click('[data-mode="power"]').then(function () {
                     return t.type('#power-panel-watts', '150', { enter: true });
@@ -6353,7 +6478,7 @@
                 var req = $('#power-circuits-required') ? $('#power-circuits-required').textContent.trim() : '?';
                 var usable = $('#power-amperage-usable') ? $('#power-amperage-usable').textContent.trim() : '';
                 if (!usable) return null;
-                return '150 W per cabinet at 208 V, ' + usable + '. Circuits required: ' + req + '.';
+                return _t('150 W per cabinet at 208 V, {usable}. Circuits required: {n}.', { usable: usable, n: req });
             }
         },
         // The panel input (1.6.0, app-power.js panelInput): a TRUE1 or
@@ -6363,9 +6488,9 @@
         // after it puts the wall on Multi to TRUE1 for the rest of the tour.
         panelInput: {
             since: '1.6.0',
-            target: '#power-breakout-type', place: 'right', title: 'The panel input',
+            target: '#power-breakout-type', place: 'right', title: _tk('The panel input'),
             avoid: ['#power-breakout-type', '#power-panel-input'],
-            body: 'Pick Multi to L6-20 and Panel input appears: the connector your panels take. Pick powerCON and the cables, jumpers and splitters all say powerCON.',
+            body: _tk('Pick Multi to L6-20 and {Panel input} appears: the connector your panels take. Pick powerCON and the cables, jumpers and splitters all say powerCON.'),
             before: function () { switchView('power'); },
             act: function (t) {
                 return t.select('#power-breakout-type', 'soca-l620').then(function () {
@@ -6386,12 +6511,13 @@
             check: function () {
                 var w = wall();
                 if (!w || w.powerBreakoutType !== 'soca-l620' || A().panelInput(w).id !== 'powercon') return null;
-                return (w.name || 'The screen') + ' takes powerCON at the panels: each circuit gets an L6-20 → powerCON cable, and its jumpers and splitters are powerCON.';
+                return _t('{screen} takes powerCON at the panels: each circuit gets an L6-20 → powerCON cable, and its jumpers and splitters are powerCON.',
+                    { screen: w.name || _t('The screen') });
             }
         },
         breakoutType: {
-            target: '#power-breakout-type', place: 'right', title: 'The breakout',
-            body: 'How each multi fans out to the cabinets. Multi to TRUE1 is six circuits a box; the choice drives the gear list.',
+            target: '#power-breakout-type', place: 'right', title: _tk('The breakout'),
+            body: _tk('How each multi fans out to the cabinets. Multi to TRUE1 is six circuits a box; the choice drives the gear list.'),
             before: function () { switchView('power'); },
             act: function (t) {
                 return t.select('#power-breakout-type', 'soca-true1').then(function () {
@@ -6400,7 +6526,7 @@
             },
             check: function () {
                 var w = wall();
-                return w && w.powerBreakoutType === 'soca-true1' ? 'Each multi fans out to TRUE1: six circuits a box.' : null;
+                return w && w.powerBreakoutType === 'soca-true1' ? _t('Each multi fans out to TRUE1: six circuits a box.') : null;
             }
         },
         // A breaker larger than what it feeds (1.7.0, owner 2026-11-11,
@@ -6410,9 +6536,9 @@
         // strip; back on the breaker it started on, it clears.
         breakerOver: {
             since: '1.7.0',
-            target: '#power-amperage-select', place: 'right', title: 'A breaker past its connector',
+            target: '#power-amperage-select', place: 'right', title: _tk('A breaker past its connector'),
             avoid: ['#power-amperage-select', '#power-amperage-custom', '#power-amperage-over'],
-            body: 'A breaker bigger than the connector it feeds, like 30 A on a TRUE1 rated 20 A, reads OVER here and in the Power tray. It is allowed but can&rsquo;t be missed; back on 20 A it clears.',
+            body: _tk('A breaker bigger than the connector it feeds, like 30 A on a TRUE1 rated 20 A, reads {OVER} here and in the {Power} tray. It is allowed but can&rsquo;t be missed; back on 20 A it clears.'),
             before: function () { switchView('power'); },
             act: function (t) {
                 var w = wall();
@@ -6446,7 +6572,7 @@
                 var el = $('#power-amperage-over');
                 if (!w || !mem.over || String(Number(w.powerAmperage)) !== mem.back
                         || (el && el.style.display !== 'none')) return null;
-                return 'At 30 A it read ' + mem.over + '. Back on ' + mem.back + ' A, it clears.';
+                return _t('At 30 A it read {warning}. Back on {amps} A, it clears.', { warning: mem.over, amps: mem.back });
             }
         },
         // Average power (owner, 2026-12-01; 2026-12-14). The demo panel
@@ -6462,9 +6588,9 @@
         avgCircuits: {
             since: '1.7.0',
             target: '#power-panel-watts-avg',
-            place: 'right', title: 'Average power',
+            place: 'right', title: _tk('Average power'),
             avoid: ['#power-panel-watts-avg', '#power-plan-average-row'],
-            body: 'Average Watts is the panel&rsquo;s average draw. Plan circuits by average power reads each circuit at its average, like 17.1 A of 20 A with Show Circuit Amps checked, and OVER only past its limit at average.',
+            body: _tk('{Average Watts} is the panel&rsquo;s average draw. {Plan circuits by average power} reads each circuit at its average, like 17.1 A of 20 A with {Show Circuit Amps} checked, and {OVER} only past its limit at average.'),
             before: function () { switchView('power'); },
             act: function (t) {
                 var w = wall();
@@ -6506,8 +6632,8 @@
             check: function (mem) {
                 var w = wall();
                 if (!w || !mem.atAvg || w.powerPlanAverage) return null;
-                return 'At ' + mem.avg + ' W average, ' + mem.atAvg + ' circuit' + (mem.atAvg === 1 ? '' : 's')
-                    + ' read their average amps. Off again, the circuits pack at max.';
+                return _tn('At {watts} W average, {n} circuit read their average amps. Off again, the circuits pack at max.',
+                    'At {watts} W average, {n} circuits read their average amps. Off again, the circuits pack at max.', mem.atAvg, { watts: mem.avg });
             }
         },
         // Brightness (owner, 2026-12-25, #133). The demo wall goes to 60%:
@@ -6517,9 +6643,9 @@
         brightness: {
             since: '1.8.0',
             target: '#power-brightness',
-            place: 'right', title: 'Brightness',
+            place: 'right', title: _tk('Brightness'),
             avoid: ['#power-brightness-row', '#power-panel-watts-idle-row'],
-            body: 'Type a screen&rsquo;s Brightness and the app plans its power lower, with more panels on each circuit. It is an estimate, not verified: Idle power per panel makes it closer.',
+            body: _tk('Type a screen&rsquo;s {Brightness} and the app plans its power lower, with more panels on each circuit. It is an estimate, not verified: Idle power per panel makes it closer.'),
             before: function () { switchView('power'); },
             act: function (t) {
                 var w = wall();
@@ -6546,13 +6672,13 @@
             check: function (mem) {
                 var w = wall();
                 if (!w || A().screenBrightnessPct(w) !== 100 || !(mem.after <= mem.before)) return null;
-                return 'At 60% the wall took ' + mem.after + ' circuit' + (mem.after === 1 ? '' : 's')
-                    + ', and ' + mem.before + ' at 100%.';
+                return _tn('At 60% the wall took {n} circuit, and {before} at 100%.', 'At 60% the wall took {n} circuits, and {before} at 100%.',
+                    mem.after, { before: mem.before });
             }
         },
         addDistro: {
-            target: '#power-distro-add', place: 'top', title: 'Add a distro',
-            body: 'Add distro puts a power source in the tray. Its multis appear below it, ready to drag onto circuits.',
+            target: '#power-distro-add', place: 'top', title: _tk('Add a distro'),
+            body: _tk('{Add distro} puts a power source in the tray. Its multis appear below it, ready to drag onto circuits.'),
             before: function () { switchView('power'); },
             act: function (t) {
                 return t.click('#power-distro-add').then(function () {
@@ -6561,13 +6687,14 @@
             },
             check: function () {
                 var d = distro();
-                return d ? (d.name || 'The distro') + ' is in the tray: ' + d.voltage + ' V, ' + (Number(d.phase) === 3 ? '3φ' : '1φ') + ', ' + d.ratingA + ' A.' : null;
+                return d ? _t('{distro} is in the tray: {volts} V, {phase}, {amps} A.', { distro: d.name || _t('The distro'), volts: d.voltage,
+                    phase: Number(d.phase) === 3 ? '3φ' : '1φ', amps: d.ratingA }) : null;
             }
         },
         nameDistro: {
             target: function () { var d = distro(); return d ? '[data-lrd-field="distro-name-' + d.id + '"]' : '[data-lrd-field^="distro-name-"]'; },
-            place: 'top', title: 'Name the distro',
-            body: 'Name it on its header. A distro named SL feeds SL1, SL2, and every circuit label on the wall follows.',
+            place: 'top', title: _tk('Name the distro'),
+            body: _tk('Name it on its header. A distro named SL feeds SL1, SL2, and every circuit label on the wall follows.'),
             before: function () { switchView('power'); },
             act: function (t) {
                 var d = distro();
@@ -6575,7 +6702,7 @@
                     return t.wait(function () { var q = distro(); return q && q.name === 'SL'; });
                 });
             },
-            check: function () { var d = distro(); return d && d.name === 'SL' ? 'Its multis are SL1, SL2 …' : null; }
+            check: function () { var d = distro(); return d && d.name === 'SL' ? _t('Its multis are SL1, SL2 …') : null; }
         },
         // The distro's gear (Matt, 2026-09-15: "setting the capacity of
         // the distro and different things like that") - app-power.js
@@ -6588,10 +6715,10 @@
         distroRating: {
             since: '1.5.0',
             target: function () { var d = distro(); return d ? '[data-hwpop="distro-' + d.id + '"]' : '#hardware-dock-body .hw-dock-gear'; },
-            place: 'top', title: 'The distro&rsquo;s input',
+            place: 'top', title: _tk('The distro&rsquo;s input'),
             window: distroGearWindow,
             avoid: [function () { var d = distro(); return d ? '[data-lrd-field="distro-input-' + d.id + '"]' : null; }],
-            body: 'Behind the distro&rsquo;s &#9881;, Input lists only what can power its System: cams by their amps, L21-30, CEE or Powerlock. Pick 200 A and Rating fills in 200 A per leg.',
+            body: _tk('Behind the distro&rsquo;s &#9881;, {Input} lists only what can power its {System}: cams by their amps, L21-30, CEE or Powerlock. Pick 200 A and {Rating} fills in 200 {A per leg}.'),
             before: function () { switchView('power'); closePopover(); },
             act: function (t) {
                 var d = distro();
@@ -6624,8 +6751,8 @@
                 var use = distroUse(d);
                 var lim = A().distroMainLimit(d).limitA;
                 if (!new RegExp('/' + (+lim.toFixed(1)) + ' A$').test(use)) return null;
-                return (d.name || 'The distro') + ' takes ' + mem.name + ': ' + d.ratingA
-                    + ' A per leg, and the header read ' + mem.before + ', now ' + use + '.';
+                return _t('{distro} takes {input}: {amps} A per leg, and the header read {before}, now {now}.',
+                    { distro: d.name || _t('The distro'), input: mem.name, amps: d.ratingA, before: mem.before, now: use });
             },
             after: function () { closePopover(); }
         },
@@ -6637,10 +6764,10 @@
         distroMain: {
             since: '1.5.0',
             target: function () { var d = distro(); return d ? '[data-hwpop="distro-' + d.id + '"]' : '#hardware-dock-body .hw-dock-gear'; },
-            place: 'top', title: 'The 80% limit',
+            place: 'top', title: _tk('The 80% limit'),
             window: distroGearWindow,
             avoid: [function () { var d = distro(); return d ? '[data-lrd-field="distro-main100-' + d.id + '"]' : null; }],
-            body: 'A US distro is held to 80% of its rating, so 200 A reads as 160 A. Main 100% rated lifts that; over the limit the header shows a red OVER, and Accept overload turns it amber.',
+            body: _tk('A US distro is held to 80% of its rating, so 200 A reads as 160 A. {Main 100% rated} lifts that; over the limit the header shows a red {OVER}, and {Accept overload} turns it amber.'),
             before: function () { switchView('power'); closePopover(); },
             act: function (t) {
                 var d = distro();
@@ -6676,18 +6803,18 @@
                 var use = distroUse(d);
                 var lim = (Number(d.ratingA) || 0) * 0.8;
                 if (!new RegExp('/' + (+lim.toFixed(1)) + ' A$').test(use)) return null;
-                return 'Main 100% rated read ' + mem.full + '; unchecked, ' + (d.name || 'the distro')
-                    + ' is held to ' + use + (distroLim(d) ? ' ' + distroLim(d) : '') + '.';
+                return _t('{Main 100% rated} read {full}; unchecked, {distro} is held to {load}.',
+                    { full: mem.full, distro: d.name || _t('the distro'), load: use + (distroLim(d) ? ' ' + distroLim(d) : '') });
             },
             after: function () { closePopover(); }
         },
         distroPhase: {
             since: '1.5.0',
             target: function () { var d = distro(); return d ? '[data-hwpop="distro-' + d.id + '"]' : '#hardware-dock-body .hw-dock-gear'; },
-            place: 'top', title: 'The distro\'s system',
+            place: 'top', title: _tk('The distro\'s system'),
             window: distroGearWindow,
             avoid: [function () { var d = distro(); return d ? '[data-lrd-field="distro-system-' + d.id + '"]' : null; }],
-            body: 'System is the service the distro runs on, US or EU, and the header wears it. Pick 120V 1&phi; and the LEGS line and Balance leave; back on 120/208V 3&phi; they return, with the phasing row under it.',
+            body: _tk('{System} is the service the distro runs on, US or EU, and the header wears it. Pick 120V 1&phi; and the {LEGS} line and {Balance} leave; back on 120/208V 3&phi; they return, with the phasing row under it.'),
             before: function () { switchView('power'); closePopover(); },
             act: function (t) {
                 var d = distro();
@@ -6717,16 +6844,21 @@
                 if (!d || Number(d.phase) !== 3 || !mem.mid || !/1φ/.test(mem.mid)) return null;
                 var now = distroInfo(d);
                 if (!/3φ/.test(now)) return null;
-                return 'At 120V 1φ the header read ' + mem.mid + (mem.midLegs ? '' : ' with no LEGS line') + '; back on 120/208V it reads ' + now
-                    + (distroLegs(d) ? ' and the legs are metered again.' : '.');
+                var v = { before: mem.mid, now: now }, metered = !!distroLegs(d);
+                if (mem.midLegs) {
+                    return metered ? _t('At 120V 1φ the header read {before}; back on 120/208V it reads {now} and the legs are metered again.', v)
+                        : _t('At 120V 1φ the header read {before}; back on 120/208V it reads {now}.', v);
+                }
+                return metered ? _t('At 120V 1φ the header read {before} with no {LEGS} line; back on 120/208V it reads {now} and the legs are metered again.', v)
+                    : _t('At 120V 1φ the header read {before} with no {LEGS} line; back on 120/208V it reads {now}.', v);
             },
             after: function () { closePopover(); }
         },
         dropMulti: {
             target: function () { var d = distro(); return d ? '[data-hwdock="slot-' + d.id + '-1"]' : '[data-hwdock^="slot-"]'; },
-            place: 'top', title: 'Drag a multi onto the wall',
+            place: 'top', title: _tk('Drag a multi onto the wall'),
             avoid: [function () { return multiDropPoint(); }],
-            body: 'Drag multi 1 over the screen: the span starts at the first circuit and grows to the one under your cursor, capped at what is free. If a power change later moves a circuit, that circuit comes off again.',
+            body: _tk('Drag multi 1 over the screen: the span starts at the first circuit and grows to the one under your cursor, capped at what is free. If a power change later moves a circuit, that circuit comes off again.'),
             before: function () { switchView('power'); },
             act: function (t) {
                 var d = distro();
@@ -6758,16 +6890,17 @@
             check: function (mem) {
                 var n = mem.landed ? mem.landed() : 0;
                 var d = distro();
-                if (!n && mem.onWall && mem.onWall()) return (d.name || 'SL') + ' multi 1 is on the wall.';
+                if (!n && mem.onWall && mem.onWall()) return _t('{distro} multi 1 is on the wall.', { distro: d.name || 'SL' });
                 if (!n) return null;
                 var size = A().socaBoxSize ? A().socaBoxSize(wall()) : 6;
-                return (d.name || 'SL') + ' multi 1 took ' + n + ' of ' + size + ' circuits' + (n < size ? ', all the wall needs.' : '.');
+                var v = { distro: d.name || 'SL', n: n, size: size };
+                return n < size ? _t('{distro} multi 1 took {n} of {size} circuits, all the wall needs.', v) : _t('{distro} multi 1 took {n} of {size} circuits.', v);
             }
         },
         clearCircuit: {
             target: function () { var d = distro(); return d ? '[data-hwdock="tail-' + d.id + '-1-3"]' : '[data-hwdock^="tail-"]'; },
-            place: 'top', title: 'Clear one circuit',
-            body: 'Drag one circuit chip back onto the tray and that one circuit comes off; the others stay put.',
+            place: 'top', title: _tk('Clear one circuit'),
+            body: _tk('Drag one circuit chip back onto the tray and that one circuit comes off; the others stay put.'),
             before: function () { switchView('power'); },
             act: function (t) {
                 var d = distro();
@@ -6789,14 +6922,15 @@
                 var held = $$('[data-hwdock^="tail-' + d.id + '-1-"]').filter(function (f) {
                     var x = f.closest('.lrd-tile'); return x && x.classList.contains('lrd-tile-occupied');
                 }).length;
-                return 'Circuit 3 is free; ' + held + ' circuits stay on ' + (d.name || 'SL') + ' 1.';
+                return _t('Circuit 3 is free; {n} circuits stay on {distro} 1.', { n: held, distro: d.name || 'SL' });
             }
         },
         clearMultiByMenu: {
             target: function () { var d = distro(); return d ? '[data-hwdock="slot-' + d.id + '-1"]' : '[data-hwdock^="slot-"]'; },
-            place: 'top', title: 'Clear the whole multi',
+            place: 'top', title: _tk('Clear the whole multi'),
             avoid: [function () { var d = distro(); return d ? '[data-hwdock="slot-' + d.id + '-1"]' : null; }],
-            body: 'Right-click the multi&rsquo;s header and pick Clear: every circuit on it comes off at once, one undoable step. The multi keeps its number and its type.',
+            item: function () { var d = distro(); return _t('Unplug {name}', { name: ((d && d.name) || 'SL') + '1' }); },
+            body: _tk('Right-click the multi&rsquo;s header and pick {item}: every circuit on it comes off at once, one undoable step. The multi keeps its number and its type.'),
             before: function () { switchView('power'); },
             act: function (t) {
                 var d = distro();
@@ -6811,13 +6945,13 @@
             check: function (mem) {
                 var d = distro();
                 if (!mem.before || multiHeld(d, 1)) return null;
-                return (mem.label || 'Clear') + ': ' + mem.before + ' circuits came off ' + (d.name || 'SL') + ' 1; it is free again.';
+                return _t('{item}: {n} circuits came off {distro} 1; it is free again.', { item: mem.label || _t('Clear'), n: mem.before, distro: d.name || 'SL' });
             }
         },
         multiCableSheet: {
             target: function () { var d = distro(); return d ? '[data-lrd-field="power-cable-sheet-' + d.id + '-1"]' : '#hardware-dock-body .hw-dock-cablebtn'; },
-            place: 'top', title: 'The multi&rsquo;s cable sheet',
-            body: 'The &#8801; on an occupied multi flips its chips into a sheet: a length and connector per circuit, Tab down the column.',
+            place: 'top', title: _tk('The multi&rsquo;s cable sheet'),
+            body: _tk('The &#8801; on an occupied multi flips its chips into a sheet: a length and connector per circuit, Tab down the column.'),
             before: function () { switchView('power'); },
             act: function (t) {
                 var d = distro();
@@ -6841,7 +6975,7 @@
                 var w = wall(); var c = w && w.powerCircuitCables && w.powerCircuitCables[mem.circuit];
                 if (!c || Number(c.ft) !== 25) return null;
                 var text = A().powerCircuitCable ? A().powerCircuitCable(w, mem.circuit) : null;
-                return 'The first circuit carries ' + (text && text.text ? text.text : 'a 25 ft cable') + '.';
+                return _t('The first circuit carries {cable}.', { cable: text && text.text ? text.text : _t('a 25 ft cable') });
             },
             after: function () {
                 var d = distro();
@@ -6856,8 +6990,8 @@
         distroCableList: {
             since: '1.7.0',
             target: function () { var d = distro(); return d ? '[data-lrd-field="power-distro-list-' + d.id + '"]' : '#hardware-dock-body .hw-dock-cablebtn-distro'; },
-            place: 'top', title: 'Every cable on the distro',
-            body: 'The &#8801; on the distro&rsquo;s header opens one list of its cables: power in, home runs and circuit cables. The &#8801; at the top of the tray opens every distro&rsquo;s list at once.',
+            place: 'top', title: _tk('Every cable on the distro'),
+            body: _tk('The &#8801; on the distro&rsquo;s header opens one list of its cables: power in, home runs and circuit cables. The &#8801; at the top of the tray opens every distro&rsquo;s list at once.'),
             before: function () { switchView('power'); closePopover(); closeDistroList(); },
             act: function (t) {
                 var d = distro();
@@ -6875,8 +7009,9 @@
                 var d = distro(), l = distroList();
                 if (!d || !l || !l.querySelector('[data-lrd-distro-list-sec="multi:1"]')) return null;
                 var n = l.querySelectorAll('[data-lrd-distro-list-sec^="multi:"]').length;
-                return 'One list holds the power in and every multi’s cables on ' + (d.name || 'SL')
-                    + (n > 1 ? ' (' + n + ' multis)' : '') + '.';
+                var v = { distro: d.name || 'SL', n: n };
+                return n > 1 ? _t('One list holds the power in and every multi’s cables on {distro} ({n} multis).', v)
+                    : _t('One list holds the power in and every multi’s cables on {distro}.', v);
             },
             after: function () { closeDistroList(); }
         },
@@ -6888,9 +7023,9 @@
         // to m and back to ft: the steps after are written in feet.
         cableUnit: {
             since: '1.5.0',
-            target: '#power-jump-unit', place: 'right', title: 'Feet or meters',
+            target: '#power-jump-unit', place: 'right', title: _tk('Feet or meters'),
             avoid: ['#power-jump-unit'],
-            body: 'Unit, under the jumper fields, switches the whole show between ft and m, and every cable length follows. Here it goes to m and back to ft.',
+            body: _tk('{Unit}, under the jumper fields, switches the whole show between ft and m, and every cable length follows. Here it goes to m and back to ft.'),
             before: function () { switchView('power'); },
             act: function (t) {
                 var label = function () {
@@ -6926,8 +7061,7 @@
                 var w = wall();
                 if (mem.mid !== 'm' || A().cableUnit() !== 'ft' || !w) return null;
                 var v = Number(w.powerJumpV), h = Number(w.powerJumpH);
-                return 'In meters the power jumpers read ' + v + ' m and ' + h + ' m; back in feet they read '
-                    + v + ' ft and ' + h + ' ft again.';
+                return _t('In meters the power jumpers read {v} m and {h} m; back in feet they read {v} ft and {h} ft again.', { v: v, h: h });
             }
         },
         // Cable stock (1.5.3, app-cable-stock.js): the cable lengths the
@@ -6941,9 +7075,9 @@
             // Preferences on Cable stock stays up into the next step, A
             // list for each kind of cable (owner, 2026-11-04).
             window: 'prefs:stock',
-            target: '#pref-cable-stock-all-ft', place: 'bottom', title: 'Cable stock',
+            target: '#pref-cable-stock-all-ft', place: 'bottom', title: _tk('Cable stock'),
             avoid: ['#pref-cable-stock-all-ft', '#preferences-save'],
-            body: 'In Preferences, Cable stock, type the lengths this show has on hand: 25, 50, 100. Each run is then written as the stock pieces that make it, and a preset keeps the list for the next show.',
+            body: _tk('In {Preferences}, {Cable stock}, type the lengths this show has on hand: 25, 50, 100. Each run is then written as the stock pieces that make it, and a preset keeps the list for the next show.'),
             before: function () {
                 switchView('power');
                 openPrefsTab('stock');
@@ -6966,7 +7100,7 @@
             },
             check: function () {
                 if (A().cableStockList('multi', 'ft').join(',') !== '25,50,100') return null;
-                return 'This show has 25, 50 and 100 ft cables on hand. A 125 ft run is written ' + A().cableStockText(125, 'multi') + '.';
+                return _t('This show has 25, 50 and 100 ft cables on hand. A 125 ft run is written {pieces}.', { pieces: A().cableStockText(125, 'multi') });
             },
             after: function () { closePrefs(); }
         },
@@ -6977,8 +7111,8 @@
         cableStockPieces: {
             since: '1.5.3',
             target: function () { var w = wall(); return w ? '[data-lrd-field^="power-soca-length-' + w.id + '-"]' : '[data-lrd-field^="power-soca-length-"]'; },
-            place: 'top', title: 'A run made of stock pieces',
-            body: 'Type 125 as the multi&rsquo;s home run. The field keeps 125; the pull sheet and the binder write it as 100&rsquo;+25&rsquo; and count one of each.',
+            place: 'top', title: _tk('A run made of stock pieces'),
+            body: _tk('Type 125 as the multi&rsquo;s home run. The field keeps 125; the pull sheet and the binder write it as 100&rsquo;+25&rsquo; and count one of each.'),
             before: function () { switchView('power'); closePrefs(); },
             act: function (t) {
                 var w = wall();
@@ -6998,7 +7132,7 @@
                 var multi = (a.buildPullSheet().totals || []).filter(function (r) { return r.type === 'Multi'; });
                 var lengths = multi.map(function (r) { return r.length + ' x' + r.qty; });
                 if (lengths.indexOf("100' x1") < 0 || lengths.indexOf("25' x1") < 0) return null;
-                return 'The 125 ft home run is written ' + a.cableStockText(125, 'multi') + ': the pull sheet lists one 100 ft and one 25 ft multi.';
+                return _t('The 125 ft home run is written {pieces}: the pull sheet lists one 100 ft and one 25 ft multi.', { pieces: a.cableStockText(125, 'multi') });
             }
         },
         // A list per kind (1.6.0, app-cable-stock.js): multis, data, power,
@@ -7013,9 +7147,9 @@
             // stock pieces step after it types into the tray, so this
             // step's after() closes Preferences.
             window: 'prefs:stock',
-            target: '#pref-cable-stock-per-kind', place: 'bottom', title: 'A list for each kind of cable',
+            target: '#pref-cable-stock-per-kind', place: 'bottom', title: _tk('A list for each kind of cable'),
             avoid: ['#pref-cable-stock-per-kind', '#pref-cable-stock-multi-ft', '#pref-cable-stock-feeder-ft', '#preferences-save'],
-            body: 'Turn on A list for each kind of cable and each kind gets its own lengths. Here the multis keep 25, 50 and 100, and the power in cables come in 50 and 100.',
+            body: _tk('Turn on {A list for each kind of cable} and each kind gets its own lengths. Here the multis keep 25, 50 and 100, and the power in cables come in 50 and 100.'),
             before: function () {
                 switchView('power');
                 openPrefsTab('stock');
@@ -7059,13 +7193,13 @@
                 var a = A();
                 if (a.cableStockList('feeder', 'ft').join(',') !== '50,100'
                         || a.cableStockList('multi', 'ft').join(',') !== '25,50,100') return null;
-                return 'Multis come in 25, 50 and 100 ft, power in cables in 50 and 100 ft: a 150 ft power in cable is written ' + a.cableStockText(150, 'feeder') + '.';
+                return _t('Multis come in 25, 50 and 100 ft, power in cables in 50 and 100 ft: a 150 ft power in cable is written {pieces}.', { pieces: a.cableStockText(150, 'feeder') });
             },
             after: function () { closePrefs(); }
         },
         powerCableTags: {
-            target: '#show-power-cable-tags', place: 'right', title: 'Show Cable Tags (power)',
-            body: 'Check it and each circuit&rsquo;s cable prints as a gold tag beside its label on the wall and in the export.',
+            target: '#show-power-cable-tags', place: 'right', title: _tk('Show Cable Tags (power)'),
+            body: _tk('Check it and each circuit&rsquo;s cable prints as a gold tag beside its label on the wall and in the export.'),
             before: function () { switchView('power'); },
             act: function (t) {
                 return t.click('#show-power-cable-tags').then(function () {
@@ -7076,7 +7210,7 @@
                 var w = wall();
                 if (!w || w.showPowerCableTags !== true) return null;
                 var has = w.powerCircuitCables && Object.keys(w.powerCircuitCables).length;
-                return has ? 'The 25 ft cable prints as a gold tag beside its circuit.' : 'Each circuit’s cable prints as a gold tag beside its label.';
+                return has ? _t('The 25 ft cable prints as a gold tag beside its circuit.') : _t('Each circuit’s cable prints as a gold tag beside its label.');
             }
         },
         // 2fers and 3fers, straight through (the owner's rulings,
@@ -7090,9 +7224,9 @@
         // fills the wall as custom runs (the same 3fers as automatic) and
         // re-deals two of them as 2fers with a sweep.
         powerColumns: {
-            target: '.power-flow-pattern-btn[data-pattern="tl-v"]', place: 'right', title: 'Circuits down the columns',
+            target: '.power-flow-pattern-btn[data-pattern="tl-v"]', place: 'right', title: _tk('Circuits down the columns'),
             avoid: ['.power-flow-pattern-btn[data-pattern="tl-v"]'],
-            body: 'Under Flow Pattern, press Top-left, vertical first, so each circuit runs down whole columns. A wall cabled across shares rows the same way; on this wall a row is too much load to share.',
+            body: _tk('Under {Flow Pattern}, press {Top-left, vertical first}, so each circuit runs down whole columns. A wall cabled across shares rows the same way; on this wall a row is too much load to share.'),
             before: function () { switchView('power'); },
             act: function (t) {
                 return t.click('.power-flow-pattern-btn[data-pattern="tl-v"]').then(function () {
@@ -7106,14 +7240,13 @@
                 if (!circuits.length) return null;
                 var cols = {};
                 (circuits[0].panels || []).forEach(function (p) { cols[p.col] = true; });
-                return circuits.length + ' circuits now run down the columns, '
-                    + Object.keys(cols).length + ' columns to a circuit.';
+                return _t('{n} circuits now run down the columns, {columns} columns to a circuit.', { n: circuits.length, columns: Object.keys(cols).length });
             }
         },
         splitters: {
-            target: '#power-splitters-enabled', place: 'right', title: 'Share runs through 3fers',
+            target: '#power-splitters-enabled', place: 'right', title: _tk('Share runs through 3fers'),
             avoid: ['#power-splitters-enabled', '#main-canvas'],
-            body: 'Turn on Share circuits via splitters and each column, or each row on a wall cabled across, becomes a run of its own, with neighbors sharing one circuit through a 2fer or 3fer while the load fits.',
+            body: _tk('Turn on {Share circuits via splitters} and each column, or each row on a wall cabled across, becomes a run of its own, with neighbors sharing one circuit through a 2fer or 3fer while the load fits.'),
             before: function () { switchView('power'); },
             act: function (t) {
                 return t.click('#power-splitters-enabled').then(function () {
@@ -7127,9 +7260,8 @@
                 if (shared.some(function (s) { return s.over; })) return null;
                 var load = A().shareLoad(w, shared[0].runIds);
                 var cap = A().circuitCapacity(w);
-                return shared.length + ' circuits, each a ' + shared[0].ways + 'fer of ' + shared[0].ways + ' column runs: '
-                    + load.amps.toFixed(1) + ' A against ' + (+load.cap.toFixed(1)) + ' A usable on a '
-                    + (+cap.breakerA.toFixed(1)) + ' A breaker.';
+                return _t('{n} circuits, each a {ways}fer of {ways} column runs: {amps} A against {usable} A usable on a {breaker} A breaker.',
+                    { n: shared.length, ways: shared[0].ways, amps: load.amps.toFixed(1), usable: +load.cap.toFixed(1), breaker: +cap.breakerA.toFixed(1) });
             }
         },
         // A take-over in automatic mode (canvas.js Alt+click): the shared
@@ -7137,9 +7269,9 @@
         // the drawn path, so it still draws, tags and counts as a 3fer.
         takeOver: {
             since: '1.5.3',
-            target: '#main-canvas', place: 'top', title: 'Take over a 3fer',
+            target: '#main-canvas', place: 'top', title: _tk('Take over a 3fer'),
             avoid: [function () { var w = wall(); return w ? T.cabinetPoint(w, { circuit: 1, mid: true, raw: true }) : null; }],
-            body: 'Hold Alt and click a circuit to take it over and redraw it by hand. A 3fer you take over keeps its three runs, so it stays a 3fer.',
+            body: _tk('Hold Alt and click a circuit to take it over and redraw it by hand. A 3fer you take over keeps its three runs, so it stays a 3fer.'),
             before: function () { switchView('power'); },
             act: function (t) {
                 var w = wall();
@@ -7173,7 +7305,7 @@
                 var runs = c ? (c.runIds || []).length : 0;
                 var shared = sharedCircuits(w).find(function (s) { return s.num === mem.num; });
                 if (runs < 2 || !shared || shared.ways !== runs) return null;
-                return 'Circuit ' + mem.num + ' is now drawn by hand and is still a ' + runs + 'fer of ' + runs + ' runs.';
+                return _t('Circuit {num} is now drawn by hand and is still a {runs}fer of {runs} runs.', { num: mem.num, runs: runs });
             },
             after: function () {
                 var a = A();
@@ -7185,8 +7317,8 @@
         // included, is wiped in the toggle's one history entry.
         customPower: {
             since: '1.5.3',
-            target: '#power-custom-toggle', place: 'right', title: 'Custom mode for power',
-            body: 'Custom mode hands you the runs: turn it on and the screen starts empty. Every circuit, take-over and typed circuit label is wiped.',
+            target: '#power-custom-toggle', place: 'right', title: _tk('Custom mode for power'),
+            body: _tk('Custom mode hands you the runs: turn it on and the screen starts empty. Every circuit, take-over and typed circuit label is wiped.'),
             before: function () { switchView('power'); },
             act: function (t) {
                 var w = wall();
@@ -7201,8 +7333,8 @@
                 var paths = w.powerCustomPaths || {};
                 var drawn = Object.keys(paths).filter(function (k) { return (paths[k] || []).length; }).length;
                 if (drawn || (w.powerCustomOverrides || []).length) return null;
-                return mem.taken ? 'Custom mode is on and nothing is drawn: the taken-over 3fer went with the rest.'
-                    : 'Custom mode is on and nothing is drawn yet.';
+                return mem.taken ? _t('Custom mode is on and nothing is drawn: the taken-over 3fer went with the rest.')
+                    : _t('Custom mode is on and nothing is drawn yet.');
             }
         },
         // The fill: drag across the wall (custom mode's own drag selects
@@ -7212,9 +7344,9 @@
         // circuit while the load fits.
         customDraw: {
             since: '1.5.3',
-            target: '.power-flow-pattern-btn[data-pattern="tl-v"]', place: 'right', title: 'Draw the circuits',
+            target: '.power-flow-pattern-btn[data-pattern="tl-v"]', place: 'right', title: _tk('Draw the circuits'),
             avoid: ['.power-flow-pattern-btn[data-pattern="tl-v"]', '#main-canvas'],
-            body: 'Drag across the cabinets, then press Top-left, vertical first. With sharing on you get what automatic mode makes: a run per column (or per row on a wall cabled across), neighbors sharing a 3fer while the load fits.',
+            body: _tk('Drag across the cabinets, then press {Top-left, vertical first}. With sharing on you get what automatic mode makes: a run per column (or per row on a wall cabled across), neighbors sharing a 3fer while the load fits.'),
             before: function () { switchView('power'); },
             act: function (t) {
                 var w = wall();
@@ -7250,8 +7382,8 @@
                 var shared = sharedCircuits(w);
                 if (!shared.length || shared.some(function (s) { return s.over; })) return null;
                 var runs = A().screenCircuits(w).reduce(function (n, c) { return n + ((c.runIds || []).length || 1); }, 0);
-                return runs + ' column runs drawn by hand, shared as '
-                    + A()._nferSizesLabel(shared.map(function (s) { return s.ways; })) + ', the same as automatic mode.';
+                return _t('{n} column runs drawn by hand, shared as {sizes}, the same as automatic mode.',
+                    { n: runs, sizes: A()._nferSizesLabel(shared.map(function (s) { return s.ways; })) });
             },
             // The fill leaves the selection standing (a person may press
             // another pattern); the app's own Esc drops it. Dropped here on
@@ -7273,10 +7405,10 @@
         // together stay on circuits of their own.
         sweepShare: {
             since: '1.5.3',
-            target: '#main-canvas', place: 'top', title: '2fer the runs you pick',
+            target: '#main-canvas', place: 'top', title: _tk('2fer the runs you pick'),
             avoid: [function () { var w = wall(); return w ? T.cabinetPoint(w, { circuit: 0, mid: true, raw: true }) : null; },
                     function () { var w = wall(); return w ? T.cabinetPoint(w, { circuit: 1, mid: true, raw: true }) : null; }],
-            body: 'Hold Alt and drag across circuits to pick them, then right-click and pick 2fer them. It works in either mode and across a group, and runs that do not fit together stay plain.',
+            body: _tk('Hold Alt and drag across circuits to pick them, then right-click and pick 2fer them. It works in either mode and across a group, and runs that do not fit together stay plain.'),
             before: function () { switchView('power'); },
             act: function (t) {
                 var w = wall();
@@ -7306,7 +7438,7 @@
                 }).then(function () {
                     var item = $('#context-menu [data-action="hw-batch-n0"]');
                     t.mem.label = item ? item.textContent.trim() : '';
-                    if (!/^\D*2/.test(t.mem.label)) throw new Error('the menu offers no 2fer them');
+                    if (!/^2fer them/.test(inEnglish(t.mem.label))) throw new Error('the menu offers no 2fer them');
                     return t.pickMenu('hw-batch-n0');
                 }).then(function () {
                     return t.wait(function () {
@@ -7320,14 +7452,14 @@
                 var pairs = shared.filter(function (s) { return s.ways === 2; });
                 if (!pairs.length || shared.some(function (s) { return s.over; })) return null;
                 var ids = pairs.reduce(function (all, s) { return all.concat(s.runIds); }, []);
-                return (mem.label || '2fer them') + ': runs ' + Math.min.apply(null, ids) + ' to ' + Math.max.apply(null, ids)
-                    + ' now share in pairs, each within its amps.';
+                return _t('{item}: runs {first} to {last} now share in pairs, each within its amps.',
+                    { item: mem.label || '2fer', first: Math.min.apply(null, ids), last: Math.max.apply(null, ids) });
             }
         },
         balance: {
             target: function () { var d = distro(); return d ? '[data-lrd-field="distro-balance-' + d.id + '"]' : '#hardware-dock-body .hw-dock-btn'; },
-            place: 'top', title: 'Balance the legs',
-            body: 'A 3-phase distro carries live leg meters. Balance proposes which breakers a short multi should land on; nothing moves until Apply.',
+            place: 'top', title: _tk('Balance the legs'),
+            body: _tk('A 3-phase distro carries live leg meters. {Balance} proposes which breakers a short multi should land on; nothing moves until {Apply}.'),
             before: function () { switchView('power'); },
             act: function (t) {
                 var d = distro();
@@ -7347,7 +7479,8 @@
             },
             check: function (mem) {
                 if (!mem.opened) return null;
-                return mem.apply ? 'Balance moved the short multi onto evener breakers.' : 'Balance opened; nothing to move on this distro yet, so it closed.';
+                return mem.apply ? _t('{Balance} moved the short multi onto evener breakers.')
+                    : _t('{Balance} opened; nothing to move on this distro yet, so it closed.');
             },
             after: function () { var m = $('#balance-modal'); if (m) m.remove(); }
         },
@@ -7364,11 +7497,11 @@
         distroNeutral: {
             since: '1.7.0',
             target: function () { var d = distro(); return d ? '[data-hwpop="distro-' + d.id + '"]' : '#hardware-dock-body .hw-dock-gear'; },
-            place: 'top', title: 'The neutral',
+            place: 'top', title: _tk('The neutral'),
             window: distroGearWindow,
             avoid: [function () { var d = distro(); return d ? '[data-lrd-field="distro-neutral-' + d.id + '"]' : null; },
                     function () { var d = distro(); return d ? '[data-lrd-neutral="' + d.id + '"]' : null; }],
-            body: 'On 120V here, N on the LEGS line is the neutral&rsquo;s current: LED supplies add harmonics even legs cannot cancel. Set a 100% or 200% neutral behind the &#9881;; past it, the Power tab warns.',
+            body: _tk('On 120V here, N on the {LEGS} line is the neutral&rsquo;s current: LED supplies add harmonics even legs cannot cancel. Set a 100% or 200% neutral behind the &#9881;; past it, the {Power} tab warns.'),
             before: function () {
                 switchView('power'); closePopover();
                 var a = A(), w = wall(), d = distro();
@@ -7410,10 +7543,10 @@
                     if (!$(sel)) throw new Error('the distro has no Neutral setting');
                     return t.select(sel, '200');
                 }).then(function () {
-                    return t.wait(function () { var q = distro(); return q && q.neutral200 && /^\d/.test(reads()); });
+                    return t.wait(function () { var q = distro(); return q && q.neutral200 && /^\d/.test(inEnglish(reads())); });
                 }).then(function (on) {
                     if (!on) throw new Error('the distro did not take a 200% neutral');
-                    t.mem.at200 = reads();
+                    t.mem.at200 = inEnglish(reads());
                     return t.pause(PACE.acted);
                 }).then(function () {
                     // The popover was rebuilt with the change; the select is
@@ -7422,16 +7555,16 @@
                 }).then(function () {
                     return t.wait(function () { var q = distro(); return q && !q.neutral200; });
                 }).then(function () {
-                    t.mem.at100 = reads();
+                    t.mem.at100 = inEnglish(reads());
                     return t.pause(PACE.rest);
                 });
             },
             check: function (mem) {
                 var d = distro();
                 if (!d || d.neutral200 || !mem.at200 || !mem.at100 || !(mem.amps > 0)) return null;
-                return 'On 120V the neutral carries about ' + Math.round(mem.amps) + ' A with the LED supplies’ harmonics'
-                    + (mem.chip ? ' (' + mem.chip + ' on the LEGS line)' : '') + '. A 200% neutral is rated '
-                    + mem.at200.split(',')[0] + '; back at 100%, ' + mem.at100.split(',')[0] + '.';
+                var v = { amps: Math.round(mem.amps), chip: mem.chip, wide: mem.at200.split(',')[0], plain: mem.at100.split(',')[0] };
+                return mem.chip ? _t('On 120V the neutral carries about {amps} A with the LED supplies’ harmonics ({chip} on the {LEGS} line). A 200% neutral is rated {wide}; back at 100%, {plain}.', v)
+                    : _t('On 120V the neutral carries about {amps} A with the LED supplies’ harmonics. A 200% neutral is rated {wide}; back at 100%, {plain}.', v);
             },
             after: function () {
                 closePopover();
@@ -7460,20 +7593,20 @@
         // checkbox (riggingSheet) with the exports.
         riggingTab: {
             since: '1.7.0',
-            target: '.view-tab[data-mode="rigging"]', place: 'bottom', title: 'The Header/Footer tab',
-            body: 'Header/Footer sits right of Power. Its panel on the left builds the header bars (above the wall) and footer bars (below it) for each screen.',
+            target: '.view-tab[data-mode="rigging"]', place: 'bottom', title: _tk('The Header/Footer tab'),
+            body: _tk('{Header/Footer} sits right of {Power}. Its panel on the left builds the header bars (above the wall) and footer bars (below it) for each screen.'),
             before: function () { switchView('power'); },
             act: function (t) {
                 return t.click('.view-tab[data-mode="rigging"]').then(function () { return t.pause(PACE.rest); });
             },
             check: function () {
-                return mode() === 'rigging' ? 'Header/Footer: the wall stands in its Show Look place, with no bars yet.' : null;
+                return mode() === 'rigging' ? _t('{Header/Footer}: the wall stands in its {Show Look} place, with no bars yet.') : null;
             }
         },
         riggingSizes: {
             since: '1.7.0',
-            target: '#rigging-size-picker', place: 'right', title: 'Pick the bar sizes',
-            body: 'Light the bar sizes you have; the + opens 3 to 6 and a box for any other size. Say the truck holds only doubles and triples: switch the single off, open the + and light the 3.',
+            target: '#rigging-size-picker', place: 'right', title: _tk('Pick the bar sizes'),
+            body: _tk('Light the bar sizes you have; the + opens 3 to 6 and a box for any other size. Say the truck holds only doubles and triples: switch the single off, open the + and light the 3.'),
             before: function () {
                 switchView('rigging');
                 var w = wall();
@@ -7495,13 +7628,13 @@
             check: function () {
                 var w = wall();
                 var s = w && w.riggingSizes;
-                return s && s.join(',') === '2,3' ? 'Lit: the double and the triple. Auto will use only these.' : null;
+                return s && s.join(',') === '2,3' ? _t('Lit: the double and the triple. {Auto} will use only these.') : null;
             }
         },
         riggingAuto: {
             since: '1.7.0',
-            target: '#rigging-tool-picker', place: 'right', title: 'Auto',
-            body: 'Auto fits the fewest bars of the lit sizes across the screen, mirrored when it can be, with no extra singles, and picking it again lays them again. Select All Screens lines up every screen so one Auto does the lot.',
+            target: '#rigging-tool-picker', place: 'right', title: _tk('Auto'),
+            body: _tk('{Auto} fits the fewest bars of the lit sizes across the screen, mirrored when it can be, with no extra singles, and picking it again lays them again. {Select All Screens} lines up every screen so one {Auto} does the lot.'),
             before: function () { switchView('rigging'); },
             act: function (t) {
                 return t.click('.rigging-tool-btn[data-tool="auto"]').then(function () {
@@ -7513,14 +7646,14 @@
                 var bars = (w && w.riggingBars) || [];
                 var sum = bars.reduce(function (a, b) { return a + b; }, 0);
                 return bars.length && sum === w.columns
-                    ? 'DEMO WALL: ' + bars.join(' + ') + ' across ' + w.columns + ' panels, the same bars either side of the middle.' : null;
+                    ? _t('DEMO WALL: {bars} across {n} panels, the same bars either side of the middle.', { bars: bars.join(' + '), n: w.columns }) : null;
             }
         },
         riggingDrag: {
             since: '1.7.0',
-            target: '#main-canvas', place: 'top', title: 'Drag a header bar',
+            target: '#main-canvas', place: 'top', title: _tk('Drag a header bar'),
             avoid: [function () { return barPoint(0); }, function () { return barPoint(1); }],
-            body: 'Drag the edge between two header bars and one takes a panel from the other. Drag a bar&rsquo;s middle to move it past its neighbor, and undo steps either back.',
+            body: _tk('Drag the edge between two header bars and one takes a panel from the other. Drag a bar&rsquo;s middle to move it past its neighbor, and undo steps either back.'),
             before: function () { switchView('rigging'); },
             act: function (t) {
                 var from = barEdgePoint(0);
@@ -7552,14 +7685,14 @@
                 var w = wall();
                 var now = w && w.riggingBars ? w.riggingBars.join(',') : '';
                 return mem.before && now && now !== mem.before
-                    ? 'The bars read ' + now.split(',').join(' + ') + ' now; they were ' + mem.before.split(',').join(' + ') + '.' : null;
+                    ? _t('The bars read {now} now; they were {before}.', { now: now.split(',').join(' + '), before: mem.before.split(',').join(' + ') }) : null;
             }
         },
         riggingCustom: {
             since: '1.7.0',
-            target: '#rigging-tool-picker', place: 'right', title: 'Lay bars by hand',
+            target: '#rigging-tool-picker', place: 'right', title: _tk('Lay bars by hand'),
             avoid: [function () { return barEdgePanelPoint(0); }, function () { return barEdgePanelPoint(5); }],
-            body: 'Custom lays one size at a time: pick it, then click in the bar strip outside the wall to drop a bar or drag along it to lay a row. Gaps are fine, and a clicked bar goes with Delete.',
+            body: _tk('{Custom} lays one size at a time: pick it, then click in the bar strip outside the wall to drop a bar or drag along it to lay a row. Gaps are fine, and a clicked bar goes with Delete.'),
             before: function () {
                 switchView('rigging');
                 var w = wall();
@@ -7597,13 +7730,14 @@
             check: function (mem) {
                 var now = headerBars();
                 return mem.before && now === '2,2,2,3,3'
-                    ? 'Three doubles laid along panels 1 to 6 took the place of ' + mem.before.split(',').slice(0, 2).join(' + ') + ': ' + now.split(',').join(' + ') + '.' : null;
+                    ? _t('Three doubles laid along panels 1 to 6 took the place of {before}: {now}.',
+                        { before: mem.before.split(',').slice(0, 2).join(' + '), now: now.split(',').join(' + ') }) : null;
             }
         },
         riggingSide: {
             since: '1.7.0',
-            target: '#rigging-mode-picker', place: 'right', title: 'Header or footer',
-            body: 'A screen carries bars on one side. Footer moves them under the wall as they are and Header brings them back; a group switches together, its bars one row along the group&rsquo;s outer edge.',
+            target: '#rigging-mode-picker', place: 'right', title: _tk('Header or footer'),
+            body: _tk('A screen carries bars on one side. {Footer} moves them under the wall as they are and {Header} brings them back; a group switches together, its bars one row along the group&rsquo;s outer edge.'),
             before: function () {
                 switchView('rigging');
                 var w = wall();
@@ -7631,13 +7765,13 @@
                 var w = wall();
                 var foot = w && Array.isArray(w.riggingFooterBars) ? w.riggingFooterBars.length : 0;
                 return mem.under && mem.before && headerBars() === mem.before && !foot
-                    ? 'Footer took ' + mem.before.split(',').join(' + ') + ' under the wall; Header brought the same bars back up.' : null;
+                    ? _t('{Footer} took {bars} under the wall; {Header} brought the same bars back up.', { bars: mem.before.split(',').join(' + ') }) : null;
             }
         },
         riggingTotals: {
             since: '1.7.0',
-            target: '#rigging-total-count', place: 'right', title: 'Total header bars',
-            body: 'The box at the foot of the panel counts the header bars on every shown screen by size. The same counts go to the pull sheet.',
+            target: '#rigging-total-count', place: 'right', title: _tk('Total header bars'),
+            body: _tk('The box at the foot of the panel counts the header bars on every shown screen by size. The same counts go to the pull sheet.'),
             before: function () { switchView('rigging'); },
             act: function (t) {
                 var box = $('#rigging-total-count');
@@ -7647,7 +7781,7 @@
                 var n = $('#rigging-total-count');
                 var list = $('#rigging-total-breakdown');
                 return n && Number(n.textContent) > 0
-                    ? n.textContent + ' header bars in the show: ' + String((list && list.textContent) || '').replace(/\n/g, ', ') + '.' : null;
+                    ? _t('{n} header bars in the show: {list}.', { n: n.textContent, list: String((list && list.textContent) || '').replace(/\n/g, ', ') }) : null;
             }
         },
         // A panel's curve lock positions (1.7.0, app-curve.js): the only
@@ -7656,8 +7790,8 @@
         // next step curves the wall with them.
         riggingCurveLocks: {
             since: '1.7.0',
-            target: '#rigging-curve-locks', place: 'right', title: 'Lock positions',
-            body: 'The Curve lays only the angles a panel\'s curve locks set at. Edit sets them for every screen of this panel in the show; the panel library fills them in where it knows them.',
+            target: '#rigging-curve-locks', place: 'right', title: _tk('Lock positions'),
+            body: _tk('The {Curve} lays only the angles a panel\'s curve locks set at. {Edit} sets them for every screen of this panel in the show; the panel library fills them in where it knows them.'),
             before: function () {
                 switchView('rigging');
                 var w = wall();
@@ -7680,9 +7814,9 @@
                 var w = wall();
                 var locks = w && A().curveLocksOf(w);
                 return locks && locks.source === 'user' && (locks.list || []).join(',') === '-7.5,-5,0,5,7.5'
-                    ? (w.name || 'The wall') + '\'s panel locks at ' + Array.prototype.map.call(
+                    ? _t("{screen}'s panel locks at {angles}, set by you.", { screen: w.name || _t('The wall'), angles: Array.prototype.map.call(
                         document.querySelectorAll('#rigging-curve-lock-chips [data-lock]'),
-                        function (c) { return c.textContent; }).join(', ') + ', set by you.' : null;
+                        function (c) { return c.textContent; }).join(', ') }) : null;
             }
         },
         // A bend on one seam (1.8.0, app-bends.js): Add angle, a click on the
@@ -7691,9 +7825,9 @@
         // again, so the Curve step finds the wall flat.
         riggingBend: {
             since: '1.8.0',
-            target: '#rigging-bends', place: 'right', title: 'Bend one seam',
+            target: '#rigging-bends', place: 'right', title: _tk('Bend one seam'),
             avoid: [function () { return bendSeamPoint(6); }],
-            body: 'Press Add angle, click a seam on the wall and pick a lock position. The bars move so two meet there, and the angle shows on the drawing and in the binder.',
+            body: _tk('Press {Add angle}, click a seam on the wall and pick a lock position. The bars move so two meet there, and the angle shows on the drawing and in the binder.'),
             before: function () {
                 switchView('rigging');
                 var w = wall();
@@ -7735,7 +7869,7 @@
             check: function (mem) {
                 var w = wall();
                 return w && mem.said && !Object.keys(A().riggingBendsOf(w)).length
-                    ? mem.said + ', after panel 6 of ' + (w.name || 'the wall') + '. × took it off and the wall is flat again.' : null;
+                    ? _t('{bend}, after panel 6 of {screen}. × took it off and the wall is flat again.', { bend: mem.said, screen: w.name || _t('the wall') }) : null;
             }
         },
         // The Header/Footer tab's Curve (1.7.0, app-curve.js): checked, the
@@ -7757,8 +7891,8 @@
         // what was built off the tab itself.
         riggingCurve: {
             since: '1.7.0',
-            target: '#rigging-curve', place: 'right', title: 'Curve a wall',
-            body: 'Turn on Curve this wall, pick Concave or Convex, type how much and pick where the build starts. The card says how to lock each joint; drag the red dot on the plan to start anywhere.',
+            target: '#rigging-curve', place: 'right', title: _tk('Curve a wall'),
+            body: _tk('Turn on {Curve this wall}, pick {Concave} or {Convex}, type how much and pick where the build starts. The card says how to lock each joint; drag the red dot on the plan to start anywhere.'),
             before: function () {
                 switchView('rigging');
                 var w = wall();
@@ -7799,8 +7933,8 @@
                 var head = $('#rigging-curve-head');
                 var sweep = sweepShown();
                 if (!w || !c.on || !headerBars() || !sweep || !curveTabClean()) return null;
-                return 'DEMO WALL asked for ' + c.value + '% of a circle and builds ' + sweep + ' on '
-                    + headerBars().split(',').join(' + ') + ': ' + ((head && head.textContent) || '') + '.';
+                return _t('DEMO WALL asked for {n}% of a circle and builds {curve} on {bars}: {how}.',
+                    { n: c.value, curve: sweep, bars: headerBars().split(',').join(' + '), how: (head && head.textContent) || '' });
             }
         },
         // The Header/Footer tab's Corners (1.7.0, app-corners.js): Add
@@ -7816,8 +7950,8 @@
         // as it was.
         riggingCorner: {
             since: '1.7.0',
-            target: '#rigging-corners', place: 'right', title: 'Bend a corner',
-            body: 'Add corner folds the screen 90 degrees, on a seam or down a panel&rsquo;s middle, and the side where the build starts stays put in 3D. Every corner is 90&deg;, so use Add angle or the Curve for a gentler one.',
+            target: '#rigging-corners', place: 'right', title: _tk('Bend a corner'),
+            body: _tk('{Add corner} folds the screen 90 degrees, on a seam or down a panel&rsquo;s middle, and the side where the build starts stays put in {3D}. Every corner is 90&deg;, so use {Add angle} or the {Curve} for a gentler one.'),
             before: function () {
                 switchView('rigging');
                 var w = wall();
@@ -7845,10 +7979,10 @@
                 if (c.length !== 1 || c[0].at !== mem.at || c[0].angle !== 90 || c[0].side !== 'interior') return null;
                 if (sides.length !== 2 || !curveTabClean()) return null;
                 var at = c[0].at;
-                var where = Number.isInteger(at) ? 'down the middle of panel ' + at
-                    : 'on the seam between panels ' + (at - 0.5) + ' and ' + (at + 0.5);
-                return (w.name || 'The wall') + ' folds 90° Interior ' + where + '. Each side curves as its own wall: '
-                    + sideSweepsSaid(sides) + '.';
+                var v = { screen: w.name || _t('The wall'), panel: at, a: at - 0.5, b: at + 0.5, sides: sideSweepsSaid(sides) };
+                return Number.isInteger(at)
+                    ? _t('{screen} folds 90° {Interior} down the middle of panel {panel}. Each side curves as its own wall: {sides}.', v)
+                    : _t('{screen} folds 90° {Interior} on the seam between panels {a} and {b}. Each side curves as its own wall: {sides}.', v);
             }
         },
         // Bars split at a corner (1.7.0): Auto lays the corner's own Header
@@ -7860,8 +7994,8 @@
         // and on again here, and its second laying landed after the note).
         riggingCornerBars: {
             since: '1.7.0',
-            target: '#rigging-total-count', place: 'right', title: 'Corner bars',
-            body: 'Auto splits the bars at a corner: a Header Bar, Corner (1 panel), or (2 panel) on a seam, covers the panels touching it and bars fill each side. With the Curve on, each side curves as its own wall up to the fold.',
+            target: '#rigging-total-count', place: 'right', title: _tk('Corner bars'),
+            body: _tk('{Auto} splits the bars at a corner: a {Header Bar, Corner} (1 panel), or (2 panel) on a seam, covers the panels touching it and bars fill each side. With the {Curve} on, each side curves as its own wall up to the fold.'),
             before: function () {
                 switchView('rigging');
                 var w = wall();
@@ -7904,14 +8038,14 @@
                 if (laid.length !== 1 || !part || !bars || totals.indexOf(RiggingMath.cornerWord(laid[0].size) + ': 1') < 0) return null;
                 if (sides.length !== 2 || !curveTabClean()) return null;
                 var said = sideSweepsSaid(sides);
-                return 'Auto split DEMO WALL at its corner: ' + bars.split(',').join(' + ') + ' and a ' + part + '. The totals read ' + totals
-                    + ', and ' + said + '.';
+                return _t('{Auto} split DEMO WALL at its corner: {bars} and a {corner}. The totals read {totals}, and {sides}.',
+                    { bars: bars.split(',').join(' + '), corner: part, totals: totals, sides: said });
             }
         },
         riggingCornerSide: {
             since: '1.7.0',
-            target: '#rigging-corners', place: 'right', title: 'Interior or Exterior',
-            body: 'Interior folds the two sides 90&deg; toward the audience, Exterior away from them. The &times; takes the corner off and the screen is one wall again.',
+            target: '#rigging-corners', place: 'right', title: _tk('Interior or Exterior'),
+            body: _tk('{Interior} folds the two sides 90&deg; toward the audience, {Exterior} away from them. The &times; takes the corner off and the screen is one wall again.'),
             before: function () {
                 switchView('rigging');
                 var w = wall();
@@ -7944,7 +8078,7 @@
                 var c = (w && w.riggingCorners) || [];
                 var sweep = sweepShown();
                 return mem.out && !c.length && sweep && curveTabClean()
-                    ? 'Exterior turned the fold away from the audience; × took it off and DEMO WALL is one wall again, curved ' + sweep + '.' : null;
+                    ? _t('{Exterior} turned the fold away from the audience; × took it off and DEMO WALL is one wall again, curved {curve}.', { curve: sweep }) : null;
             }
         },
         // A grouped wall curves as one (1.7.0, owner's report 2026-11-16:
@@ -7961,8 +8095,8 @@
         // no later run.
         groupCurve: {
             since: '1.7.0',
-            target: '#rigging-curve', place: 'right', title: 'Curve a group',
-            body: 'A group whose screens stand together, side by side or stacked, curves as one wall. Turn on Curve this wall on any of its screens: one curve runs across them all and the seams bend like any joint.',
+            target: '#rigging-curve', place: 'right', title: _tk('Curve a group'),
+            body: _tk('A group whose screens stand together, side by side or stacked, curves as one wall. Turn on {Curve this wall} on any of its screens: one curve runs across them all and the seams bend like any joint.'),
             before: function () { closePrefs(); hideMenus(); closePopover(); switchView('rigging'); },
             act: function (t) {
                 var a = A(), w = wall();
@@ -8037,8 +8171,8 @@
                 var head = $('#rigging-curve-head');
                 var sweep = sweepShown();
                 if (!g || !sweep || !curveTabCleanFor(ls[1])) return null;
-                return g.name + ' curves as one wall across its three screens, ' + sweep + ': '
-                    + ((head && head.textContent) || '') + '.';
+                return _t('{group} curves as one wall across its three screens, {curve}: {how}.',
+                    { group: g.name, curve: sweep, how: (head && head.textContent) || '' });
             }
         },
         // Custom on a curve (owner, 2026-11-18: "i need to be able to do
@@ -8049,8 +8183,8 @@
         // across it, the angle the panel's largest it does not have now.
         curveCustom: {
             since: '1.7.0',
-            target: '#rigging-curve-result', place: 'right', title: 'Curve by hand',
-            body: 'With the Curve on, lay bars in Custom or click a joint on the strip to set its angle, and the Curve fits the rest. What you set shows in blue, and Undo mine hands it back.',
+            target: '#rigging-curve-result', place: 'right', title: _tk('Curve by hand'),
+            body: _tk('With the {Curve} on, lay bars in {Custom} or click a joint on the strip to set its angle, and the {Curve} fits the rest. What you set shows in blue, and {Undo mine} hands it back.'),
             before: function () {
                 closePrefs(); hideMenus(); closePopover(); switchView('rigging');
                 var m = curveMiddle();
@@ -8107,8 +8241,8 @@
                 if (!mem || mem.j == null || !hand || hand[String(mem.j)] !== mem.angle) return null;
                 if (!$('#rigging-curve-sheet [data-hand-angle="' + mem.j + '"]')) return null;
                 var g = a.getGroupOfLayer(w);
-                return 'The joint after panel ' + (mem.j + 1) + ' of ' + ((g && g.name) || 'the group') + ' is set by hand to '
-                    + Math.abs(mem.angle) + ' degrees, drawn in blue, and the Curve fits the other joints around it.';
+                return _t('The joint after panel {panel} of {group} is set by hand to {angle} degrees, drawn in blue, and the {Curve} fits the other joints around it.',
+                    { panel: mem.j + 1, group: (g && g.name) || _t('the group'), angle: Math.abs(mem.angle) });
             }
         },
         // A corner on the seam between two screens of a group (1.7.1, the
@@ -8121,8 +8255,8 @@
         // its guide closes after it.
         groupSeamCorner: {
             since: '1.7.1',
-            target: '#rigging-corners', place: 'right', title: 'A corner between two screens',
-            body: 'Two screens of a group standing side by side take a corner on the seam between them. Add corner on the left one, then pick Seam with the screen beside it in the list.',
+            target: '#rigging-corners', place: 'right', title: _tk('A corner between two screens'),
+            body: _tk('Two screens of a group standing side by side take a corner on the seam between them. {Add corner} on the left one, then pick Seam with the screen beside it in the list.'),
             before: function () {
                 closePrefs(); hideMenus(); closePopover(); switchView('rigging');
                 var l = curveLeft();
@@ -8162,9 +8296,9 @@
                 if (c.length !== 1 || !seam || c[0].side !== 'interior' || laid.length !== 1 || !laid[0].seam) return null;
                 var row = $('#rigging-corner-list [data-corner-at]');
                 var shown = row && row.options[row.selectedIndex] ? row.options[row.selectedIndex].textContent : '';
-                if (shown !== 'Seam with ' + seam.partner.name) return null;
-                return l.name + ' and ' + seam.partner.name + ' fold 90° Interior on the seam between them, and one '
-                    + RiggingMath.cornerName(laid[0].size, a.riggingSideOf(l)) + ' runs across it.';
+                if (inEnglish(shown) !== 'Seam with ' + seam.partner.name) return null;
+                return _t('{left} and {right} fold 90° {Interior} on the seam between them, and one {corner} runs across it.',
+                    { left: l.name, right: seam.partner.name, corner: RiggingMath.cornerName(laid[0].size, a.riggingSideOf(l)) });
             }
         },
         // Services (1.5.3, app-services.js): the house power several
@@ -8172,8 +8306,8 @@
         // drags the distro's header bar onto it.
         addService: {
             since: '1.5.3',
-            target: '#power-service-add', place: 'top', title: 'Add a service',
-            body: 'Add service puts a Service card above the distros: the house power they draw from. It starts at 400 A per leg, and its rating and system sit behind its &#9881;.',
+            target: '#power-service-add', place: 'top', title: _tk('Add a service'),
+            body: _tk('{Add service} puts a {Service} card above the distros: the house power they draw from. It starts at 400 {A per leg}, and its rating and system sit behind its &#9881;.'),
             before: function () { switchView('power'); closePopover(); },
             act: function (t) {
                 return t.click('#power-service-add').then(function () {
@@ -8185,8 +8319,7 @@
             },
             check: function () {
                 var s = service();
-                return s && $('[data-lrd-service="' + s.id + '"]')
-                    ? A().serviceLabel(s) + ' is in the tray, feeding nothing yet.' : null;
+                return s && $('[data-lrd-service="' + s.id + '"]') ? _t('{service} is in the tray, feeding nothing yet.', { service: A().serviceLabel(s) }) : null;
             }
         },
         // The house size: a service starts at 400 A, and the gear's Rating
@@ -8194,9 +8327,9 @@
         serviceRating: {
             since: '1.5.3',
             target: function () { var s = service(); return s ? '[data-hwpop="service-' + s.id + '"]' : '#power-service-add'; },
-            place: 'top', title: 'Set the service size',
+            place: 'top', title: _tk('Set the service size'),
             avoid: [function () { var s = service(); return s ? '[data-lrd-field="service-rating-' + s.id + '"]' : null; }],
-            body: 'Open the service&rsquo;s &#9881; and type the house power into Rating, in amps per leg. Make this one 600 A, enough for a 400 A and a 200 A distro to share.',
+            body: _tk('Open the service&rsquo;s &#9881; and type the house power into {Rating}, in amps per leg. Make this one 600 A, enough for a 400 A and a 200 A distro to share.'),
             before: function () { switchView('power'); closePopover(); },
             act: function (t) {
                 var s = service();
@@ -8217,16 +8350,16 @@
             },
             check: function () {
                 var s = service();
-                return s && Number(s.ratingA) === 600 ? A().serviceLabel(s) + ' is the house power now.' : null;
+                return s && Number(s.ratingA) === 600 ? _t('{service} is the house power now.', { service: A().serviceLabel(s) }) : null;
             },
             after: function () { closePopover(); }
         },
         serviceDistro: {
             since: '1.5.3',
             target: function () { var d = distro(); return d ? '[data-lrd-distro="' + d.id + '"] > .hw-dock-head-row' : '[data-lrd-distro] > .hw-dock-head-row'; },
-            place: 'top', title: 'Put the distro on the service',
+            place: 'top', title: _tk('Put the distro on the service'),
             avoid: [function () { var s = service(); return s ? '[data-lrd-service="' + s.id + '"]' : null; }],
-            body: 'Drag the distro by the top of its card onto the Service card. The card adds up its distros&rsquo; leg loads against the service, held to 80% of its rating unless it is 100% rated.',
+            body: _tk('Drag the distro by the top of its card onto the {Service} card. The card adds up its distros&rsquo; leg loads against the service, held to 80% of its rating unless it is {100% rated}.'),
             before: function () { switchView('power'); closePopover(); },
             act: function (t) {
                 var d = distro(), s = service();
@@ -8245,8 +8378,8 @@
                 var d = distro(), s = service();
                 if (!d || !s || d.serviceId !== s.id) return null;
                 var u = $('[data-lrd-service="' + s.id + '"] .hw-dock-unit-use');
-                return (d.name || 'The distro') + ' is on ' + (s.name || 'the service')
-                    + (u ? ': its busiest leg reads ' + u.textContent.trim() + '.' : '.');
+                var v = { distro: d.name || _t('The distro'), service: s.name || _t('the service'), load: u ? u.textContent.trim() : '' };
+                return u ? _t('{distro} is on {service}: its busiest leg reads {load}.', v) : _t('{distro} is on {service}.', v);
             }
         },
         // The feeder (1.6.0, app-services.js _buildDistroFeederRow): the
@@ -8257,10 +8390,10 @@
         feederLength: {
             since: '1.6.0',
             target: function () { var d = distro(); return d ? '[data-hwpop="distro-' + d.id + '"]' : '#hardware-dock-body .hw-dock-gear'; },
-            place: 'top', title: 'The distro&rsquo;s power in',
+            place: 'top', title: _tk('The distro&rsquo;s power in'),
             avoid: [function () { var d = distro(); return d ? '[data-lrd-field="distro-feeder-ft-' + d.id + '"]' : null; },
                     function () { var d = distro(); return d ? '[data-lrd-field="distro-feeder-from-' + d.id + '"]' : null; }],
-            body: 'Open the distro&rsquo;s &#9881; and type its power in length. Beside it you pick where it&rsquo;s powered from: the service, or thru another distro, whose card then counts both loads against its own limit.',
+            body: _tk('Open the distro&rsquo;s &#9881; and type its power in length. Beside it you pick where it&rsquo;s powered from: the service, or thru another distro, whose card then counts both loads against its own limit.'),
             before: function () { switchView('power'); closePopover(); },
             act: function (t) {
                 var d = distro();
@@ -8288,14 +8421,14 @@
                 var d = distro(), a = A();
                 if (!d || !d.feeder || Number(d.feeder.ft) !== 150) return null;
                 var f = a.distroFeeder(d);
-                var from = f.from ? 'thru ' + (f.from.name || f.from.id)
-                    : 'from ' + (f.service ? f.service.name || 'the service' : 'the service');
                 // said once, lower case mid-sentence: "SL's power in: 150'",
                 // never "SL's power in: Power in 150'" (the binder's rule)
                 var text = String(lrdI18n.english(function () { return a.feederText(d, true); })).replace(/^Power in(?:,\s*|\s+)(?=\S)/, '')
                     .replace(/^(\S.*?) power in(?=,? |$)/, '$1');
-                return (d.name || 'The distro') + '\'s power in: ' + text + ', powered ' + from
-                    + '. The pull sheet lists it where the distro sits.';
+                var v = { distro: d.name || _t('The distro'), cable: text, other: f.from ? f.from.name || f.from.id : '',
+                    service: f.service && f.service.name ? f.service.name : _t('the service') };
+                return f.from ? _t("{distro}'s power in: {cable}, powered thru {other}. The pull sheet lists it where the distro sits.", v)
+                    : _t("{distro}'s power in: {cable}, powered from {service}. The pull sheet lists it where the distro sits.", v);
             },
             after: function () { closePopover(); }
         },
@@ -8309,10 +8442,10 @@
         distroPreset: {
             since: '1.5.0',
             target: function () { var d = distro(); return d ? '[data-hwpop="distro-' + d.id + '"]' : '#hardware-dock-body .hw-dock-gear'; },
-            place: 'top', title: 'Start from a preset',
+            place: 'top', title: _tk('Start from a preset'),
             window: distroGearWindow,
             avoid: [function () { var d = distro(); return d ? '[data-lrd-field="distro-preset-' + d.id + '"]' : null; }],
-            body: 'Start from a preset&hellip; sets System, Input, Rating and the output rows in one step. It fills in Type too, the name the pull sheet lists the distro by.',
+            body: _tk('{Start from a preset&hellip;} sets {System}, {Input}, {Rating} and the output rows in one step. It fills in {Type} too, the name the pull sheet lists the distro by.'),
             before: function () { switchView('power'); closePopover(); },
             act: function (t) {
                 var d = distro();
@@ -8321,7 +8454,7 @@
                     var sel = $('[data-lrd-field="distro-preset-' + d.id + '"]');
                     var opt = sel && Array.prototype.slice.call(sel.options).find(function (o) { return o.value === value; });
                     if (!opt) throw new Error('the preset is not on the list');
-                    t.mem.name = opt.textContent.trim();
+                    t.mem.name = inEnglish(opt.textContent);
                     return t.select(sel, value);
                 }).then(function () {
                     return t.wait(function () {
@@ -8338,20 +8471,21 @@
                 var d = distro(), a = A();
                 if (!d || !faceCount(d) || d.typeName !== mem.name) return null;
                 var rows = a.distroRows(d).map(function (r) { return r.count + ' × ' + a.distroConnector(r.connector).short; });
-                return (d.name || 'The distro') + ' now has ' + rows.join(' and ') + ' on its face, and its Type reads ' + d.typeName + '.';
+                return _t('{distro} now has {outputs} on its face, and its {Type} reads {type}.',
+                    { distro: d.name || _t('The distro'), outputs: andSaid(rows), type: d.typeName });
             },
             after: function () { closePopover(); }
         },
         distroRows: {
             since: '1.5.0',
             target: function () { var d = distro(); return d ? '[data-hwpop="distro-' + d.id + '"]' : '#hardware-dock-body .hw-dock-gear'; },
-            place: 'top', title: 'Output rows',
+            place: 'top', title: _tk('Output rows'),
             window: distroGearWindow,
             avoid: [function () {
                 var d = distro(), r = d ? socaRow(d) : null;
                 return r ? '[data-lrd-field="distro-row-count-' + d.id + '-' + r.id + '"]' : null;
             }],
-            body: 'Each output row is a connector and a count, and rows can mix on one distro. Make the Socapex row 6 and two more multis join the distro in the tray.',
+            body: _tk('Each output row is a connector and a count, and rows can mix on one distro. Make the Socapex row 6 and two more multis join the distro in the tray.'),
             before: function () { switchView('power'); closePopover(); },
             act: function (t) {
                 var d = distro();
@@ -8373,8 +8507,8 @@
                 var d = distro();
                 var row = d && A().distroRows(d).find(function (x) { return x.id === mem.row; });
                 if (!row || Number(row.count) !== 6 || !$('[data-hwdock="slot-' + d.id + '-6"]')) return null;
-                return 'The Socapex row reads 6: ' + (d.name || 'the distro') + ' 5 and 6 are new multis in the tray, '
-                    + faceCount(d) + ' outputs on its face in all.';
+                return _t('The Socapex row reads 6: {distro} 5 and 6 are new multis in the tray, {n} outputs on its face in all.',
+                    { distro: d.name || _t('the distro'), n: faceCount(d) });
             },
             after: function () { closePopover(); }
         },
@@ -8385,13 +8519,13 @@
         edisonType: {
             since: '1.7.0',
             target: function () { var d = distro(); return d ? '[data-hwpop="distro-' + d.id + '"]' : '#hardware-dock-body .hw-dock-gear'; },
-            place: 'top', title: 'Edison outputs: 5-15 or 5-20',
+            place: 'top', title: _tk('Edison outputs: 5-15 or 5-20'),
             window: distroGearWindow,
             avoid: [function () {
                 var d = distro(), r = d ? edisonRow(d) : null;
                 return r ? '[data-lrd-field="distro-row-edison-' + d.id + '-' + r.id + '"]' : null;
             }],
-            body: 'Each Edison row is 5-15 or 5-20, 12 A or 16 A continuous, and the screens on it pack to that. New rows start at 5-15; make this one 5-20.',
+            body: _tk('Each Edison row is 5-15 or 5-20, 12 A or 16 A continuous, and the screens on it pack to that. New rows start at 5-15; make this one 5-20.'),
             before: function () { switchView('power'); closePopover(); },
             act: function (t) {
                 var d = distro();
@@ -8414,13 +8548,13 @@
                 var d = distro();
                 var row = d && A().distroRows(d).find(function (x) { return x.id === mem.row; });
                 if (!row || row.edisonType !== '5-20') return null;
-                return (d.name || 'The distro') + '\'s ' + row.count + ' Edison outputs are 5-20 now: each circuit carries 16 A continuous.';
+                return _t("{distro}'s {n} Edison outputs are 5-20 now: each circuit carries 16 A continuous.", { distro: d.name || _t('The distro'), n: row.count });
             },
             after: function () { closePopover(); }
         },
         addBeach: {
-            target: '#beaches-panel .beaches-add', place: 'left', title: 'Beaches',
-            body: 'A beach is a position the show is pulled to. Add beach asks for a name; here it is filled in as Stage Left.',
+            target: '#beaches-panel .beaches-add', place: 'left', title: _tk('Beaches'),
+            body: _tk('A beach is a position the show is pulled to. {Add beach} asks for a name; here it is filled in as Stage Left.'),
             act: function (t) {
                 return t.hover('#beaches-panel .beaches-add').then(function (p) {
                     press(true); ripple(p.x, p.y);
@@ -8434,12 +8568,12 @@
             },
             check: function () {
                 var b = beach();
-                return b ? b.name + ' is the first beach; screens, distros and boxes can stand on it.' : null;
+                return b ? _t('{beach} is the first beach; screens, distros and boxes can stand on it.', { beach: b.name }) : null;
             }
         },
         screenBeach: {
-            target: '#layer-beach', place: 'right', title: 'The screen&rsquo;s beach',
-            body: 'Each screen picks its beach in Screen Info. The pull sheet groups by beach and the binder runs the screens in beach order.',
+            target: '#layer-beach', place: 'right', title: _tk('The screen&rsquo;s beach'),
+            body: _tk('Each screen picks its beach in {Screen Info}. The pull sheet groups by beach and the binder runs the screens in beach order.'),
             before: function () { switchView('pixel-map'); },
             act: function (t) {
                 var b = beach();
@@ -8449,12 +8583,12 @@
             },
             check: function () {
                 var w = wall(), b = beach();
-                return w && b && w.beachId === b.id ? 'DEMO WALL is pulled to ' + b.name + '.' : null;
+                return w && b && w.beachId === b.id ? _t('DEMO WALL is pulled to {beach}.', { beach: b.name }) : null;
             }
         },
         addScreen: {
-            target: '#layers-list .canvas-add-btn', place: 'left', title: 'A second screen',
-            body: 'Add opens the screen chooser. Here a second wall, matched to the first, is added beside it for you.',
+            target: '#layers-list .canvas-add-btn', place: 'left', title: _tk('A second screen'),
+            body: _tk('{Add} opens the screen chooser. Here a second wall, matched to the first, is added beside it for you.'),
             before: function () { switchView('pixel-map'); },
             act: function (t) {
                 var a = A(), w = wall();
@@ -8484,7 +8618,7 @@
                     return t.wait(function () { return wall2(); });
                 }).then(function () { return t.pause(PACE.rest); });
             },
-            check: function () { return wall2() ? 'DEMO WALL 2 stands beside the first: same size, same processing.' : null; }
+            check: function () { return wall2() ? _t('DEMO WALL 2 stands beside the first: same size, same processing.') : null; }
         },
         // "Put on beach" on the right-click menu (app-beaches.js
         // _prepareBeachMenu, 2026-09-15): every selected screen onto one
@@ -8500,11 +8634,11 @@
             target: function () { var w = wall(); return w ? layerRow(w) : '#layers-list'; },
             ring: [function () { var w = wall(); return w ? layerRow(w) : null; },
                    function () { var w2 = wall2(); return w2 ? layerRow(w2) : null; }],
-            place: 'left', title: 'Put screens on a beach together',
+            place: 'left', title: _tk('Put screens on a beach together'),
             avoid: [function () { var w = wall(); return w ? layerRow(w) : null; },
                     function () { var w2 = wall2(); return w2 ? layerRow(w2) : null; },
                     function () { var w2 = wall2(); return w2 ? T.cabinetPoint(w2, { index: 0 }) : null; }],
-            body: 'Select two screens: click one row, then ' + MOD_KEY + '-click the other. Right-click a selected screen on the wall and Put on beach lands them all on one beach in a single step.',
+            body: _tk('Select two screens: click one row, then {key}-click the other. Right-click a selected screen on the wall and {Put on beach} lands them all on one beach in a single step.'),
             before: function () { switchView('pixel-map'); frameWalls(); },
             act: function (t) {
                 var a = A(), w = wall(), w2 = wall2(), b = beach();
@@ -8550,7 +8684,7 @@
                 if (!sel || sel.size !== 2 || !sel.has(w.id) || !sel.has(w2.id)) return null;
                 var cnt = $('#beaches-panel .beach-row[data-beach-id="' + b.id + '"] .beach-count');
                 if (!cnt || cnt.textContent.trim() !== '2') return null;
-                return w.name + ' and ' + w2.name + ' stand on ' + b.name + ', both still selected; the Beaches panel counts 2.';
+                return _t('{one} and {two} stand on {beach}, both still selected; the {Beaches} panel counts 2.', { one: w.name, two: w2.name, beach: b.name });
             },
             after: function () { var sub = $('#beach-submenu'); if (sub) sub.style.display = ''; }
         },
@@ -8561,10 +8695,10 @@
         // screen) selects them the same way first.
         crossScreens: {
             since: '1.5.0',
-            target: '#main-canvas', place: 'top', title: 'Cabinets across screens',
+            target: '#main-canvas', place: 'top', title: _tk('Cabinets across screens'),
             avoid: [function () { var w = wall(); return w ? T.cabinetPoint(w, { index: cabinetIndex(w, 2, w.columns - 2), raw: true }) : null; },
                     function () { var w2 = wall2(); return w2 ? T.cabinetPoint(w2, { index: cabinetIndex(w2, 3, 1), raw: true }) : null; }],
-            body: 'With both screens selected, drag across them on the Pixel Map and you pick cabinets on each one. Set Blank or Set Half-tile then changes them all at once.',
+            body: _tk('With both screens selected, drag across them on the {Pixel Map} and you pick cabinets on each one. {Set Blank} or {Set Half-tile} then changes them all at once.'),
             before: function () { switchView('pixel-map'); frameWalls(); },
             act: function (t) {
                 var a = A(), w = wall(), w2 = wall2();
@@ -8605,14 +8739,14 @@
             check: function () {
                 var w = wall(), w2 = wall2(), by = pickedByScreen();
                 if (!w || !w2 || !by[w.id] || !by[w2.id]) return null;
-                return 'One drag picked ' + by[w.id] + ' cabinets on ' + w.name + ' and ' + by[w2.id] + ' on ' + w2.name + '.';
+                return _t('One drag picked {n} cabinets on {one} and {m} on {two}.', { n: by[w.id], one: w.name, m: by[w2.id], two: w2.name });
             },
             after: function () { var a = A(); if (a && a.clearPixelMapSelection) a.clearPixelMapSelection(); }
         },
         groupScreens: {
-            target: '#layers-list', place: 'left', title: 'Group the screens',
+            target: '#layers-list', place: 'left', title: _tk('Group the screens'),
             avoid: ['#layers-list'],
-            body: 'Select both screens (' + MOD_KEY + '-click the second), right-click and pick Group Screens. A group moves and routes as one wall.',
+            body: _tk('Select both screens ({key}-click the second), right-click and pick {Group Screens}. A group moves and routes as one wall.'),
             before: function () { switchView('pixel-map'); },
             act: function (t) {
                 var rows = function () { return $$('#layers-list .layer-item'); };
@@ -8632,7 +8766,7 @@
             },
             check: function () {
                 var g = (A().project.groups || [])[0];
-                return g ? g.name + ': two screens that move and route as one wall.' : null;
+                return g ? _t('{group}: two screens that move and route as one wall.', { group: g.name }) : null;
             }
         },
         // The Names switch is per group, per tab (2026-11-04): it acts on
@@ -8641,9 +8775,9 @@
         // on that tab alone. Other groups and the other tabs keep theirs.
         groupNames: {
             since: '1.6.0',
-            target: '#name-display-row-pixel-map', place: 'right', title: 'Name each group',
+            target: '#name-display-row-pixel-map', place: 'right', title: _tk('Name each group'),
             avoid: ['#name-display-row-pixel-map'],
-            body: 'Names sets how the selected group is named on this tab: Screens, Group or Both. Each group keeps its own choice on every tab.',
+            body: _tk('{Names} sets how the selected group is named on this tab: {Screens}, {Group} or {Both}. Each group keeps its own choice on every tab.'),
             before: function () {
                 closePrefs(); hideMenus(); closePopover(); switchView('pixel-map');
                 var a = A(), w = wall();
@@ -8673,7 +8807,7 @@
             check: function (mem) {
                 var a = A(), g = mem && a.resolveGroup(mem.group);
                 if (!g || a.groupNameDisplayFor('pixel-map', g) !== 'screens') return null;
-                return g.name + ' now names each screen on Pixel Map; the other tabs and groups keep their own.';
+                return _t('{group} now names each screen on {Pixel Map}; the other tabs and groups keep their own.', { group: g.name });
             }
         },
         // A group's row drags like a screen's (1.7.0, owner's report: a
@@ -8683,9 +8817,9 @@
         // so the steps after this one find the show as it was.
         groupDrag: {
             since: '1.7.0',
-            target: '#layers-list', place: 'left', title: 'Drag a group',
+            target: '#layers-list', place: 'left', title: _tk('Drag a group'),
             avoid: ['#layers-list', '#btn-add-canvas'],
-            body: 'Drag a group\'s row onto another canvas to move the whole wall there, or up and down the list to change its order. Here it goes to a new canvas and back.',
+            body: _tk('Drag a group\'s row onto another canvas to move the whole wall there, or up and down the list to change its order. Here it goes to a new canvas and back.'),
             before: function () { closePrefs(); hideMenus(); closePopover(); switchView('pixel-map'); },
             act: function (t) {
                 var a = A();
@@ -8743,7 +8877,7 @@
                 var ms = a.getGroupMembers(g);
                 if (ms.length < 2 || !ms.every(function (l) { return l.canvas_id === mem.home; })) return null;
                 if (((a.project && a.project.canvases) || []).some(function (c) { return c.id === mem.second; })) return null;
-                return g.name + ' went to the new canvas whole and came back as one group.';
+                return _t('{group} went to the new canvas whole and came back as one group.', { group: g.name });
             }
         },
         // One screen of a group moves on its own when it is picked in the
@@ -8754,9 +8888,9 @@
         // the steps after this one find the wall as it was.
         groupMove: {
             since: '1.7.0',
-            target: '#offset-y', place: 'right', title: 'Move one screen of a group',
+            target: '#offset-y', place: 'right', title: _tk('Move one screen of a group'),
             avoid: ['#layers-list', '#offset-x', '#offset-y'],
-            body: 'Open a group in the Screens list and click one of its screens: Offset X and Y then move that screen alone. Picked any other way, the whole group moves.',
+            body: _tk('Open a group in the {Screens} list and click one of its screens: {Offset X} and Y then move that screen alone. Picked any other way, the whole group moves.'),
             before: function () {
                 closePrefs(); hideMenus(); closePopover(); switchView('pixel-map');
                 var a = A(), w = wall();
@@ -8815,7 +8949,7 @@
                 var other = screens().find(function (l) { return l.id === mem.other; });
                 if (!one || !other || one.group_id !== g.id || other.group_id !== g.id) return null;
                 if (String([Number(other.offset_x) || 0, Number(other.offset_y) || 0]) !== String(mem.otherAt)) return null;
-                return one.name + ' moved down and back on its own; ' + other.name + ' stayed, and both are still in ' + g.name + '.';
+                return _t('{one} moved down and back on its own; {other} stayed, and both are still in {group}.', { one: one.name, other: other.name, group: g.name });
             }
         },
         // Show Look's Screen Size and Coordinates (1.7.0, #124): a Show Look
@@ -8826,10 +8960,10 @@
         // BUILD run, so no other guide's demo show carries the labels.
         showLookLabels: {
             since: '1.7.0',
-            target: '#show-offset-show-look', place: 'right', title: 'Show Look size and coordinates',
+            target: '#show-offset-show-look', place: 'right', title: _tk('Show Look size and coordinates'),
             ring: ['#show-label-size-show-look', '#show-offset-show-look'],
             avoid: ['[data-mode="show-look"]', '#show-label-size-show-look', '#show-offset-show-look'],
-            body: 'Screen Size and Coordinates put each screen\'s size and its Show Look X, Y (top-left) on the canvas and in every Show Look export, a template for content. A group follows its Names choice.',
+            body: _tk('{Screen Size} and {Coordinates} put each screen\'s size and its {Show Look} X, Y (top-left) on the canvas and in every {Show Look} export, a template for content. A group follows its {Names} choice.'),
             before: function () {
                 closePrefs(); hideMenus(); closePopover(); switchView('show-look'); frameWalls();
                 var a = A(), w = wall();
@@ -8867,7 +9001,7 @@
                 var size = d.find(function (x) { return x.kind === 'size'; });
                 var at = d.find(function (x) { return x.kind === 'coords'; });
                 if (!size || !at) return null;
-                return 'The Show Look now prints “' + size.text + '” and “' + at.text + '” on the wall, and its export carries the same.';
+                return _t('The {Show Look} now prints “{size}” and “{place}” on the wall, and its export carries the same.', { size: size.text, place: at.text });
             }
         },
         // A screen's Show Look rotation (1.7.1, app-look-turn.js): mapped one
@@ -8877,10 +9011,10 @@
         // guide only, outside every BUILD run.
         showLookTurn: {
             since: '1.7.1',
-            target: '#show-rotation', place: 'right', title: 'Turn a screen on the Show Look tab',
+            target: '#show-rotation', place: 'right', title: _tk('Turn a screen on the Show Look tab'),
             ring: ['#show-rotation'],
             avoid: ['[data-mode="show-look"]', '#show-rotation'],
-            body: 'Rotation here turns a screen on Show Look alone, apart from its Pixel Map turn: Show Look, Data, Power and Header/Footer draw it this way. Same as Pixel Map follows the Pixel Map tab\'s Rotation.',
+            body: _tk('{Rotation} here turns a screen on {Show Look} alone, apart from its {Pixel Map} turn: {Show Look}, {Data}, {Power} and {Header/Footer} draw it this way. {Same as Pixel Map} follows the {Pixel Map} tab\'s {Rotation}.'),
             before: function () {
                 closePrefs(); hideMenus(); closePopover(); switchView('show-look');
                 var a = A(), w = wall();
@@ -8916,7 +9050,7 @@
                 var w = wall();
                 if (mode() !== 'show-look' || !mem || !mem.apart || !mem.back || !w) return null;
                 if (w.showRotation != null || (Number(w.rotation) || 0) !== mem.pm) return null;
-                return 'DEMO WALL turned on Show Look while its Pixel Map stayed put, and it follows the Pixel Map again.';
+                return _t('DEMO WALL turned on {Show Look} while its {Pixel Map} stayed put, and it follows the {Pixel Map} again.');
             }
         },
         // The lines under the name and the info bar drag on their own
@@ -8928,9 +9062,9 @@
         // BUILD run, so no other guide's demo show carries the bar.
         moveLabels: {
             since: '1.7.0',
-            target: '#main-canvas', place: 'top', title: 'Move the labels',
+            target: '#main-canvas', place: 'top', title: _tk('Move the labels'),
             avoid: [function () { return infoBarPoint(); }],
-            body: 'Drag the info bar or the lines under the name to put each one where you want it, on each tab on its own. Right-click one you moved and Reset position puts it back.',
+            body: _tk('Drag the info bar or the lines under the name to put each one where you want it, on each tab on its own. Right-click one you moved and {Reset position} puts it back.'),
             before: function () {
                 closePrefs(); hideMenus(); closePopover(); switchView('pixel-map');
                 var a = A(), w = wall();
@@ -8994,7 +9128,7 @@
                 var w = wall(), r = R(), o = w && r ? r._labelBlockOwner(w) : null;
                 if (mode() !== 'pixel-map' || !mem || !mem.moved || !mem.back || !o) return null;
                 if (o.labelInfoOffsetYPixelMap != null || !infoBarPoint()) return null;
-                return 'The info bar moved up on its own, the name stayed put, and Reset position put the bar back.';
+                return _t('The info bar moved up on its own, the name stayed put, and {Reset position} put the bar back.');
             }
         },
         // A dragged label locks onto the center of the other labels with
@@ -9006,9 +9140,9 @@
         // steps after this one find it where it was.
         lineUpLabels: {
             since: '1.7.0',
-            target: '#main-canvas', place: 'top', title: 'Line labels up',
+            target: '#main-canvas', place: 'top', title: _tk('Line labels up'),
             avoid: [function () { return infoBarPoint(); }],
-            body: 'With Snap on, a label you drag locks onto the center row or column of any other label, and a thin line shows it. It still slides along that line.',
+            body: _tk('With Snap on, a label you drag locks onto the center row or column of any other label, and a thin line shows it. It still slides along that line.'),
             before: function () {
                 closePrefs(); hideMenus(); closePopover(); switchView('pixel-map');
                 var a = A(), w = wall();
@@ -9099,7 +9233,7 @@
                 var w = wall(), r = R(), o = w && r ? r._labelBlockOwner(w) : null;
                 if (mode() !== 'pixel-map' || !mem || !mem.locked || !mem.back || !o) return null;
                 if (o.labelInfoOffsetYPixelMap != null || !infoBarPoint()) return null;
-                return 'The info bar locked onto the column of the label above it, then Reset position put it back.';
+                return _t('The info bar locked onto the column of the label above it, then {Reset position} put it back.');
             }
         },
         // Labels on a turned screen (1.7.0, canvas.js _layerLabelsUpright):
@@ -9108,10 +9242,10 @@
         // footprint, and the step puts the wall back as it found it.
         turnLabels: {
             since: '1.7.0',
-            target: '#screen-rotate-labels', place: 'right', title: 'Labels on a turned screen',
+            target: '#screen-rotate-labels', place: 'right', title: _tk('Labels on a turned screen'),
             ring: ['#screen-rotation', '#screen-rotate-labels'],
             avoid: ['#screen-rotation', '#screen-rotate-labels'],
-            body: 'Turn a screen with Rotation and its labels still read the right way up. Check Turn labels with the screen to turn them with it.',
+            body: _tk('Turn a screen with {Rotation} and its labels still read the right way up. Check {Turn labels with the screen} to turn them with it.'),
             before: function () {
                 closePrefs(); hideMenus(); closePopover(); switchView('pixel-map');
                 var a = A(), w = wall();
@@ -9159,7 +9293,7 @@
                 var w = wall();
                 if (mode() !== 'pixel-map' || !mem || !mem.upright || !mem.turnedWith || !mem.back || !w) return null;
                 if ((Number(w.rotation) || 0) % 360 !== 0 || w.rotateLabels) return null;
-                return 'Turned upside down, DEMO WALL kept its labels upright until the checkbox turned them with it, and it is back as it was.';
+                return _t('Turned upside down, DEMO WALL kept its labels upright until the checkbox turned them with it, and it is back as it was.');
             }
         },
         // The corner X,Y readouts on a turned screen (1.7.1, canvas-labels.js
@@ -9168,10 +9302,10 @@
         // step, and the step puts the wall back as it found it.
         turnXY: {
             since: '1.7.1',
-            target: '#screen-rotate-xy', place: 'right', title: 'X and Y on a turned screen',
+            target: '#screen-rotate-xy', place: 'right', title: _tk('X and Y on a turned screen'),
             ring: ['#screen-rotation', '#screen-rotate-xy'],
             avoid: ['#screen-rotation', '#screen-rotate-xy', '#show-offset-tl'],
-            body: 'The X and Y readouts in a turned screen\'s corners read level. Check Turn X/Y with the screen to turn them with it, the numbers stay the same.',
+            body: _tk('The X and Y readouts in a turned screen\'s corners read level. Check {Turn X/Y with the screen} to turn them with it, the numbers stay the same.'),
             before: function () {
                 closePrefs(); hideMenus(); closePopover(); switchView('pixel-map');
                 var a = A(), w = wall();
@@ -9231,14 +9365,14 @@
                 var w = wall();
                 if (mode() !== 'pixel-map' || !mem || !mem.level || !mem.turnedWith || !mem.back || !w) return null;
                 if ((Number(w.rotation) || 0) % 360 !== 0 || w.rotateXY || !!w.showOffsetTL !== !!mem.hadReadout) return null;
-                return 'Turned upside down, DEMO WALL kept its X and Y level until the checkbox turned them with it, and it is back as it was.';
+                return _t('Turned upside down, DEMO WALL kept its X and Y level until the checkbox turned them with it, and it is back as it was.');
             }
         },
         exportBinder: {
             window: 'export:binder',
-            target: '#btn-export', place: 'bottom', title: 'Export the binder',
+            target: '#btn-export', place: 'bottom', title: _tk('Export the binder'),
             avoid: ['#btn-export', '#export-format'],
-            body: 'Export saves maps as PNG, SVG, PSD, PDF or XML, the stage as OBJ or a 3D PNG, the pull sheet, or the Binder: a drawing set with a wiring sheet behind every map.',
+            body: _tk('{Export} saves maps as PNG, SVG, PSD, PDF or XML, the stage as OBJ or a {3D} PNG, the pull sheet, or the Binder: a drawing set with a wiring sheet behind every map.'),
             before: function () { closeExport(); },
             act: function (t) {
                 var open = exportOpen() ? Promise.resolve() : t.click('#btn-export').then(function () {
@@ -9254,14 +9388,14 @@
                 var f = $('#export-format');
                 var sec = $('#export-binder-section');
                 return exportOpen() && f && f.value === 'binder' && sec && sec.style.display !== 'none'
-                    ? 'Binder (PDF): numbered sheets with a title block, on Tabloid by default.' : null;
+                    ? _t('Binder (PDF): numbered sheets with a title block, on Tabloid by default.') : null;
             },
             after: closeExport
         },
         screenOrder: {
             window: 'export:binder',
-            target: '#export-binder-screen-order', place: 'right', title: 'Screen order',
-            body: 'Beaches come first, in the Beaches panel&rsquo;s order; this sorts the screens within one, and the contents follow.',
+            target: '#export-binder-screen-order', place: 'right', title: _tk('Screen order'),
+            body: _tk('Beaches come first, in the {Beaches} panel&rsquo;s order; this sorts the screens within one, and the contents follow.'),
             before: openExport,
             act: function (t) {
                 var sel = $('#export-binder-screen-order');
@@ -9277,14 +9411,14 @@
                 if (!b || b.screenOrder !== mem.pick) return null;
                 var sel = $('#export-binder-screen-order');
                 var label = sel && sel.selectedOptions[0] ? sel.selectedOptions[0].textContent.trim() : mem.pick;
-                return 'Screen order reads ' + label + ': the screens in each beach print in that order, saved with the project.';
+                return _t('{Screen order} reads {choice}: the screens in each beach print in that order, saved with the project.', { choice: label });
             },
             after: closeExport
         },
         wiringTick: {
             window: 'export:binder',
-            target: '#export-binder-wiring', place: 'left', title: 'The wiring sheets',
-            body: 'One Wiring checkbox puts a Power Wiring sheet after each Power map and a Data Wiring sheet after each Data map.',
+            target: '#export-binder-wiring', place: 'left', title: _tk('The wiring sheets'),
+            body: _tk('One {Wiring} checkbox puts a {Power Wiring} sheet after each {Power} map and a {Data Wiring} sheet after each {Data} map.'),
             before: openExport,
             act: function (t) {
                 var box = $('#export-binder-wiring');
@@ -9296,7 +9430,7 @@
             },
             check: function (mem) {
                 var box = $('#export-binder-wiring');
-                return box && box.checked && !mem.mid ? 'Wiring is on: every circuit to its breakout, every port to its socket.' : null;
+                return box && box.checked && !mem.mid ? _t('{Wiring} is on: every circuit to its breakout, every port to its socket.') : null;
             },
             after: closeExport
         },
@@ -9309,8 +9443,8 @@
         binderMode: {
             since: '1.7.0',
             window: 'export:binder',
-            target: '#export-binder-mode-simple-label', place: 'left', title: 'Full or Simple',
-            body: 'Simple prints each screen as large drawings with rulers and no tables, to hand a stagehand: check Maps, Wiring or both under Sheets. Full keeps every sheet.',
+            target: '#export-binder-mode-simple-label', place: 'left', title: _tk('Full or Simple'),
+            body: _tk('{Simple} prints each screen as large drawings with rulers and no tables, to hand a stagehand: check {Maps}, {Wiring} or both under {Sheets}. {Full} keeps every sheet.'),
             before: openExport,
             act: function (t) {
                 return t.click('#export-binder-mode-simple').then(function () {
@@ -9337,7 +9471,7 @@
             check: function (mem) {
                 var full = $('#export-binder-mode-full');
                 return full && full.checked && mem.simple
-                    ? 'Simple planned ' + mem.simple + ' sheets for the screens and no FACTS sheet; Full is picked again.' : null;
+                    ? _t('{Simple} planned {n} sheets for the screens and no FACTS sheet; {Full} is picked again.', { n: mem.simple }) : null;
             },
             after: closeExport
         },
@@ -9350,8 +9484,8 @@
         binderView: {
             since: '1.7.0',
             window: 'export:binder',
-            target: '#export-binder-view-row', place: 'left', title: 'Front or Rear view',
-            body: 'Pick Rear and every map sheet names its side in a band over the drawing, REAR VIEW in red or FRONT VIEW in blue, with stage left and stage right under it.',
+            target: '#export-binder-view-row', place: 'left', title: _tk('Front or Rear view'),
+            body: _tk('Pick {Rear} and every map sheet names its side in a band over the drawing, REAR VIEW in red or FRONT VIEW in blue, with stage left and stage right under it.'),
             before: openExport,
             act: function (t) {
                 var a = A();
@@ -9379,8 +9513,8 @@
                 var front = $('#export-binder-view-front'), b = mem.rear;
                 if (!exportOpen() || !front || !front.checked || A().getBinderInfo().view !== 'front') return null;
                 if (!b || b.side !== 'rear' || !b.words) return null;
-                return 'On Rear, sheet ' + b.number + ' reads ' + b.words + ' over its drawing, with '
-                    + b.left + ' and ' + b.right + ' under it. Front is picked again.';
+                return _t('On {Rear}, sheet {n} reads {words} over its drawing, with {left} and {right} under it. {Front} is picked again.',
+                    { n: b.number, words: b.words, left: b.left, right: b.right });
             },
             after: closeExport
         },
@@ -9396,9 +9530,9 @@
         factsSheet: {
             since: '1.7.0',
             target: function () { var d = distro(); return d ? '[data-lrd-distro="' + d.id + '"] > .hw-dock-head-row' : '[data-lrd-distro] > .hw-dock-head-row'; },
-            place: 'top', title: 'The FACTS sheet',
+            place: 'top', title: _tk('The FACTS sheet'),
             avoid: [function () { return multiDropPoint(); }],
-            body: 'Drag the SL distro by the top of its card onto the wall. The FACTS sheet after the overview then names SL and its legs under POWER IN, and its notes give the service&rsquo;s load and a grouped wall&rsquo;s load.',
+            body: _tk('Drag the SL distro by the top of its card onto the wall. The FACTS sheet after the overview then names SL and its legs under POWER IN, and its notes give the service&rsquo;s load and a grouped wall&rsquo;s load.'),
             before: function () { closeExport(); closePrefs(); hideMenus(); closePopover(); switchView('power'); frameWalls(); },
             act: function (t) {
                 var a = A(), d = distro();
@@ -9423,7 +9557,7 @@
                     if (i < 0) throw new Error('the binder planned no FACTS sheet');
                     var texts = a.renderBinderPage(opts, i).texts || [];
                     var name = a.distroLabel(d);
-                    var all = texts.join(' ');
+                    var all = texts.map(inEnglish).join(' ');
                     t.mem.facts = {
                         number: plan[i].number,
                         powerIn: texts.find(function (x) { return x === name || x.indexOf(name + ' · ') === 0; }) || null,
@@ -9441,8 +9575,9 @@
                     return ((list.byScreen[l.id] || {}).boxes || []).some(function (b) { return b.distroId === mem.distro; });
                 });
                 if (!on) return null;
-                return 'FACTS prints as sheet ' + f.number + ': POWER IN reads ' + f.powerIn
-                    + ', and the notes give the service’s load' + (f.wall ? ' and the wall load.' : '.');
+                var v = { n: f.number, name: f.powerIn };
+                return f.wall ? _t('FACTS prints as sheet {n}: POWER IN reads {name}, and the notes give the service’s load and the wall load.', v)
+                    : _t('FACTS prints as sheet {n}: POWER IN reads {name}, and the notes give the service’s load.', v);
             }
         },
         // The Facts checkbox (1.7.0; owner, 2026-11-29: "Facts needs to be a box
@@ -9455,8 +9590,8 @@
         factsTick: {
             since: '1.7.0',
             window: 'export:binder',
-            target: '#export-binder-facts-label', place: 'left', title: 'Leave out the FACTS sheet',
-            body: 'Uncheck Facts and the binder prints no FACTS sheet, its contents and sheet numbers closing up. The show keeps the choice, a new show starts from Preferences, and Simple never prints it.',
+            target: '#export-binder-facts-label', place: 'left', title: _tk('Leave out the FACTS sheet'),
+            body: _tk('Uncheck {Facts} and the binder prints no FACTS sheet, its contents and sheet numbers closing up. The show keeps the choice, a new show starts from {Preferences}, and {Simple} never prints it.'),
             before: function () {
                 openExport();
                 var full = $('#export-binder-mode-full');
@@ -9498,7 +9633,7 @@
             check: function (mem) {
                 var box = $('#export-binder-facts');
                 return box && box.checked && mem.off && mem.number
-                    ? 'Unchecked, the binder had no FACTS sheet; checked again, it prints as sheet ' + mem.number + '.' : null;
+                    ? _t('Unchecked, the binder had no FACTS sheet; checked again, it prints as sheet {n}.', { n: mem.number }) : null;
             },
             after: closeExport
         },
@@ -9514,8 +9649,8 @@
         catSnakePage: {
             since: '1.7.0',
             window: 'export:binder',
-            target: '#export-binder-fiber-label', place: 'left', title: 'The Cat snake page',
-            body: 'An XD on a Cat snake, put in here with a screen of its own, gets a Cat snake page after the Fiber pages: a row per channel with its output and breakout box input. The checkbox now reads Fiber, Cat snake.',
+            target: '#export-binder-fiber-label', place: 'left', title: _tk('The Cat snake page'),
+            body: _tk('An XD on a {Cat snake}, put in here with a screen of its own, gets a {Cat snake} page after the {Fiber} pages: a row per channel with its output and breakout box input. The checkbox now reads {Fiber}, {Cat snake}.'),
             before: function () { closePrefs(); hideMenus(); closePopover(); closeExport(); },
             act: function (t) {
                 var a = A(), w = wall(), cardId = null, xd = null, layer = null;
@@ -9594,8 +9729,9 @@
                 var box = $('#export-binder-fiber'), l = $('#export-binder-fiber-label');
                 if (!exportOpen() || !box || !box.checked || mem.mid || !mem.pages) return null;
                 if (!l || l.textContent.indexOf(_t('Cat snake')) < 0) return null;
-                return 'The checkbox reads ' + l.textContent.trim() + ', and the Cat snake page prints as sheet ' + mem.pages.snake
-                    + (mem.pages.fiber ? ', right after the Fiber pages, ' + mem.pages.fiber + ' on.' : '.');
+                var v = { label: l.textContent.trim(), n: mem.pages.snake, fiber: mem.pages.fiber };
+                return v.fiber ? _t('The checkbox reads {label}, and the {Cat snake} page prints as sheet {n}, right after the {Fiber} pages, {fiber} on.', v)
+                    : _t('The checkbox reads {label}, and the {Cat snake} page prints as sheet {n}.', v);
             },
             after: closeExport
         },
@@ -9608,8 +9744,8 @@
         fiberPage: {
             since: '1.8.0',
             window: 'export:binder',
-            target: '#export-binder-fiber-label', place: 'left', title: 'The Fiber pages',
-            body: 'A show with fiber gets a drawing of each cable, every strand pair from processor to breakout box, then a map of its strands. With Patch fiber by phone checked, the sheets carry a QR code to check plugs off on a phone.',
+            target: '#export-binder-fiber-label', place: 'left', title: _tk('The Fiber pages'),
+            body: _tk('A show with fiber gets a drawing of each cable, every strand pair from processor to breakout box, then a map of its strands. With {Patch fiber by phone} checked, the sheets carry a QR code to check plugs off on a phone.'),
             before: openExport,
             act: function (t) {
                 var box = $('#export-binder-fiber');
@@ -9633,15 +9769,15 @@
             check: function (mem) {
                 var box = $('#export-binder-fiber');
                 return box && box.checked && !mem.mid && mem.number
-                    ? 'Fiber is on: the Fiber pages print as sheets ' + mem.number + ' to ' + mem.last + ', right after the screens.' : null;
+                    ? _t('{Fiber} is on: the {Fiber} pages print as sheets {first} to {last}, right after the screens.', { first: mem.number, last: mem.last }) : null;
             },
             after: closeExport
         },
         riggingSheet: {
             since: '1.7.0',
             window: 'export:binder',
-            target: '#export-binder-rigging', place: 'left', title: 'The header/footer sheets',
-            body: 'The Header/Footer checkbox adds a sheet for each screen or group with bars: the wall with its bars, and a table of what to pull. The PNG, SVG, PSD and PDF exports have a Header/Footer view too.',
+            target: '#export-binder-rigging', place: 'left', title: _tk('The header/footer sheets'),
+            body: _tk('The {Header/Footer} checkbox adds a sheet for each screen or group with bars: the wall with its bars, and a table of what to pull. The PNG, SVG, PSD and PDF exports have a {Header/Footer} view too.'),
             before: openExport,
             act: function (t) {
                 var box = $('#export-binder-rigging');
@@ -9653,14 +9789,14 @@
             },
             check: function (mem) {
                 var box = $('#export-binder-rigging');
-                return box && box.checked && !mem.mid ? 'Header/Footer is on: a sheet for DEMO WALL, with its header bars drawn above it.' : null;
+                return box && box.checked && !mem.mid ? _t('{Header/Footer} is on: a sheet for DEMO WALL, with its header bars drawn above it.') : null;
             },
             after: closeExport
         },
         titleBlock: {
             window: 'export:binder',
-            target: '#export-binder-title-block', place: 'left', title: 'Border and title block',
-            body: 'Off, the drawing takes the whole sheet inside a small margin; on, every sheet wears its border and the title block column.',
+            target: '#export-binder-title-block', place: 'left', title: _tk('Border and title block'),
+            body: _tk('Off, the drawing takes the whole sheet inside a small margin; on, every sheet wears its border and the title block column.'),
             before: openExport,
             act: function (t) {
                 // Two clicks from wherever the preference stands: the checkbox
@@ -9676,9 +9812,8 @@
             check: function (mem) {
                 var box = $('#export-binder-title-block');
                 if (!box || mem.mid === mem.start || box.checked !== mem.start) return null;
-                return box.checked
-                    ? 'Border and title block are back on for every sheet; remembered as a preference.'
-                    : 'Border and title block are off again: the drawing takes the whole sheet; remembered as a preference.';
+                return box.checked ? _t('{Border and title block} are back on for every sheet; remembered as a preference.')
+                    : _t('{Border and title block} are off again: the drawing takes the whole sheet; remembered as a preference.');
             },
             after: closeExport
         },
@@ -9687,9 +9822,9 @@
         // with that format picked. Opened and canceled; nothing is saved.
         fileExports: {
             since: '1.5.2',
-            target: '[data-menu="file"]', place: 'bottom', title: 'Exports in the File menu',
+            target: '[data-menu="file"]', place: 'bottom', title: _tk('Exports in the File menu'),
             avoid: ['#menu-file [data-action="export-svg"]', '#export-cancel'],
-            body: 'Export SVG, Export PDF and Export Resolume XML sit in the File menu with the other exports. Each opens the Export dialog with that format picked; Cancel closes it.',
+            body: _tk('{Export SVG}, {Export PDF} and {Export Resolume XML} sit in the {File} menu with the other exports. Each opens the {Export} dialog with that format picked; {Cancel} closes it.'),
             before: function () { closeExport(); hideMenus(); },
             act: function (t) {
                 return t.click('[data-menu="file"]').then(function () {
@@ -9712,7 +9847,7 @@
                 });
             },
             check: function (mem) {
-                return mem.svg && !exportOpen() ? 'Export SVG opened the Export dialog with SVG picked; Cancel closed it and nothing was saved.' : null;
+                return mem.svg && !exportOpen() ? _t('{Export SVG} opened the {Export} dialog with SVG picked; {Cancel} closed it and nothing was saved.') : null;
             },
             after: function () { hideMenus(); closeExport(); }
         },
@@ -9720,9 +9855,9 @@
         // Export dialog on OBJ, and its preview lists every file.
         objExport: {
             since: '1.7.0',
-            target: '[data-menu="file"]', place: 'bottom', title: 'Export a 3D model',
+            target: '[data-menu="file"]', place: 'bottom', title: _tk('Export a 3D model'),
             avoid: ['#menu-file [data-action="export-obj"]', '#export-preview', '#export-cancel'],
-            body: 'Export OBJ saves each screen as it stands on the 3D stage, in meters, mapped to its canvas, with the Pixel Map PNG beside it. The dialog lists every file it writes.',
+            body: _tk('{Export OBJ} saves each screen as it stands on the {3D} stage, in meters, mapped to its canvas, with the {Pixel Map} PNG beside it. The dialog lists every file it writes.'),
             before: function () { closeExport(); hideMenus(); },
             act: function (t) {
                 return t.click('[data-menu="file"]').then(function () {
@@ -9748,7 +9883,8 @@
             check: function (mem) {
                 var objs = (mem.files || []).filter(function (f) { return /\.obj$/.test(f); });
                 return objs.length && !exportOpen()
-                    ? 'OBJ would write ' + mem.files.length + ' files, ' + objs.length + ' model' + (objs.length === 1 ? '' : 's') + ' among them; Cancel closed it and nothing was saved.' : null;
+                    ? _tn('OBJ would write {files} files, {n} model among them; {Cancel} closed it and nothing was saved.',
+                        'OBJ would write {files} files, {n} models among them; {Cancel} closed it and nothing was saved.', objs.length, { files: mem.files.length }) : null;
             },
             after: function () { hideMenus(); closeExport(); }
         },
@@ -9757,9 +9893,9 @@
         // click on it would open the save dialog, so the guide stops short.
         screenPng: {
             since: '1.8.0',
-            target: '#main-canvas', place: 'left', title: 'A picture of one screen',
+            target: '#main-canvas', place: 'left', title: _tk('A picture of one screen'),
             avoid: ['#context-menu', function () { var w = wall(); return w ? T.cabinetPoint(w, { index: 0 }) : null; }],
-            body: 'Right-click a screen on any tab and pick Export PNG of this screen. The file is that screen alone, as the tab draws it, at the screen&rsquo;s own pixel size.',
+            body: _tk('Right-click a screen on any tab and pick {Export PNG of this screen}. The file is that screen alone, as the tab draws it, at the screen&rsquo;s own pixel size.'),
             before: function () { closeExport(); hideMenus(); switchView('pixel-map'); only(wall()); frameWalls(); },
             act: function (t) {
                 return t.rightClick(t.cabinetPoint(wall(), { index: 0 })).then(function () {
@@ -9770,7 +9906,7 @@
                 }).then(function () { hideMenus(); });
             },
             check: function (mem) {
-                return mem.item ? 'The item reads "' + mem.item + '" The menu closed and nothing was saved.' : null;
+                return mem.item ? _t('The item reads "{tip}" The menu closed and nothing was saved.', { tip: mem.item }) : null;
             },
             after: function () { hideMenus(); }
         },
@@ -9782,9 +9918,9 @@
         // closed; the step moves no page, so nothing is saved.
         showPaperwork: {
             since: '1.8.0',
-            target: '[data-menu="view"]', place: 'bottom', title: 'See all the paperwork',
+            target: '[data-menu="view"]', place: 'bottom', title: _tk('See all the paperwork'),
             avoid: ['#menu-view [data-action="show-paperwork"]', '#paperwork-close'],
-            body: 'View &rsaquo; Show Paperwork lays out the binder&rsquo;s pages as they will export. Drag a page to move it or click its X to leave it out, and the show keeps the order.',
+            body: _tk('{View @@ menu} &rsaquo; {Show Paperwork} lays out the binder&rsquo;s pages as they will export. Drag a page to move it or click its X to leave it out, and the show keeps the order.'),
             before: function () { closeExport(); hideMenus(); closePaperworkPanel(); switchView('pixel-map'); },
             act: function (t) {
                 return t.click('[data-menu="view"]').then(function () {
@@ -9811,7 +9947,7 @@
             },
             check: function (mem) {
                 if (!mem.count || !mem.pages || paperworkOpen()) return null;
-                return mem.count + ', painted as they export. Close put the panel away and nothing was saved.';
+                return _t('{pages}, painted as they export. {Close} put the panel away and nothing was saved.', { pages: mem.count });
             },
             after: function () { hideMenus(); closePaperworkPanel(); }
         },
@@ -9823,9 +9959,9 @@
         // nothing is combined or saved.
         combinePages: {
             since: '1.8.0',
-            target: '[data-menu="view"]', place: 'bottom', title: 'Put several sheets on one page',
+            target: '[data-menu="view"]', place: 'bottom', title: _tk('Put several sheets on one page'),
             avoid: ['#paperwork-ctx', '#paperwork-combine', '#paperwork-close'],
-            body: 'In Show Paperwork, click a page and ' + MOD_KEY + '-click more, then right-click and pick Combine to put them on one page, in a Full or Simple binder. The red Export Binder button saves the binder as you see it.',
+            body: _tk('In {Show Paperwork}, click a page and {key}-click more, then right-click and pick {Combine} to put them on one page, in a {Full} or {Simple} binder. The red {Export Binder} button saves the binder as you see it.'),
             before: function () { closeExport(); hideMenus(); closePaperworkPanel(); switchView('pixel-map'); },
             act: function (t) {
                 var painted = function () {
@@ -9880,7 +10016,7 @@
             },
             check: function (mem) {
                 if (mem.picked !== 2 || !mem.ready || paperworkOpen()) return null;
-                return 'Two pages picked, and the right-click menu offered "' + mem.row + '". Close put the panel away and nothing was combined.';
+                return _t('Two pages picked, and the right-click menu offered "{item}". {Close} put the panel away and nothing was combined.', { item: mem.row });
             },
             after: function () { hideMenus(); closePaperworkPanel(); }
         },
@@ -9891,9 +10027,9 @@
         // stops short of them.
         cableLabels: {
             since: '1.8.0',
-            target: '[data-menu="file"]', place: 'bottom', title: 'Print labels for your cables',
+            target: '[data-menu="file"]', place: 'bottom', title: _tk('Print labels for your cables'),
             avoid: ['#menu-file [data-action="cable-labels"]', '#cable-labels-sheets .cl-sheet', '#cable-labels-out', '#cable-labels-close'],
-            body: 'File &rsaquo; Cable Labels puts two stickers for every cable on sheets you can buy, with the show&rsquo;s own names. Click a label to leave its cable out, then save a PDF or a spreadsheet.',
+            body: _tk('{File} &rsaquo; {Cable Labels} puts two stickers for every cable on sheets you can buy, with the show&rsquo;s own names. Click a label to leave its cable out, then save a PDF or a spreadsheet.'),
             before: function () { closeExport(); hideMenus(); closeLabels(); },
             act: function (t) {
                 var drawn = function (find) {
@@ -9940,16 +10076,16 @@
             },
             check: function (mem) {
                 if (!mem.name || mem.back !== mem.count || labelsOpen()) return null;
-                return mem.count + '. ' + mem.name + ' was left out and put back; Close put the window away and nothing was saved.';
+                return _t('{labels}. {cable} was left out and put back; {Close} put the window away and nothing was saved.', { labels: mem.count, cable: mem.name });
             },
             after: function () { hideMenus(); closeLabels(); }
         },
         preferences: {
             // Preferences stays up into the next step, Controls.
             window: 'prefs',
-            target: '#btn-preferences', place: 'bottom', title: 'Preferences',
+            target: '#btn-preferences', place: 'bottom', title: _tk('Preferences'),
             avoid: ['#btn-preferences', '#preferences-modal .pm-tabstrip'],
-            body: 'App-wide defaults in ten tabs. The Binder tab holds the sheet size, the screen order, the sheets a new show prints and the title block default.',
+            body: _tk('App-wide defaults in ten tabs. The {Binder} tab holds the sheet size, the screen order, the sheets a new show prints and the title block default.'),
             before: function () { closeExport(); },
             act: function (t) {
                 // Up already when this step is jumped back to from Controls.
@@ -9966,7 +10102,7 @@
             },
             check: function () {
                 var tab = $('#preferences-modal .pm-tabstrip .view-tab[data-key="binder"]');
-                return tab && tab.classList.contains('active') ? 'The Binder tab: a default applies to what you create next.' : null;
+                return tab && tab.classList.contains('active') ? _t('The {Binder} tab: a default applies to what you create next.') : null;
             },
             after: function () { closePrefs(); }
         },
@@ -9976,9 +10112,9 @@
         controls: {
             since: '1.7.0',
             window: 'prefs',
-            target: '#pref-controls-list', place: 'left', title: 'Controls',
+            target: '#pref-controls-list', place: 'left', title: _tk('Controls'),
             avoid: ['#preferences-modal .pm-tabstrip', '#pref-controls-search', '#pref-controls-list'],
-            body: 'Preferences, Controls lists every key by area and the 3D mouse presets. Click a key and press a new one; the search box finds an action.',
+            body: _tk('{Preferences}, {Controls} lists every key by area and the {3D} mouse presets. Click a key and press a new one; the search box finds an action.'),
             before: function () {
                 closeExport();
                 var a = A();
@@ -9989,7 +10125,7 @@
                     return t.wait(function () { var l = $('#pref-controls-list'); return l && l.offsetParent ? l : null; });
                 }).then(function (l) {
                     if (!l) throw new Error('the Controls tab did not open');
-                    return t.type('#pref-controls-search', 'duplicate');
+                    return t.type('#pref-controls-search', lrdI18n.names('{Duplicate}').toLowerCase());
                 }).then(function () {
                     return t.wait(function () {
                         var row = $('#pref-controls-list .pm-control-row[data-control="duplicate"]');
@@ -10005,7 +10141,7 @@
                 var chip = row && row.querySelector('.pm-key-chip');
                 var tab = $('#preferences-modal .pm-tabstrip .view-tab[data-key="controls"]');
                 return tab && tab.classList.contains('active') && row && !row.hidden && chip
-                    ? 'Duplicate is ' + chip.textContent + '. Click it and press another key to change it.' : null;
+                    ? _t('{Duplicate} is {keys}. Click it and press another key to change it.', { keys: chip.textContent }) : null;
             },
             after: function () {
                 var box = $('#pref-controls-search');
@@ -10021,9 +10157,9 @@
         // and says where Quit is.
         fileQuit: {
             since: '1.7.0',
-            target: '[data-menu="file"]', place: 'bottom', title: 'Quit the app',
+            target: '[data-menu="file"]', place: 'bottom', title: _tk('Quit the app'),
             avoid: ['#menu-file'],
-            body: 'File &rsaquo; Quit LED Raster Designer, at the foot of the File menu on the computer running the app, quits it. It asks first, and offers to save unsaved changes.',
+            body: _tk('{File} &rsaquo; {Quit LED Raster Designer}, at the foot of the {File} menu on the computer running the app, quits it. It asks first, and offers to save unsaved changes.'),
             before: function () { closePrefs(); closeExport(); hideMenus(); },
             act: function (t) {
                 return t.click('[data-menu="file"]').then(function () {
@@ -10037,8 +10173,8 @@
             check: function (mem) {
                 var m = $('#menu-file');
                 if (!m || m.style.display !== 'block') return null;
-                return mem.quit ? 'Quit LED Raster Designer ends the File menu; it asks before it quits.'
-                    : 'Quit is on the File menu only on the computer running the app, so it isn’t on this one.';
+                return mem.quit ? _t('{Quit LED Raster Designer} ends the {File} menu; it asks before it quits.')
+                    : _t('Quit is on the {File} menu only on the computer running the app, so it isn’t on this one.');
             },
             after: function () { hideMenus(); }
         },
@@ -10067,8 +10203,8 @@
                 return copy ? '[data-hwdock="box-' + copy + '"]'
                     : (hit ? '[data-hwdock="card-' + hit.id + '"]' : '[data-hwdock^="card-"]');
             },
-            place: 'top', title: 'Mirror a screen',
-            body: 'An H_4xfiber in Copy mode sends OPT 1 and 2 out again on OPT 3 and 4, and IMAG L is already on the box on OPT 1. Drag the box on OPT 3 onto IMAG R and IMAG R becomes its copy, with its runs off that box.',
+            place: 'top', title: _tk('Mirror a screen'),
+            body: _tk('An H_4xfiber in {Copy} mode sends OPT 1 and 2 out again on OPT 3 and 4, and IMAG L is already on the box on OPT 1. Drag the box on OPT 3 onto IMAG R and IMAG R becomes its copy, with its runs off that box.'),
             before: function () { closePrefs(); hideMenus(); closePopover(); switchView('data-flow'); },
             act: function (t) {
                 var a = A(), w = wall(), pid = null, cid = null, left = null, right = null;
@@ -10154,8 +10290,8 @@
                     return (b.ports || []).some(function (p) { return p.number === scr.ports[0].port; });
                 }) : null;
                 if (!box || box.id !== mem.box) return null;
-                return 'IMAG R mirrors IMAG L: its ' + scr.ports.length + (scr.ports.length === 1 ? ' port comes' : ' ports come')
-                    + ' off ' + (box ? (box.displayTitle + ' on ' + box.trunkTitle) : 'the copy box') + '.';
+                return _tn('IMAG R mirrors IMAG L: its {n} port comes off {box}.', 'IMAG R mirrors IMAG L: its {n} ports come off {box}.', scr.ports.length,
+                    { box: _t('{box} on {output}', { box: box.displayTitle, output: box.trunkTitle }) });
             },
             after: function () { closePopover(); }
         },
@@ -10168,9 +10304,9 @@
         portPlug: {
             since: '1.6.0',
             target: function () { var c = card(); return c ? '[data-hwpop="card-' + c.id + '"]' : '#hardware-dock-body .hw-dock-gear'; },
-            place: 'top', title: 'RJ45 or the box',
+            place: 'top', title: _tk('RJ45 or the box'),
             avoid: [function () { var c = card(), b = box(); return c && b ? '[data-lrd-field="processor-card-plug-' + c.id + '-' + b.id + '"]' : null; }],
-            body: 'A port an OPT carries plugs in at one place, the MX40 Pro&rsquo;s own RJ45 or the box. Pick it in the &#9881; and its cable is named for that connector: Cat6 at the CVT10, etherCON at the MX40 Pro.',
+            body: _tk('A port an OPT carries plugs in at one place, the MX40 Pro&rsquo;s own RJ45 or the box. Pick it in the &#9881; and its cable is named for that connector: Cat6 at the CVT10, etherCON at the MX40 Pro.'),
             before: function () { closePrefs(); hideMenus(); closePopover(); switchView('data-flow'); },
             act: function (t) {
                 var a = A(), c = card(), b = box();
@@ -10212,7 +10348,7 @@
                 var port = c && (c.ports || []).find(function (p) { return p.number === mem.socket; });
                 var now = c ? runWord(c.id, mem.socket) : '';
                 if (!port || port.plug !== 'card' || !/etherCON/.test(now) || !/Cat6/.test(mem.before || '')) return null;
-                return 'Port ' + mem.socket + ' plugs in at the MX40 Pro now, so its cable is etherCON instead of Cat6.';
+                return _t('Port {n} plugs in at the MX40 Pro now, so its cable is etherCON instead of Cat6.', { n: mem.socket });
             },
             after: function () { closePopover(); }
         },
@@ -10224,9 +10360,9 @@
         // second row starts at the left again instead of running back.
         powerZPattern: {
             since: '1.6.0',
-            target: '.power-flow-pattern-btn[data-pattern="tl-h-z"]', place: 'right', title: 'Z patterns for power',
+            target: '.power-flow-pattern-btn[data-pattern="tl-h-z"]', place: 'right', title: _tk('Z patterns for power'),
             avoid: ['.power-flow-pattern-btn[data-pattern="tl-h-z"]'],
-            body: 'The bottom row of Flow Pattern holds the Z patterns. Each row starts again from the same side as the first instead of running back, with a diagonal return between rows.',
+            body: _tk('The bottom row of {Flow Pattern} holds the Z patterns. Each row starts again from the same side as the first instead of running back, with a diagonal return between rows.'),
             before: function () { closePrefs(); hideMenus(); closePopover(); switchView('power'); },
             act: function (t) {
                 var a = A();
@@ -10267,7 +10403,7 @@
                 var c = (A().calculatePowerAssignments(l).circuits || [])[0] || [];
                 var next = c[l.columns];
                 if (!next || next.row !== 1 || next.col !== 0) return null;
-                return 'Circuit 1 runs row 1 left to right, then row 2 starts again at the left.';
+                return _t('Circuit 1 runs row 1 left to right, then row 2 starts again at the left.');
             }
         },
         // Circuit order (powerNumberOrder): shown only where Organized
@@ -10277,9 +10413,9 @@
         // numbers them down the stacks.
         circuitNumbers: {
             since: '1.6.0',
-            target: '#power-number-order-row', place: 'right', title: 'Circuit order',
+            target: '#power-number-order-row', place: 'right', title: _tk('Circuit order'),
             avoid: ['#power-number-down'],
-            body: 'A row too long for one circuit is cut into circuits of whole panels. Across first numbers them along each row; Down first numbers down one section, so circuit 2 sits under circuit 1, then starts the next section.',
+            body: _tk('A row too long for one circuit is cut into circuits of whole panels. {Across first} numbers them along each row; {Down first} numbers down one section, so circuit 2 sits under circuit 1, then starts the next section.'),
             before: function () { closePrefs(); hideMenus(); closePopover(); switchView('power'); },
             act: function (t) {
                 var a = A();
@@ -10311,7 +10447,7 @@
                 if (!l || l.powerNumberOrder !== 'down') return null;
                 var c = A().calculatePowerAssignments(l).circuits || [];
                 if (!c[1] || !c[1][0] || c[1][0].row !== 1) return null;
-                return 'Circuit 2 now starts row 2 of WIDE WALL, under circuit 1.';
+                return _t('Circuit 2 now starts row 2 of WIDE WALL, under circuit 1.');
             }
         },
         // One screen fed from two kinds of power source (1.7.0,
@@ -10326,9 +10462,9 @@
         mixedSources: {
             since: '1.7.0',
             target: function () { var d = mixedDistro(); return d ? '[data-hwdock="plug-' + d.id + '-l2130e"]' : '#hardware-dock-body'; },
-            place: 'top', title: 'Two kinds of power on one screen',
+            place: 'top', title: _tk('Two kinds of power on one screen'),
             avoid: [function () { var d = mixedDistro(); return d ? '[data-hwdock="plug-' + d.id + '-l2130e"]' : null; }],
-            body: 'Drag the L21-30 Edison output onto TWO SOURCES, a 208V TRUE1 wall on a Socapex: the circuits from there on ride the box at 120V, laid again at 12 A each, and the ones before stay put.',
+            body: _tk('Drag the L21-30 Edison output onto TWO SOURCES, a 208V TRUE1 wall on a Socapex: the circuits from there on ride the box at 120V, laid again at 12 A each, and the ones before stay put.'),
             before: function () { closePrefs(); hideMenus(); closePopover(); switchView('power'); },
             act: function (t) {
                 var a = A();
@@ -10367,7 +10503,7 @@
                     // (VX's standard breakers lay the wall out again at
                     // 80%, the plug this step makes: no question asked)
                     a._plug80Again(function () {
-                        a._dockDropPlug({ type: 'plug', distroId: d.id, output: 'soca208', title: 'VX · Multi 208' },
+                        a._dockDropPlug({ type: 'plug', distroId: d.id, output: 'soca208', title: _tk('VX · Multi 208') },
                                         { kind: 'screen', layerId: l.id });
                     });
                     return t.wait(function () { return $('[data-hwdock="plug-' + d.id + '-l2130e"]'); });
@@ -10388,7 +10524,7 @@
                 if (!src || src.from !== 7) return null;
                 var c = a.screenCircuits(l);
                 if (!c[6] || c[6].panels.length !== 3 || c[0].panels.length !== 8) return null;
-                return 'Circuits 7 on ride the L21-30 Edison box at 120V, 3 panels each; circuits 1 to 6 keep 8 on the Socapex.';
+                return _t('Circuits 7 on ride the L21-30 Edison box at 120V, 3 panels each; circuits 1 to 6 keep 8 on the Socapex.');
             }
         },
         // A gap, and closing it (1.7.0, app-power-sources.js; the owner,
@@ -10402,8 +10538,8 @@
         // (8, 8, 2), and the Socapex circuit after it keeps its 6 as 10.
         resetHole: {
             since: '1.7.0',
-            target: '#main-canvas', place: 'top', title: 'Closing a gap',
-            body: 'Unplug one kind of power in the middle of a screen and its circuits stay put, so nothing after them moves. Right-click the gap and pick Reset these circuits to close it; one undo puts it back.',
+            target: '#main-canvas', place: 'top', title: _tk('Closing a gap'),
+            body: _tk('Unplug one kind of power in the middle of a screen and its circuits stay put, so nothing after them moves. Right-click the gap and pick {Reset these circuits} to close it; one undo puts it back.'),
             before: function () { closePrefs(); hideMenus(); closePopover(); switchView('power'); },
             act: function (t) {
                 var a = A(), d = mixedDistro();
@@ -10414,7 +10550,7 @@
                 if (!l || !d) throw new Error('TWO SOURCES and VX are missing');
                 t.mem.layer = l.id;
                 a._plug80Again(function () {
-                    a._dockDropPlug({ type: 'plug', distroId: d.id, output: 'soca208', title: 'VX · Multi 208' },
+                    a._dockDropPlug({ type: 'plug', distroId: d.id, output: 'soca208', title: _tk('VX · Multi 208') },
                                     { kind: 'screen', layerId: l.id });
                 });
                 return t.wait(function () {
@@ -10448,8 +10584,7 @@
                 a._circuitTailCache = null;
                 var c = a.screenCircuits(l);
                 if (!c[6] || c[6].panels.length !== 8) return null;
-                return 'The gap is closed: its circuits are laid again with TWO SOURCES\' own setting, '
-                    + '8 panels a circuit, and the circuit after it stays on its Socapex.';
+                return _t("The gap is closed: its circuits are laid again with TWO SOURCES' own setting, 8 panels a circuit, and the circuit after it stays on its Socapex.");
             }
         },
         // An Edison breakout's outlet follows the Amperage (1.7.0; the
@@ -10459,9 +10594,9 @@
         // 16 A, and the line beside the Amperage says so.
         edisonOutlet: {
             since: '1.7.0',
-            target: '#power-amperage-select', place: 'right', title: 'Edison outlets',
+            target: '#power-amperage-select', place: 'right', title: _tk('Edison outlets'),
             avoid: ['#power-amperage-select', '#power-amperage-usable'],
-            body: 'On an Edison breakout the Amperage picks the outlet: 15 A is a 5-15 that carries 12 A, 20 A is a 5-20 that carries 16 A. The outlet shows beside the Amperage, on the circuit cables, the pull sheet and the binder.',
+            body: _tk('On an Edison breakout the {Amperage} picks the outlet: 15 A is a 5-15 that carries 12 A, 20 A is a 5-20 that carries 16 A. The outlet shows beside the {Amperage}, on the circuit cables, the pull sheet and the binder.'),
             before: function () { closePrefs(); hideMenus(); closePopover(); switchView('power'); },
             act: function (t) {
                 var a = A();
@@ -10477,22 +10612,22 @@
                     a.normalizePowerBreakout(layer);
                 }).then(function (l) {
                     t.mem.layer = l.id;
-                    return t.wait(function () { return /Edison 5-15$/.test(usableText()); });
+                    return t.wait(function () { return usableOutlet('5-15'); });
                 }).then(function (ok) {
                     if (!ok) throw new Error('EDISON WALL does not read 5-15');
                     return t.select('#power-amperage-select', '20');
                 }).then(function () {
                     return t.wait(function () {
                         var l = find();
-                        return l && Number(l.powerAmperage) === 20 && /Edison 5-20$/.test(usableText());
+                        return l && Number(l.powerAmperage) === 20 && usableOutlet('5-20');
                     });
                 });
             },
             check: function (mem) {
                 var l = (A().project.layers || []).find(function (x) { return x.id === mem.layer; });
                 var text = usableText();
-                if (!l || Number(l.powerAmperage) !== 20 || !/Edison 5-20$/.test(text)) return null;
-                return 'EDISON WALL\'s outlet is a 5-20 now: ' + text + '.';
+                if (!l || Number(l.powerAmperage) !== 20 || !usableOutlet('5-20')) return null;
+                return _t("EDISON WALL's outlet is a 5-20 now: {outlet}.", { outlet: text });
             }
         },
         // The Amperage holds on a distro (the owner, 2026-12-27).
@@ -10504,9 +10639,9 @@
         pluggedBreaker: {
             since: '1.7.0',
             target: function () { var n = pluggedOut; var d = distro(); return d && n ? '[data-hwdock="slot-' + d.id + '-' + n + '"]' : '#hardware-dock-body'; },
-            place: 'top', title: 'Plugged in',
+            place: 'top', title: _tk('Plugged in'),
             avoid: [function () { var n = pluggedOut; var d = distro(); return d && n ? '[data-hwdock="slot-' + d.id + '-' + n + '"]' : null; }],
-            body: 'Plug a screen into a distro and its circuits stay at the Amperage you set, or lower on a smaller breaker. The line under the Amperage names the output and what holds them.',
+            body: _tk('Plug a screen into a distro and its circuits stay at the {Amperage} you set, or lower on a smaller breaker. The line under the {Amperage} names the output and what holds them.'),
             before: function () { closePrefs(); hideMenus(); closePopover(); switchView('power'); pluggedOut = freeSoca(false); },
             act: function (t) {
                 var a = A(), d = distro();
@@ -10545,8 +10680,8 @@
                 a._circuitTailCache = null;
                 var c = a.screenCircuits(l);
                 var line = sourceLine();
-                if (c.length !== mem.circuits || !/15 A Amperage/.test(line || '')) return null;
-                return 'PLUGGED WALL keeps its ' + c.length + ' circuits at 15 A on 20 A breakers.';
+                if (c.length !== mem.circuits || !/15 A Amperage/.test(inEnglish(line))) return null;
+                return _t('PLUGGED WALL keeps its {n} circuits at 15 A on 20 A breakers.', { n: c.length });
             }
         },
         // The Soca two-fer (1.7.0, app-soca-twofer.js; the owner,
@@ -10555,9 +10690,9 @@
         socaTwofer: {
             since: '1.7.0',
             target: function () { var n = twoferOut; var d = distro(); return d && n ? '[data-hwdock="slot-' + d.id + '-' + n + '"]' : '#hardware-dock-body'; },
-            place: 'top', title: 'Soca two-fer',
+            place: 'top', title: _tk('Soca two-fer'),
             avoid: [function () { var n = twoferOut; var d = distro(); return d && n ? '[data-hwdock="slot-' + d.id + '-' + n + '"]' : null; }],
-            body: 'Split an output with a Soca two-fer: right-click a Socapex output in the Power tray and pick Add Soca two-fer. The output becomes a pair, leg A and leg B, each with six circuits of its own.',
+            body: _tk('Split an output with a {Soca two-fer}: right-click a Socapex output in the {Power} tray and pick {Add Soca two-fer}. The output becomes a pair, leg A and leg B, each with six circuits of its own.'),
             before: function () { closePrefs(); hideMenus(); closePopover(); switchView('power'); twoferOut = freeSoca(true); },
             act: function (t) {
                 var a = A(), d = distro();
@@ -10580,8 +10715,8 @@
                 var a = A(), d = distro();
                 var tw = d && a.twoferOf(d, mem.output);
                 if (!tw || !$('[data-lrd-twofer="' + d.id + '-' + mem.output + '"]')) return null;
-                return a.twoferName(d, mem.output) + ' is a Soca two-fer: ' + a.distroBoxName(d, tw.a)
-                    + ' and ' + a.distroBoxName(d, tw.b) + ', six circuits each.';
+                return _t('{pair} is a {Soca two-fer}: {one} and {two}, six circuits each.',
+                    { pair: a.twoferName(d, mem.output), one: a.distroBoxName(d, tw.a), two: a.distroBoxName(d, tw.b) });
             }
         },
         // A leg of the two-fer onto a screen of its own: TWO-FER WALL, 6 x
@@ -10590,9 +10725,9 @@
         socaTwoferLeg: {
             since: '1.7.0',
             target: function () { var d = distro(), n = twoferOutput(); return d && n ? '[data-hwdock="slot-' + d.id + '-' + A().twoferLegBNumber(n) + '"]' : '#hardware-dock-body'; },
-            place: 'top', title: 'Drag a two-fer leg',
+            place: 'top', title: _tk('Drag a two-fer leg'),
             avoid: [function () { var d = distro(), n = twoferOutput(); return d && n ? '[data-hwdock="slot-' + d.id + '-' + A().twoferLegBNumber(n) + '"]' : null; }],
-            body: 'Drag each leg onto a screen like any multi. Circuit 1 of both legs shares breaker 1, so the two together stay within 80% of it; past that, both read OVER.',
+            body: _tk('Drag each leg onto a screen like any multi. Circuit 1 of both legs shares breaker 1, so the two together stay within 80% of it; past that, both read {OVER}.'),
             before: function () { closePrefs(); hideMenus(); closePopover(); switchView('power'); },
             act: function (t) {
                 var a = A(), d = distro(), n = twoferOutput();
@@ -10616,17 +10751,17 @@
             check: function (mem) {
                 var a = A(), d = distro();
                 if (!d || !mem.leg || !legHeld(mem.leg)) return null;
-                return 'TWO-FER WALL is on ' + a.distroBoxName(d, mem.leg) + ': its circuits share '
-                    + a.twoferName(d, a.twoferOutputOf(mem.leg)) + '\'s breakers with leg A.';
+                return _t("TWO-FER WALL is on {leg}: its circuits share {pair}'s breakers with leg A.",
+                    { leg: a.distroBoxName(d, mem.leg), pair: a.twoferName(d, a.twoferOutputOf(mem.leg)) });
             }
         },
         // The two-fer's home run, typed on the pair's header.
         socaTwoferHomeRun: {
             since: '1.7.0',
             target: function () { var d = distro(), n = twoferOutput(); return d && n ? '[data-lrd-field="twofer-home-run-' + d.id + '-' + n + '"]' : '#hardware-dock-body'; },
-            place: 'top', title: 'The two-fer&rsquo;s lengths',
+            place: 'top', title: _tk('The two-fer&rsquo;s lengths'),
             avoid: [function () { var d = distro(), n = twoferOutput(); return d && n ? '[data-lrd-field="twofer-home-run-' + d.id + '-' + n + '"]' : null; }],
-            body: 'Type the home run to the splitter on the pair&rsquo;s header, and each leg&rsquo;s own length on its row. Right-click the pair to remove it.',
+            body: _tk('Type the home run to the splitter on the pair&rsquo;s header, and each leg&rsquo;s own length on its row. Right-click the pair to remove it.'),
             before: function () { closePrefs(); hideMenus(); closePopover(); switchView('power'); },
             act: function (t) {
                 var a = A(), d = distro(), n = twoferOutput();
@@ -10644,8 +10779,8 @@
                 var a = A(), d = distro();
                 var tw = d && a.twoferOf(d, mem.output);
                 if (!tw || String(tw.rec.homeRun) !== mem.value) return null;
-                return a.twoferName(d, mem.output) + '\'s home run to the splitter is ' + mem.value
-                    + (mem.value === '30' ? ' m' : ' ft') + '.';
+                return _t("{pair}'s home run to the splitter is {length}.",
+                    { pair: a.twoferName(d, mem.output), length: mem.value + (mem.value === '30' ? ' m' : ' ft') });
             }
         },
         // Powering a breakout box (1.7.0, app-box-power.js; the owner,
@@ -10654,8 +10789,8 @@
         // XDs, so the next step has boxes to daisy chain.
         boxPower: {
             since: '1.7.0',
-            target: '#main-canvas', place: 'top', title: 'Power a breakout box',
-            body: 'Right-click a circuit&rsquo;s first or last panel, or a free circuit in the Power tray, and pick the box. At a circuit&rsquo;s start it is fed from a TRUE1 2fer, as its pill says, and the pull sheet lists that 2fer.',
+            target: '#main-canvas', place: 'top', title: _tk('Power a breakout box'),
+            body: _tk('Right-click a circuit&rsquo;s first or last panel, or a free circuit in the {Power} tray, and pick the box. At a circuit&rsquo;s start it is fed from a TRUE1 2fer, as its pill says, and the pull sheet lists that 2fer.'),
             before: function () { closePrefs(); hideMenus(); closePopover(); switchView('power'); },
             act: function (t) {
                 var a = A(), w = wall();
@@ -10690,15 +10825,15 @@
                 var p = a._boxPowerPlacementOf(mem.boxes[0]);
                 var w = p && a.boxPowerStartWiring(p);
                 if (!w) return null;
-                return a.boxPowerTitle(e.box) + ' is powered from ' + a.boxPowerWhereText(e) + ', ' + w.tag + '.';
+                return _t('{box} is powered from {place}, {how}.', { box: a.boxPowerTitle(e.box), place: a.boxPowerWhereText(e), how: w.tag });
             },
             after: function () { $$('#context-menu .hw-bp-slot .menu-submenu').forEach(function (s) { s.style.display = ''; }); }
         },
         // The daisy chain: right-click the powered XD's pill, Daisy chain to.
         boxChain: {
             since: '1.7.0',
-            target: '#main-canvas', place: 'top', title: 'Daisy chain boxes',
-            body: 'An XD or XD-T passes power on through its TRUE1 thru: right-click the powered box and pick Daisy chain to. Past 5 boxes in a chain, or past 2 A through an XD\'s thru, reads in gold.',
+            target: '#main-canvas', place: 'top', title: _tk('Daisy chain boxes'),
+            body: _tk('An XD or XD-T passes power on through its TRUE1 thru: right-click the powered box and pick {Daisy chain to}. Past 5 boxes in a chain, or past 2 A through an XD\'s thru, reads in gold.'),
             before: function () { closePrefs(); hideMenus(); closePopover(); switchView('power'); },
             act: function (t) {
                 var a = A();
@@ -10734,7 +10869,7 @@
                 var e = mem.next && a.boxPowerOf(mem.next);
                 if (!e || e.at.kind !== 'chain' || e.at.from !== mem.head) return null;
                 var up = a.boxPowerOf(mem.head);
-                return a.boxPowerTitle(e.box) + ' is daisy chained from ' + a.boxPowerTitle(up.box) + ' on a TRUE1 jumper.';
+                return _t('{box} is daisy chained from {other} on a TRUE1 jumper.', { box: a.boxPowerTitle(e.box), other: a.boxPowerTitle(up.box) });
             },
             after: function () { $$('#context-menu .hw-bp-slot .menu-submenu').forEach(function (s) { s.style.display = ''; }); }
         },
@@ -10750,8 +10885,8 @@
         // it: 8 circuits become 6.
         redrawCircuits: {
             since: '1.7.0',
-            target: '#main-canvas', place: 'top', title: 'Redraw several circuits as one',
-            body: (IS_MAC ? 'Option' : 'Alt') + '+drag across circuits, or Shift+click them, to pick them. Right-click and pick Redraw circuits as one, then click the cabinets in order: the new circuit keeps the first number and the circuits after it close up.',
+            target: '#main-canvas', place: 'top', title: _tk('Redraw several circuits as one'),
+            body: _tk('{alt}+drag across circuits, or Shift+click them, to pick them. Right-click and pick Redraw circuits as one, then click the cabinets in order: the new circuit keeps the first number and the circuits after it close up.'),
             before: function () { closePrefs(); hideMenus(); closePopover(); switchView('power'); },
             act: function (t) {
                 var a = A();
@@ -10847,8 +10982,8 @@
                 var c = a.screenCircuits(l);
                 var five = c.find(function (x) { return x.num === 5; });
                 if (c.length !== 6 || !five || five.panels.length !== 3) return null;
-                return (mem.label || 'Redraw circuits as one') + ': circuit 5 runs along the bottom row, and CUT COLUMNS has '
-                    + c.length + ' circuits instead of ' + mem.before + '.';
+                return _t('{item}: circuit 5 runs along the bottom row, and CUT COLUMNS has {n} circuits instead of {before}.',
+                    { item: mem.label || _t('Redraw circuits {circuits} as one', { circuits: '5-7' }), n: c.length, before: mem.before });
             }
         },
         // Redraw several ports as one (1.6.0, app-merge-runs.js; the owner,
@@ -10863,8 +10998,8 @@
         // ports become 5.
         redrawAsOne: {
             since: '1.6.0',
-            target: '#main-canvas', place: 'top', title: 'Redraw several ports as one',
-            body: 'Shift+click runs, or Shift+drag a box across them, to pick their ports. Right-click and pick Redraw ports as one, then click the cabinets in order: the new port keeps the first number and the ports after it close up.',
+            target: '#main-canvas', place: 'top', title: _tk('Redraw several ports as one'),
+            body: _tk('Shift+click runs, or Shift+drag a box across them, to pick their ports. Right-click and pick Redraw ports as one, then click the cabinets in order: the new port keeps the first number and the ports after it close up.'),
             before: function () { closePrefs(); hideMenus(); closePopover(); switchView('data-flow'); },
             act: function (t) {
                 var a = A(), spot = canvasSpot(6 * 512, 4 * 256);
@@ -10956,8 +11091,8 @@
                 var five = (l.customPortPaths || {})[5] || [];
                 var n = a.getLayerPortsRequired(l);
                 if (five.length !== 4 || !five.every(function (e) { return e && e.col === 5; }) || n !== 5) return null;
-                return (mem.label || 'Redraw ports 5-8 as one') + ': port 5 runs down the last column, and LEFTOVERS needs '
-                    + n + ' ports instead of ' + mem.before + '.';
+                return _t('{item}: port 5 runs down the last column, and LEFTOVERS needs {n} ports instead of {before}.',
+                    { item: mem.label || _t('Redraw ports {list} as one', { list: '5-8' }), n: n, before: mem.before });
             }
         },
         // Copy cable pattern from <screen> (1.8.0, app-cable-copy.js): two
@@ -10966,8 +11101,9 @@
         // ports.
         copyPattern: {
             since: '1.8.0',
-            target: '#main-canvas', place: 'top', title: 'Copy cabling from a screen just like it',
-            body: 'Right-click a screen and pick Copy cable pattern from, and it is cabled like the other one. It shows only when the show has another screen of the same size and layout, and works on the Power tab too.',
+            target: '#main-canvas', place: 'top', title: _tk('Copy cabling from a screen just like it'),
+            item: function () { return _t('Copy cable pattern from {screen}', { screen: 'SIDE L' }); },
+            body: _tk('Right-click a screen and pick {item}, and it is cabled like the other one. It shows only when the show has another screen of the same size and layout, and works on the {Power} tab too.'),
             before: function () { closePrefs(); hideMenus(); closePopover(); switchView('data-flow'); },
             act: function (t) {
                 var a = A(), spot = canvasSpot(2 * 4 * 256 + 150, 3 * 256);
@@ -11020,7 +11156,7 @@
                 var from = of(mem.from), to = of(mem.to);
                 if (!from || !to || to.flowPattern !== 'custom'
                     || JSON.stringify(to.customPortPaths) !== JSON.stringify(from.customPortPaths)) return null;
-                return 'SIDE R now runs the same ' + a.getLayerPortsRequired(to) + ' ports as SIDE L. One undo puts it back.';
+                return _t('SIDE R now runs the same {n} ports as SIDE L. One undo puts it back.', { n: a.getLayerPortsRequired(to) });
             }
         },
         // Alt+drag picks ports in Data the way it picks circuits in Power
@@ -11032,8 +11168,8 @@
         // the step does: the menu closes and the picks drop at its end.
         sweepPorts: {
             since: '1.6.0',
-            target: '#main-canvas', place: 'top', title: 'Pick ports with Alt',
-            body: 'Hold Alt and drag across runs to pick every port the drag crosses, then right-click to redraw them as one. Alt+click alone still redraws one port.',
+            target: '#main-canvas', place: 'top', title: _tk('Pick ports with Alt'),
+            body: _tk('Hold Alt and drag across runs to pick every port the drag crosses, then right-click to redraw them as one. Alt+click alone still redraws one port.'),
             before: function () { closePrefs(); hideMenus(); closePopover(); switchView('data-flow'); },
             act: function (t) {
                 var a = A();
@@ -11076,8 +11212,8 @@
                 });
             },
             check: function (mem) {
-                if ((mem.picks || []).join() !== '1,2,3' || mem.label !== 'Redraw ports P1-P3 as one') return null;
-                return 'One Alt+drag down LEFTOVERS picked ports 1-3; the menu offered ' + mem.label + '.';
+                if ((mem.picks || []).join() !== '1,2,3' || inEnglish(mem.label) !== 'Redraw ports P1-P3 as one') return null;
+                return _t('One Alt+drag down LEFTOVERS picked ports 1-3; the menu offered {item}.', { item: mem.label });
             }
         },
         // The list of common sizes beside the Canvas Size boxes (1.8.0,
@@ -11086,9 +11222,9 @@
         // the Pixel Map guide only, for the reason given there.
         canvasSizes: {
             since: '1.8.0',
-            target: '#canvas-size-pick', place: 'bottom', title: 'Pick a canvas size',
+            target: '#canvas-size-pick', place: 'bottom', title: _tk('Pick a canvas size'),
             ring: ['#toolbar-raster-width', '#toolbar-raster-height', '#canvas-size-pick'],
-            body: 'The list beside the Canvas Size boxes holds the common sizes, from 720p to 8K, wide and portrait too. Pick one and the canvas takes it, and the screens stay where they are.',
+            body: _tk('The list beside the {Canvas Size} boxes holds the common sizes, from 720p to 8K, wide and portrait too. Pick one and the canvas takes it, and the screens stay where they are.'),
             before: function () { closePrefs(); hideMenus(); closePopover(); switchView('pixel-map'); frameWalls(); },
             act: function (t) {
                 t.mem.at = screens().map(function (l) { return [l.id, l.offset_x, l.offset_y]; });
@@ -11104,7 +11240,7 @@
                     || $('#canvas-size-list').value !== '3840x2160') return null;
                 var still = screens().map(function (l) { return [l.id, l.offset_x, l.offset_y]; });
                 if (JSON.stringify(still) !== JSON.stringify(mem.at || [])) return null;
-                return 'The canvas is now 3840 × 2160, 4K UHD, and no screen moved.';
+                return _t('The canvas is now 3840 × 2160, 4K UHD, and no screen moved.');
             }
         },
         // Match Screens (1.7.0, app-canvas-ui.js matchCanvasToScreens; the
@@ -11115,9 +11251,9 @@
         // run, so no other guide's demo show is built on the smaller canvas.
         matchScreens: {
             since: '1.7.0',
-            target: '#btn-match-screens', place: 'bottom', title: 'Match Screens',
+            target: '#btn-match-screens', place: 'bottom', title: _tk('Match Screens'),
             ring: ['#toolbar-raster-width', '#toolbar-raster-height', '#btn-match-screens'],
-            body: 'Match Screens sizes the canvas so every visible screen on it fits, from 0,0: the width reaches the furthest right edge and the height the lowest bottom edge. The screens stay where they are.',
+            body: _tk('{Match Screens} sizes the canvas so every visible screen on it fits, from 0,0: the width reaches the furthest right edge and the height the lowest bottom edge. The screens stay where they are.'),
             before: function () { closePrefs(); hideMenus(); closePopover(); switchView('pixel-map'); frameWalls(); },
             act: function (t) {
                 var r = R();
@@ -11141,7 +11277,7 @@
                     || $('#toolbar-raster-height').value !== String(want.height)) return null;
                 var still = screens().map(function (l) { return [l.id, l.offset_x, l.offset_y]; });
                 if (JSON.stringify(still) !== JSON.stringify(mem.at || [])) return null;
-                return 'The canvas is now ' + want.width + ' × ' + want.height + ', and no screen moved.';
+                return _t('The canvas is now {w} × {h}, and no screen moved.', { w: want.width, h: want.height });
             }
         },
         // Rotation of an image or text layer (1.7.1, app-layer-turn.js): any
@@ -11151,10 +11287,10 @@
         // wall for the steps after it, which only open menus and windows.
         turnLayer: {
             since: '1.7.1',
-            target: '#text-layer-rotation', place: 'right', title: 'Turn a logo or a label',
+            target: '#text-layer-rotation', place: 'right', title: _tk('Turn a logo or a label'),
             ring: ['#text-layer-rotation', '[data-layer-turn-for="text-layer-rotation"]'],
             avoid: ['#text-layer-rotation', '[data-layer-turn-for="text-layer-rotation"]'],
-            body: 'Rotation turns an image or a text label to any angle around its center: type the degrees, or pick 0, 90, 180 or 270. It turns the same on every tab and in every export.',
+            body: _tk('{Rotation} turns an image or a text label to any angle around its center: type the degrees, or pick 0, 90, 180 or 270. It turns the same on every tab and in every export.'),
             before: function () {
                 closePrefs(); hideMenus(); closePopover(); switchView('pixel-map');
                 var a = A(), w = wall();
@@ -11207,7 +11343,7 @@
                 var l = turnLabel(), f = $('#text-layer-rotation');
                 if (mode() !== 'pixel-map' || !mem || !mem.typed || !mem.quick || !l) return null;
                 if (Number(l.layerAngle) !== 90 || !f || f.value !== '90') return null;
-                return 'DEMO LABEL turned to 30 degrees, then to 90 with one click, writing and all.';
+                return _t('DEMO LABEL turned to 30 degrees, then to 90 with one click, writing and all.');
             }
         },
         // An MTP's polarity (1.7.0; owner, 2026-11-18): Type A, B or C,
@@ -11219,8 +11355,8 @@
         mtpPolarity: {
             since: '1.7.0',
             target: function () { var b = mtpBox(); return b ? '[data-lrd-field="data-cable-sheet-' + b.id + '"]' : '#hardware-dock-body .hw-dock-cablebtn-data'; },
-            place: 'top', title: 'MTP polarity',
-            body: 'An MTP is Type A, B or C, picked with its length in New MTP or changed in its Edit. The box&rsquo;s Fiber section and the binder print the legs it delivers by that polarity.',
+            place: 'top', title: _tk('MTP polarity'),
+            body: _tk('An MTP is Type A, B or C, picked with its length in {New MTP} or changed in its {Edit}. The box&rsquo;s {Fiber} section and the binder print the legs it delivers by that polarity.'),
             before: function () { mtpBoxId = null; closePrefs(); hideMenus(); closePopover(); switchView('data-flow'); closeBoxSheet(); },
             act: function (t) {
                 var a = A(), b = box2();
@@ -11265,9 +11401,9 @@
                 if (!c || c.kind !== 'mtp' || a.fiberMtpPolarity(c) !== 'B') return null;
                 var legs = a.fiberStrandsAtBox(l.strands, c);
                 var at = (b.displayTitle || 'the box') + ' ' + a.fiberLinkTitle('p1', b);
-                return c.name + ' is an MTP ' + c.strands + ' ' + a.fiberMtpPolarityWord(c) + ': '
-                    + (legs ? 'its strands ' + l.strands.join(' and ') + ' plug in at ' + at + ' as legs ' + legs.join(' and ') + '.'
-                        : at + ' reads its legs off the cable map.');
+                var v = { cable: c.name, n: c.strands, type: a.fiberMtpPolarityWord(c), strands: _tList(l.strands), place: at, legs: legs ? _tList(legs) : '' };
+                return legs ? _t('{cable} is an MTP {n} {type}: its strands {strands} plug in at {place} as legs {legs}.', v)
+                    : _t('{cable} is an MTP {n} {type}: {place} reads its legs off the cable map.', v);
             },
             after: function () {
                 var b = mtpBox();
@@ -11290,8 +11426,8 @@
                 var xd = catSnakeXd();
                 return xd ? '[data-lrd-fiber-link="' + xd.id + ':p1"]' : '#hardware-dock-body';
             },
-            place: 'top', title: 'A Cat snake to the XDs',
-            body: 'An XD can run on a shared Cat snake: pick New Cat snake in its X1 list, then the kind, channels and length. Each XD that picks the snake takes its next free channel.',
+            place: 'top', title: _tk('A Cat snake to the XDs'),
+            body: _tk('An XD can run on a shared {Cat snake}: pick {New Cat snake} in its X1 list, then the kind, channels and length. Each XD that picks the snake takes its next free channel.'),
             before: function () { closePrefs(); hideMenus(); closePopover(); switchView('data-flow'); },
             act: function (t) {
                 var a = A(), xd = null;
@@ -11332,8 +11468,8 @@
                 var l = b && b.fiberLinks && b.fiberLinks.p1;
                 var c = l ? a.getFiberCable(l.cable) : null;
                 if (!a.fiberCableIsSnake(c) || c.copper !== 'Cat6A' || c.strands !== 4) return null;
-                return (b.displayTitle || b.deviceName) + ' ' + a.fiberLinkTitle('p1', b) + ' rides '
-                    + c.name + ' (' + a.fiberCableShortKind(c, c.name) + ') on ' + a.fiberStrandName(l.strands[0], c) + '.';
+                return _t('{box} {link} rides {cable} ({kind}) on {channel}.', { box: b.displayTitle || b.deviceName, link: a.fiberLinkTitle('p1', b),
+                    cable: c.name, kind: a.fiberCableShortKind(c, c.name), channel: a.fiberStrandName(l.strands[0], c) });
             },
             after: function () {
                 var xd = catSnakeXd();
@@ -11348,9 +11484,9 @@
         // cannot raise, so the act opens it while the hand rests on the
         // item and lets it go on the way out (as beachByMenu does).
         helpMenu: {
-            target: '[data-menu="help"]', place: 'bottom', title: 'Help',
+            target: '[data-menu="help"]', place: 'bottom', title: _tk('Help'),
             avoid: ['#menu-help', '#guides-submenu'],
-            body: 'Help &rsaquo; Guides holds every guide: Quick Start, What&rsquo;s New and one for each part of the app. The keyboard shortcuts are under Help too.',
+            body: _tk('{Help} &rsaquo; {Guides} holds every guide: {Quick Start}, {What&rsquo;s New} and one for each part of the app. The keyboard shortcuts are under {Help} too.'),
             before: function () { closePrefs(); hideMenus(); },
             act: function (t) {
                 var sub = $('#guides-submenu');
@@ -11370,7 +11506,7 @@
                 var m = $('#menu-help'), sub = $('#guides-submenu');
                 if (!m || m.style.display !== 'block' || !sub || sub.style.display !== 'block') return null;
                 var n = $$('#guides-submenu .menu-option[data-action^="guide-"]').length;
-                return n ? 'Guides: Quick Start, What’s New and ' + n + ' guides, one for each part of the app.' : null;
+                return n ? _t('{Guides}: {Quick Start}, {What’s New} and {n} guides, one for each part of the app.', { n: n }) : null;
             },
             after: function () { var sub = $('#guides-submenu'); if (sub) sub.style.display = ''; hideMenus(); }
         },
@@ -11379,9 +11515,9 @@
         // loads the page again, which would end the guide.
         language: {
             since: '1.8.0',
-            target: '[data-menu="help"]', place: 'bottom', title: 'Change the language',
+            target: '[data-menu="help"]', place: 'bottom', title: _tk('Change the language'),
             avoid: ['#menu-help', '#language-submenu'],
-            body: 'Help &rsaquo; Language shows the app in another language, in this browser only. The binder and the pull sheet have a Language of their own when you export them.',
+            body: _tk('{Help} &rsaquo; {Language} shows the app in another language, in this browser only. The binder and the pull sheet have a {Language} of their own when you export them.'),
             before: function () { closePrefs(); hideMenus(); },
             act: function (t) {
                 var sub = $('#language-submenu');
@@ -11402,7 +11538,7 @@
                 if (!m || m.style.display !== 'block' || !sub || sub.style.display !== 'block') return null;
                 var n = $$('.menu-option', sub).length;
                 return n > 1 && $('.menu-checked', sub)
-                    ? n + ' languages, each by its own name. New marks one nobody has checked yet.' : null;
+                    ? _t('{n} languages, each by its own name. {New @@ a language} marks one nobody has checked yet.', { n: n }) : null;
             },
             after: function () { var sub = $('#language-submenu'); if (sub) sub.style.display = ''; hideMenus(); }
         },
@@ -11412,9 +11548,9 @@
         // page on another one is shown where the option is and told that.
         assistant: {
             since: '1.8.0',
-            target: '[data-menu="help"]', place: 'bottom', title: 'Let an assistant work on the show',
+            target: '[data-menu="help"]', place: 'bottom', title: _tk('Let an assistant work on the show'),
             avoid: ['#menu-help [data-action="connect-assistant"]', '#assistant-modal .modal-content', '#assistant-close'],
-            body: 'Help &rsaquo; Connect an assistant lets a program on this computer read and change the open show when you ask it to. Every change is one undo, and locked screens stay locked.',
+            body: _tk('{Help} &rsaquo; {Connect an assistant} lets a program on this computer read and change the open show when you ask it to. Every change is one undo, and locked screens stay locked.'),
             before: function () { closePrefs(); hideMenus(); closeAssistant(); },
             act: function (t) {
                 var option = '#menu-help [data-action="connect-assistant"]';
@@ -11442,8 +11578,9 @@
                 });
             },
             check: function (mem) {
-                if (mem.here === false) return 'Connect an assistant is on the Help menu. Open it on the computer the app runs on.';
-                return mem.says && !assistantOpen() ? 'It read "' + mem.says + '" Close put the window away and nothing was changed.' : null;
+                if (mem.here === false) return _t('{Connect an assistant} is on the {Help} menu. Open it on the computer the app runs on.');
+                return mem.says && !assistantOpen()
+                    ? _t('It read "{text}" {Close} put the window away and nothing was changed.', { text: mem.says }) : null;
             },
             after: function () { hideMenus(); closeAssistant(); }
         },
@@ -11453,9 +11590,9 @@
         // would ask GitHub.
         checkUpdates: {
             since: '1.7.0',
-            target: '[data-menu="help"]', place: 'bottom', title: 'Update in one click',
+            target: '[data-menu="help"]', place: 'bottom', title: _tk('Update in one click'),
             avoid: ['#menu-help [data-action="check-updates"]'],
-            body: 'Help &rsaquo; Check for Updates offers Update when a new version is out. Installed on Windows, it downloads, checks and installs it, then reopens the app.',
+            body: _tk('{Help} &rsaquo; {Check for Updates} offers {Update} when a new version is out. Installed on Windows, it downloads, checks and installs it, then reopens the app.'),
             before: function () { closePrefs(); hideMenus(); },
             act: function (t) {
                 return t.click('[data-menu="help"]').then(function () {
@@ -11471,7 +11608,7 @@
             check: function () {
                 var m = $('#menu-help');
                 return m && m.style.display === 'block' && $('#menu-help [data-action="check-updates"]')
-                    ? 'Check for Updates is here; the banner it opens says Update when one is out.' : null;
+                    ? _t('{Check for Updates} is here; the banner it opens says {Update} when one is out.') : null;
             },
             after: function () { hideMenus(); }
         },
@@ -11485,9 +11622,9 @@
         logViewer: {
             since: '1.7.0',
             window: 'logs',
-            target: '[data-menu="help"]', place: 'bottom', title: 'Show Logs',
+            target: '[data-menu="help"]', place: 'bottom', title: _tk('Show Logs'),
             avoid: ['#logs-modal .modal-content'],
-            body: 'Help &rsaquo; Show Logs opens the app log: one plain line for each thing the app did, with its time, level and area. Warnings read amber and errors red.',
+            body: _tk('{Help} &rsaquo; {Show Logs} opens the app log: one plain line for each thing the app did, with its time, level and area. Warnings read amber and errors red.'),
             before: function () { closePrefs(); hideMenus(); closeLogs(); },
             act: function (t) {
                 // Up already on a Back from the next step, which shares it.
@@ -11516,17 +11653,17 @@
                 var e = logEntries();
                 if (!logsOpen() || !e.length || !logRows().length) return null;
                 var last = e[e.length - 1];
-                return e.length + ' lines, the newest at the bottom: '
-                    + String(last.msg || last.action || '').slice(0, 90).replace(/\.$/, '') + '.';
+                return _t('{n} lines, the newest at the bottom: {line}.',
+                    { n: e.length, line: String(last.msg || last.action || '').slice(0, 90).replace(/\.$/, '') });
             },
             after: closeLogs
         },
         logSearch: {
             since: '1.7.0',
             window: 'logs',
-            target: '#logs-view-filters', place: 'left', title: 'Find a line',
+            target: '#logs-view-filters', place: 'left', title: _tk('Find a line'),
             avoid: ['#logs-view-filters', '#logs-readable'],
-            body: 'The level and area chips, the search box and Only this screen narrow the lines down. Type guide in the search to find the lines this guide wrote.',
+            body: _tk('The level and area chips, the search box and {Only this screen} narrow the lines down. Type guide in the search to find the lines this guide wrote.'),
             before: openLogs,
             act: function (t) {
                 var a = A();
@@ -11552,17 +11689,17 @@
                 if (!logsOpen() || !v || v.q !== 'guide' || !box || box.value !== 'guide') return null;
                 if (!e.length || !e.every(logHasGuide)) return null;
                 var last = e[e.length - 1];
-                return 'The search leaves ' + e.length + ' line' + (e.length === 1 ? '' : 's') + ', the newest: '
-                    + String(last.msg || last.action || '').slice(0, 90).replace(/\.$/, '') + '.';
+                return _tn('The search leaves {n} line, the newest: {line}.', 'The search leaves {n} lines, the newest: {line}.', e.length,
+                    { line: String(last.msg || last.action || '').slice(0, 90).replace(/\.$/, '') });
             },
             after: closeLogs
         },
         logLine: {
             since: '1.7.0',
             window: 'logs',
-            target: '#logs-copy-report', place: 'left', title: 'Details, and a copy for a bug report',
+            target: '#logs-copy-report', place: 'left', title: _tk('Details, and a copy for a bug report'),
             avoid: ['#logs-readable', '#logs-copy-report'],
-            body: 'Click a line to open its details. Copy for a bug report copies the lines shown with emails, phone numbers, addresses and your user name hidden.',
+            body: _tk('Click a line to open its details. {Copy for a bug report} copies the lines shown with emails, phone numbers, addresses and your user name hidden.'),
             before: openLogs,
             act: function (t) {
                 return t.wait(function () { var r = logRows(); return logsOpen() && r.length ? r[r.length - 1] : null; }, 6000).then(function (row) {
@@ -11581,8 +11718,7 @@
                 var d = null;
                 try { d = det ? JSON.parse(det.textContent) : null; } catch (e) { d = null; }
                 if (!d || !d.action) return null;
-                return 'The line opened to its details, ' + d.action
-                    + '. Copy for a bug report sits beside Copy; nothing was copied.';
+                return _t('The line opened to its details, {action}. {Copy for a bug report} sits beside {Copy}; nothing was copied.', { action: d.action });
             },
             after: closeLogs
         },
@@ -11592,8 +11728,8 @@
         // a Go to, a Back, a replay or What's New lands ready.
         s3dOpen: {
             since: '1.7.0',
-            target: '[data-mode="3d"]', place: 'bottom', title: 'The 3D tab',
-            body: 'The 3D tab stands every Show Look screen on a stage, built from its cabinets with its Pixel Map on the front.',
+            target: '[data-mode="3d"]', place: 'bottom', title: _tk('The 3D tab'),
+            body: _tk('The {3D} tab stands every {Show Look} screen on a stage, built from its cabinets with its {Pixel Map} on the front.'),
             before: function () { switchView('pixel-map'); },
             act: function (t) {
                 return t.click('[data-mode="3d"]').then(function () {
@@ -11603,15 +11739,15 @@
             check: function () {
                 var d = s3dDebug();
                 if (mode() !== '3d' || !d || !d.loaded) return null;
-                if (!d.webgl) return 'The 3D tab is open; without WebGL here, the panel still places each screen.';
-                return d.screens.length + ' screens stand on the stage. Middle-drag orbits, Shift+middle-drag pans, the wheel zooms.';
+                if (!d.webgl) return _t('The {3D} tab is open; without WebGL here, the panel still places each screen.');
+                return _t('{n} screens stand on the stage. Middle-drag orbits, Shift+middle-drag pans, the wheel zooms.', { n: d.screens.length });
             }
         },
         s3dSelect: {
             since: '1.7.0',
-            target: '#s3d-view', place: 'left', title: 'Pick a screen',
+            target: '#s3d-view', place: 'left', title: _tk('Pick a screen'),
             avoid: [function () { return stagePoint(wall2()); }],
-            body: 'Click a screen in the view to select it. The 3D Placement panel shows where it stands and how it turns.',
+            body: _tk('Click a screen in the view to select it. The {3D Placement} panel shows where it stands and how it turns.'),
             before: function () { return open3d().then(function () { only(wall()); }); },
             act: function (t) {
                 var w2 = wall2();
@@ -11625,7 +11761,7 @@
                 var a = A(), w2 = wall2();
                 var name = $('#s3d-screen-name');
                 return w2 && a.currentLayer && a.currentLayer.id === w2.id && name && name.textContent === w2.name
-                    ? w2.name + ' is selected; its position, rotation and curve fill the panel.' : null;
+                    ? _t('{screen} is selected; its position, rotation and curve fill the panel.', { screen: w2.name }) : null;
             }
         },
         // Y is the bottom edge's height (2026-11-09), and the ft | m switch
@@ -11633,8 +11769,8 @@
         // up in meters, then the panel back in feet.
         s3dHeight: {
             since: '1.7.0',
-            target: '#s3d-y', ring: ['#s3d-y', '.s3d-seg'], place: 'right', title: 'Height and units',
-            body: 'Y is the height of the screen&rsquo;s bottom edge, or of its footer when it has one, so 0 stands it on the floor. The ft | m switch sets this panel&rsquo;s units only.',
+            target: '#s3d-y', ring: ['#s3d-y', '.s3d-seg'], place: 'right', title: _tk('Height and units'),
+            body: _tk('Y is the height of the screen&rsquo;s bottom edge, or of its footer when it has one, so 0 stands it on the floor. The ft | m switch sets this panel&rsquo;s units only.'),
             before: function () {
                 return open3d().then(function () {
                     only(wall2());
@@ -11656,15 +11792,15 @@
             check: function () {
                 var y = s3dShownY(wall2());
                 if (y == null || Math.abs(y - 500) > 0.01 || A()._s3dUnits() !== 'ft') return null;
-                return wall2().name + "'s bottom edge stands 0.5 m up, " + $('#s3d-y').value + ' ft with the panel back in feet.';
+                return _t("{screen}'s bottom edge stands 0.5 m up, {y} ft with the panel back in feet.", { screen: wall2().name, y: $('#s3d-y').value });
             }
         },
         // The figures work as fields in 3D software do (app-stage3d-panel.js):
         // DEMO WALL 2's X dragged 48 px to the right, an inch a pixel.
         s3dDrag: {
             since: '1.7.0',
-            target: '#s3d-x', ring: ['#s3d-y', '#s3d-z'], place: 'right', title: 'Drag a figure',
-            body: 'Press on a figure and drag sideways to change it: Shift for fine steps, Ctrl (Cmd on a Mac) to snap. A click types instead, and Up and Down nudge.',
+            target: '#s3d-x', ring: ['#s3d-y', '#s3d-z'], place: 'right', title: _tk('Drag a figure'),
+            body: _tk('Press on a figure and drag sideways to change it: Shift for fine steps, Ctrl (Cmd on a Mac) to snap. A click types instead, and Up and Down nudge.'),
             before: function () { return open3d().then(function () { only(wall2()); }); },
             act: function (t) {
                 var a = A(), w2 = wall2();
@@ -11680,16 +11816,16 @@
                 var a = A(), w2 = wall2();
                 var x = w2 ? a._s3dShownOf(w2, a._s3dPlacementOf(w2)).x : null;
                 if (x == null || mem.x == null || Math.abs(x - mem.x - 48 * 25.4) > 0.5) return null;
-                return w2.name + ' slid 4 ft along X in one drag, one step to undo.';
+                return _t('{screen} slid 4 ft along X in one drag, one step to undo.', { screen: w2.name });
             }
         },
         // Getting around with standard 3D navigation: a middle drag
         // round DEMO WALL 2, then the wheel toward it.
         s3dLook: {
             since: '1.7.0',
-            target: '#s3d-view', place: 'left', title: 'Look around',
+            target: '#s3d-view', place: 'left', title: _tk('Look around'),
             avoid: [function () { return stagePoint(wall2()); }],
-            body: 'Middle-drag orbits around the point under the cursor, Shift+middle-drag pans and the wheel zooms toward the cursor. On a trackpad, drag with two fingers to orbit and pinch to zoom.',
+            body: _tk('Middle-drag orbits around the point under the cursor, Shift+middle-drag pans and the wheel zooms toward the cursor. On a trackpad, drag with two fingers to orbit and pinch to zoom.'),
             before: function () { return open3d().then(function () { only(wall2()); }); },
             act: function (t) {
                 var d = s3dDebug();
@@ -11715,21 +11851,21 @@
             },
             check: function (mem) {
                 var d = s3dDebug();
-                if (d && !d.webgl) return 'Without WebGL here, the panel still places each screen.';
+                if (d && !d.webgl) return _t('Without WebGL here, the panel still places each screen.');
                 var c = A()._s3dCameraState && A()._s3dCameraState();
                 if (!c || mem.from == null || mem.dist == null) return null;
                 var turned = Math.abs(camAngle(c) - mem.from);
                 return turned > 5 && camDist(c) < mem.dist
-                    ? 'The camera turned around ' + wall2().name + ', then the wheel zoomed in toward it.' : null;
+                    ? _t('The camera turned around {screen}, then the wheel zoomed in toward it.', { screen: wall2().name }) : null;
             }
         },
         // The handles on the selected screen: the X arrow dragged with Ctrl
         // held, two 6 in steps along the stage.
         s3dHandles: {
             since: '1.7.0',
-            target: '#s3d-tool-move', ring: ['#s3d-tool-move', '#s3d-tool-rotate'], place: 'bottom', title: 'Move with the handles',
+            target: '#s3d-tool-move', ring: ['#s3d-tool-move', '#s3d-tool-rotate'], place: 'bottom', title: _tk('Move with the handles'),
             avoid: [function () { var h = s3dHandles(); return h && h.grips && h.grips.x ? { x: h.grips.x[0], y: h.grips.x[1] } : null; }],
-            body: 'Drag a colored arrow to slide the screen along one axis, or a square between two to move it on that plane; Ctrl (Cmd on a Mac) snaps to 6 in. E shows rings that turn it, W the arrows again.',
+            body: _tk('Drag a colored arrow to slide the screen along one axis, or a square between two to move it on that plane; Ctrl (Cmd on a Mac) snaps to 6 in. E shows rings that turn it, W the arrows again.'),
             before: function () {
                 return open3d().then(function () {
                     only(wall2());
@@ -11760,10 +11896,10 @@
             },
             check: function (mem) {
                 var d = s3dDebug();
-                if (d && !d.webgl) return 'Without WebGL here, the X, Y and Z fields move the screen the same way.';
+                if (d && !d.webgl) return _t('Without WebGL here, the X, Y and Z fields move the screen the same way.');
                 var x = placed(wall2()).x;
                 if (x == null || Math.abs(x - mem.x - 304.8) > 0.01) return null;
-                return wall2().name + ' slid 1 ft along X, in two snapped steps of 6 in.';
+                return _t('{screen} slid 1 ft along X, in two snapped steps of 6 in.', { screen: wall2().name });
             }
         },
         // G and R from the keyboard (app-stage3d-handles.js): G, Z to lock
@@ -11771,9 +11907,9 @@
         // 1 ft downstage in one undo step.
         s3dKeys: {
             since: '1.7.0',
-            target: '#s3d-view', place: 'left', title: 'Move from the keyboard',
+            target: '#s3d-view', place: 'left', title: _tk('Move from the keyboard'),
             avoid: [function () { return stagePoint(wall2()); }],
-            body: 'Press G to move the selected screens with the mouse, or R to turn them. X, Y or Z locks an axis, a typed figure sets it, Enter keeps it and Esc puts it back.',
+            body: _tk('Press G to move the selected screens with the mouse, or R to turn them. X, Y or Z locks an axis, a typed figure sets it, Enter keeps it and Esc puts it back.'),
             before: function () {
                 return open3d().then(function () {
                     only(wall2());
@@ -11805,11 +11941,11 @@
             },
             check: function (mem) {
                 var d = s3dDebug();
-                if (d && !d.webgl) return 'Without WebGL here, the X, Y and Z fields move the screen the same way.';
+                if (d && !d.webgl) return _t('Without WebGL here, the X, Y and Z fields move the screen the same way.');
                 var a = A(), w2 = wall2();
                 var z = w2 ? a._s3dShownOf(w2, a._s3dPlacementOf(w2)).z : null;
                 if (z == null || mem.z == null || Math.abs(z - mem.z - 304.8) > 0.01) return null;
-                return 'G, Z, 1, Enter: ' + w2.name + ' stepped 1 ft toward the audience in one undo step.';
+                return _t('G, Z, 1, Enter: {screen} stepped 1 ft toward the audience in one undo step.', { screen: w2.name });
             }
         },
         // The gentle bends come from the Header/Footer tab, by hand or, as
@@ -11818,8 +11954,8 @@
         // with a link to its settings on the Header/Footer tab.
         s3dCurve: {
             since: '1.7.0',
-            target: '#s3d-curve-info', ring: ['#s3d-curve-info', '#s3d-curve-edit'], place: 'right', title: 'The Curve in 3D',
-            body: 'The bends set on the Header/Footer tab, by the Curve or by hand, show here as they stand. Curve settings opens it for this screen.',
+            target: '#s3d-curve-info', ring: ['#s3d-curve-info', '#s3d-curve-edit'], place: 'right', title: _tk('The Curve in 3D'),
+            body: _tk('The bends set on the {Header/Footer} tab, by the {Curve} or by hand, show here as they stand. Curve settings opens it for this screen.'),
             before: function () { return open3d().then(function () { only(wall()); }); },
             act: function (t) {
                 return t.spot($('#s3d-curve-info')).then(function () { return t.pause(PACE.opened); });
@@ -11827,17 +11963,17 @@
             check: function () {
                 var a = A(), w = wall(), info = $('#s3d-curve-info');
                 var text = info ? info.textContent : '';
-                if (!w || !a.currentLayer || a.currentLayer.id !== w.id || text.indexOf('Curve: ') !== 0) return null;
-                return w.name + ' stands curved by its Curve: ' + text.slice(7);
+                if (!w || !a.currentLayer || a.currentLayer.id !== w.id || !/\d/.test(text)) return null;
+                return _t('{screen} stands curved by its {curve}', { screen: w.name, curve: text });
             }
         },
         // A rotation field's right-click: +90 turns DEMO WALL 2 a quarter,
         // Reset stands it square again, so the steps after find it as it was.
         s3dYaw: {
             since: '1.7.0',
-            target: '#s3d-yaw', ring: ['#s3d-pitch', '#s3d-roll'], place: 'right', title: 'Turn the screen',
+            target: '#s3d-yaw', ring: ['#s3d-pitch', '#s3d-roll'], place: 'right', title: _tk('Turn the screen'),
             avoid: ['#s3d-field-menu'],
-            body: 'Drag Pitch, Yaw or Roll, or type an angle; their colors match the rings in the view. Right-click one for +90, -90 and Reset.',
+            body: _tk('Drag {Pitch}, {Yaw} or {Roll}, or type an angle; their colors match the rings in the view. Right-click one for +90, -90 and {Reset}.'),
             before: function () { return open3d().then(function () { only(wall2()); }); },
             act: function (t) {
                 var yaw = function () { return Number(placed(wall2()).yaw) || 0; };
@@ -11869,14 +12005,14 @@
             check: function (mem) {
                 var yaw = Number(placed(wall2()).yaw) || 0;
                 return mem.turned && Math.abs(yaw) < 0.01
-                    ? wall2().name + ' turned a quarter with +90, and Reset stood it square again.' : null;
+                    ? _t('{screen} turned a quarter with +90, and {Reset} stood it square again.', { screen: wall2().name }) : null;
             }
         },
         s3dCamera: {
             since: '1.7.0',
-            target: '#s3d-toolbar', place: 'bottom', title: 'Camera views',
+            target: '#s3d-toolbar', place: 'bottom', title: _tk('Camera views'),
             avoid: ['[data-s3d-view="top"]', '[data-s3d-view="iso"]'],
-            body: 'The bar over the view looks from the Front, Back, Left, Right, Top or Iso (keys 1 to 6), in Perspective or Orthographic. Home goes back to the starting view.',
+            body: _tk('The bar over the view looks from the {Front}, {Back}, {Left}, {Right}, {Top @@ view} or {Iso} (keys 1 to 6), in {Perspective} or {Orthographic}. {Home} goes back to the starting view.'),
             before: function () { return open3d().then(function () { only(wall2()); }); },
             act: function (t) {
                 return t.click('[data-s3d-view="top"]', { rest: PACE.acted }).then(function () {
@@ -11893,16 +12029,16 @@
                 var c = A()._s3dCameraState && A()._s3dCameraState();
                 if (!c || !mem.top) return null;
                 var iso = c.position[0] > c.target[0] && c.position[1] > c.target[1] && c.position[2] > c.target[2];
-                return iso ? 'Top, then Iso: the stage seen from above and to one side.' : null;
+                return iso ? _t('{Top @@ view}, then {Iso}: the stage seen from above and to one side.') : null;
             }
         },
         // Frame and focus: a double-click on DEMO WALL 2 turns the camera
         // to it and fills the view with it.
         s3dFocus: {
             since: '1.7.0',
-            target: '#s3d-view', place: 'left', title: 'Frame and focus',
+            target: '#s3d-view', place: 'left', title: _tk('Frame and focus'),
             avoid: [function () { return stagePoint(wall2()); }],
-            body: 'Double-click a screen to focus the camera on it, or press F to frame the selected screens. Home goes back to the starting view.',
+            body: _tk('Double-click a screen to focus the camera on it, or press F to frame the selected screens. {Home} goes back to the starting view.'),
             before: function () { return open3d().then(function () { only(wall2()); }); },
             act: function (t) {
                 var d = s3dDebug();
@@ -11918,13 +12054,13 @@
             },
             check: function () {
                 var d = s3dDebug();
-                if (d && !d.webgl) return 'Without WebGL here, the panel still places each screen.';
+                if (d && !d.webgl) return _t('Without WebGL here, the panel still places each screen.');
                 var c = A()._s3dCameraState && A()._s3dCameraState();
                 var me = d && d.screens.find(function (s) { return s.id === wall2().id; });
                 if (!c || !me || !me.world || !s3dLanded()) return null;
                 var mid = [0, 1, 2].map(function (i) { return (me.world.min[i] + me.world.max[i]) / 2; });
                 var off = Math.hypot(c.target[0] - mid[0], c.target[1] - mid[1], c.target[2] - mid[2]);
-                return off < 1 ? 'The camera turned to ' + wall2().name + ' and framed it.' : null;
+                return off < 1 ? _t('The camera turned to {screen} and framed it.', { screen: wall2().name }) : null;
             }
         },
         // The Header/Footer tab's bars stand over DEMO WALL on the stage
@@ -11932,9 +12068,9 @@
         // them. The switch is set on first, so a Go to finds them up.
         s3dBars: {
             since: '1.7.0',
-            target: '#s3d-bars', place: 'bottom', title: 'Header and footer bars',
+            target: '#s3d-bars', place: 'bottom', title: _tk('Header and footer bars'),
             avoid: ['#s3d-bars', function () { return stagePoint(wall()); }],
-            body: 'The bars from the Header/Footer tab stand over each wall here too, in its colors, each with its size. Bars hides them and shows them again.',
+            body: _tk('The bars from the {Header/Footer} tab stand over each wall here too, in its colors, each with its size. {Bars} hides them and shows them again.'),
             before: function () {
                 return open3d().then(function () {
                     var a = A();
@@ -11954,8 +12090,8 @@
                 var me = d && w ? d.screens.find(function (s) { return s.id === w.id; }) : null;
                 var head = me ? me.bars.find(function (r) { return r.row === 'header'; }) : null;
                 if (!mem.hid || !head || !head.shown || !d.bars) return null;
-                return 'DEMO WALL carries ' + head.bars.length + ' header bars on the stage, ' + head.bars.join(' + ')
-                    + ' panels. Bars hid them and brought them back.';
+                return _t('DEMO WALL carries {n} header bars on the stage, {bars} panels. {Bars} hid them and brought them back.',
+                    { n: head.bars.length, bars: head.bars.join(' + ') });
             }
         },
         // Corners on the 3D tab are 90 degrees, Interior or Exterior (owner,
@@ -11966,12 +12102,12 @@
         // again, so the wall is as it was.
         s3dCorner: {
             since: '1.7.0',
-            target: '#s3d-view', place: 'left', title: '90&deg; corners',
+            target: '#s3d-view', place: 'left', title: _tk('90&deg; corners'),
             avoid: ['#s3d-corner-pop', '#s3d-corners', function () {
                 var w2 = wall2(), at = w2 && A()._s3dDebugSpot ? A()._s3dDebugSpot(w2.id, 3.5) : null;
                 return at ? { x: at[0], y: at[1] } : null;
             }],
-            body: 'Turn on Add corners, then click a seam or the middle of a panel on the selected screen for a 90&deg; corner, Interior or Exterior. It is the same corner the Header/Footer tab sets.',
+            body: _tk('Turn on {Add corners}, then click a seam or the middle of a panel on the selected screen for a 90&deg; corner, {Interior} or {Exterior}. It is the same corner the {Header/Footer} tab sets.'),
             before: function () {
                 return open3d().then(function () {
                     only(wall2());
@@ -12026,11 +12162,11 @@
             },
             check: function (mem) {
                 var d = s3dDebug();
-                if (d && !d.webgl) return 'Without WebGL here, corners are set under Corners on the Header/Footer tab.';
+                if (d && !d.webgl) return _t('Without WebGL here, corners are set under {Corners} on the {Header/Footer} tab.');
                 var w2 = wall2();
                 var none = !w2 || !Array.isArray(w2.riggingCorners) || !w2.riggingCorners.length;
                 return mem.on && mem.corner && none
-                    ? 'With Add corners on, ' + w2.name + ' took an Interior 90° corner between panels 3 and 4, and None took it off again.' : null;
+                    ? _t('With {Add corners} on, {screen} took an {Interior} 90° corner between panels 3 and 4, and {None} took it off again.', { screen: w2.name }) : null;
             }
         },
         // One screen of a group moves alone in 3D when it is picked in the
@@ -12043,9 +12179,9 @@
         // (THREED_ONLY).
         s3dGroupMember: {
             since: '1.7.0',
-            target: '#s3d-scope', ring: ['#s3d-scope', '#s3d-z'], place: 'right', title: 'Move one screen of a group',
+            target: '#s3d-scope', ring: ['#s3d-scope', '#s3d-z'], place: 'right', title: _tk('Move one screen of a group'),
             avoid: ['#layers-list', '#s3d-z'],
-            body: 'Press This screen, or click one screen of the group in the Screens list, and X, Y, Z, the turn and a drag move that screen alone. Press Group and they move the whole wall from its middle.',
+            body: _tk('Press {This screen}, or click one screen of the group in the {Screens} list, and X, Y, Z, the turn and a drag move that screen alone. Press {Group} and they move the whole wall from its middle.'),
             before: function () {
                 return open3d().then(function () {
                     var a = A(), w = wall(), w2 = wall2();
@@ -12123,7 +12259,7 @@
                 var other = screens().find(function (l) { return l.id === mem.other; });
                 if (!one || !other || !mem.moved || !mem.note) return null;
                 if (JSON.stringify(a._s3dPlacementOf(other)) !== mem.otherAt) return null;
-                return one.name + ' moved 2 ft toward the audience and back on its own; ' + other.name + ' stayed where it stood.';
+                return _t('{one} moved 2 ft toward the audience and back on its own; {other} stayed where it stood.', { one: one.name, other: other.name });
             }
         },
         // Export pressed on the 3D tab (1.7.0, app-stage3d-png.js): the
@@ -12131,9 +12267,9 @@
         // preview, then Cancel. Nothing is saved.
         s3dPng: {
             since: '1.7.0',
-            target: '#btn-export', place: 'bottom', title: 'A picture of the stage',
+            target: '#btn-export', place: 'bottom', title: _tk('A picture of the stage'),
             avoid: ['#btn-export', '#export-3d-png-section', '#export-preview', '#export-cancel'],
-            body: 'On the 3D tab, Export opens on 3D PNG: a picture of the stage from the current view or a preset like Front or Top, at the size you pick. The selection and the handles are left out.',
+            body: _tk('On the {3D} tab, {Export} opens on {3D} PNG: a picture of the stage from the current view or a preset like {Front} or {Top @@ view}, at the size you pick. The selection and the handles are left out.'),
             before: function () { closeExport(); return open3d(); },
             act: function (t) {
                 return t.click('#btn-export').then(function () {
@@ -12157,7 +12293,7 @@
             },
             check: function (mem) {
                 return mem.file && !exportOpen()
-                    ? 'The Front view would save as ' + mem.file.replace(/\s*\([^)]*\)\s*$/, '') + '; Cancel closed the dialog and nothing was saved.' : null;
+                    ? _t('The {Front} view would save as {file}; {Cancel} closed the dialog and nothing was saved.', { file: mem.file.replace(/\s*\([^)]*\)\s*$/, '') }) : null;
             },
             after: function () { closeExport(); }
         },
@@ -12166,9 +12302,9 @@
             window: 'output',
             // The button beside Preferences (Matt, 2026-11-17); View >
             // Output to Display does the same.
-            target: '#btn-output-display', place: 'bottom', title: 'Output to Display',
+            target: '#btn-output-display', place: 'bottom', title: _tk('Output to Display'),
             avoid: ['#btn-output-display'],
-            body: 'Output to Display, next to Preferences, sends a canvas full screen to another display, live. Pick the canvas, view and display, then Open output; open one for each display you need.',
+            body: _tk('{Output to Display}, next to {Preferences}, sends a canvas full screen to another display, live. Pick the canvas, view and display, then {Open output}; open one for each display you need.'),
             before: function () { closeOutput(); },
             act: function (t) {
                 // Up already on a Back from the next step, which shares it.
@@ -12184,7 +12320,7 @@
             check: function () {
                 if (!outputOpen()) return null;
                 var note = $('#output-display-note');
-                return 'Pick the canvas and the view, then Open output.' + (note && note.textContent ? ' ' + note.textContent : '');
+                return _t('Pick the canvas and the view, then {Open output}.') + (note && note.textContent ? ' ' + note.textContent : '');
             },
             after: closeOutput
         },
@@ -12192,9 +12328,9 @@
             since: '1.7.0',
             window: 'output',
             target: '#output-display-view', ring: ['#output-display-view', '#output-display-note'],
-            place: 'right', title: 'The view, at 1:1',
+            place: 'right', title: _tk('The view, at 1:1'),
             avoid: ['#output-display-view', '#output-display-note'],
-            body: 'Every tab but 3D can go out, at 1:1: one canvas pixel per display pixel from the top-left corner. Unused canvas stays black, and a canvas bigger than the display is not sent.',
+            body: _tk('Every tab but {3D} can go out, at 1:1: one canvas pixel per display pixel from the top-left corner. Unused canvas stays black, and a canvas bigger than the display is not sent.'),
             before: function () {
                 var a = A();
                 if (!outputOpen() && a && typeof a.openOutputDisplayDialog === 'function') a.openOutputDisplayDialog();
@@ -12208,14 +12344,14 @@
                 var c = outputChoice();
                 if (!outputOpen() || !c || c.view !== 'idm') return null;
                 var note = $('#output-display-note');
-                return 'The IDM Locator is picked.' + (note && note.textContent ? ' ' + note.textContent : '');
+                return _t('The {IDM Locator} is picked.') + (note && note.textContent ? ' ' + note.textContent : '');
             },
             after: closeOutput
         },
         idmOpen: {
             since: '1.7.0',
-            target: '[data-mode="idm"]', place: 'bottom', title: 'The IDM Locator tab',
-            body: 'The IDM Locator fills every screen with one solid color, so a dead pixel or a bad module stands out on the wall.',
+            target: '[data-mode="idm"]', place: 'bottom', title: _tk('The IDM Locator tab'),
+            body: _tk('The {IDM Locator} fills every screen with one solid color, so a dead pixel or a bad module stands out on the wall.'),
             before: function () { closeOutput(); },
             act: function (t) {
                 return t.click('[data-mode="idm"]').then(function () {
@@ -12227,14 +12363,14 @@
             check: function () {
                 var bar = $('#idm-toolbar');
                 return mode() === 'idm' && bar && !bar.hidden
-                    ? 'Every screen is one solid field; the marking tools sit over the view.' : null;
+                    ? _t('Every screen is one solid field; the marking tools sit over the view.') : null;
             }
         },
         idmModules: {
             since: '1.7.0',
-            target: '#idm-modules-x', ring: ['#idm-modules-x', '#idm-modules-y'], place: 'right', title: 'Modules in a cabinet',
+            target: '#idm-modules-x', ring: ['#idm-modules-x', '#idm-modules-y'], place: 'right', title: _tk('Modules in a cabinet'),
             avoid: ['#idm-modules-x', '#idm-modules-y'],
-            body: 'Type how many modules make up one cabinet, across and down. Here each cabinet of DEMO WALL 2 is 2 &times; 2.',
+            body: _tk('Type how many modules make up one cabinet, across and down. Here each cabinet of DEMO WALL 2 is 2 &times; 2.'),
             before: openIdm,
             act: function (t) {
                 return t.type('#idm-modules-x', '2').then(function () {
@@ -12247,14 +12383,14 @@
                 var i = wall2().idm;
                 if (!i || i.modulesX !== 2 || i.modulesY !== 2) return null;
                 var size = $('#idm-module-size');
-                return 'Four modules a cabinet.' + (size && size.textContent ? ' ' + size.textContent + '.' : '');
+                return _t('Four modules a cabinet.') + (size && size.textContent ? ' ' + size.textContent + '.' : '');
             }
         },
         idmMarkColor: {
             since: '1.7.0',
-            target: '#idm-style-color', place: 'bottom', title: 'Mark a bad module',
+            target: '#idm-style-color', place: 'bottom', title: _tk('Mark a bad module'),
             avoid: ['#idm-style-color', function () { return modulePoint(wall2(), MARK_COLOR); }],
-            body: 'With the color mark picked in the toolbar, click a module to fill it with the mark color. Click it again to clear it.',
+            body: _tk('With the color mark picked in the toolbar, click a module to fill it with the mark color. Click it again to clear it.'),
             before: openIdm,
             act: function (t) {
                 return t.click('#idm-style-color').then(function () {
@@ -12263,14 +12399,14 @@
             },
             check: function () {
                 var m = idmMarks(wall2())[MARK_COLOR];
-                return m && m.style === 'color' ? 'Marked: ' + idmText(wall2(), MARK_COLOR) + '.' : null;
+                return m && m.style === 'color' ? _t('Marked: {module}.', { module: idmText(wall2(), MARK_COLOR) }) : null;
             }
         },
         idmMarkX: {
             since: '1.7.0',
-            target: '#idm-style-x', place: 'bottom', title: 'Mark with an X',
+            target: '#idm-style-x', place: 'bottom', title: _tk('Mark with an X'),
             avoid: ['#idm-style-x', function () { return modulePoint(wall2(), MARK_X); }],
-            body: 'Pick X and the next mark draws an X corner to corner instead. Each mark keeps its own style and color.',
+            body: _tk('Pick X and the next mark draws an X corner to corner instead. Each mark keeps its own style and color.'),
             before: openIdm,
             act: function (t) {
                 return t.click('#idm-style-x').then(function () {
@@ -12279,14 +12415,14 @@
             },
             check: function () {
                 var m = idmMarks(wall2())[MARK_X];
-                return m && m.style === 'x' ? 'An X on ' + idmText(wall2(), MARK_X) + '.' : null;
+                return m && m.style === 'x' ? _t('An X on {module}.', { module: idmText(wall2(), MARK_X) }) : null;
             }
         },
         idmField: {
             since: '1.7.0',
-            target: '.idm-swatches', ring: ['.idm-swatches', '.idm-seg'], place: 'right', title: 'The field and its borders',
+            target: '.idm-swatches', ring: ['.idm-swatches', '.idm-seg'], place: 'right', title: _tk('The field and its borders'),
             avoid: ['[data-idm-field="#ff0000"]', '[data-idm-border="lines"]'],
-            body: 'Pick the field: white, red, green, blue or your own. Lines draws every module edge as a thin line in the field&rsquo;s own color, never black.',
+            body: _tk('Pick the field: white, red, green, blue or your own. {Lines} draws every module edge as a thin line in the field&rsquo;s own color, never black.'),
             before: openIdm,
             act: function (t) {
                 return t.click('[data-idm-field="#ff0000"]').then(function () {
@@ -12296,13 +12432,13 @@
             check: function () {
                 var f = idmField();
                 return f.color === '#ff0000' && f.border === 'lines'
-                    ? 'A red field with Lines borders, in the app and on the wall output.' : null;
+                    ? _t('A red field with {Lines} borders, in the app and on the wall output.') : null;
             }
         },
         idmModuleIds: {
             since: '1.7.0',
-            target: '#idm-module-ids', place: 'right', title: 'Module ID',
-            body: 'Module ID labels every module in the Cabinet ID style, A1 B1 / A2 B2, starting again in each cabinet.',
+            target: '#idm-module-ids', place: 'right', title: _tk('Module ID'),
+            body: _tk('{Module ID} labels every module in the {Cabinet ID} style, A1 B1 / A2 B2, starting again in each cabinet.'),
             before: openIdm,
             act: function (t) {
                 return t.click('#idm-module-ids').then(function () {
@@ -12310,14 +12446,14 @@
                 }).then(function () { return t.pause(PACE.acted); });
             },
             check: function () {
-                return idmField().moduleIds === true ? 'Every module carries its label; the list names marks the same way.' : null;
+                return idmField().moduleIds === true ? _t('Every module carries its label; the list names marks the same way.') : null;
             }
         },
         idmColors: {
             since: '1.7.0',
-            target: '.idm-colors', place: 'right', title: 'Your own colors',
+            target: '.idm-colors', place: 'right', title: _tk('Your own colors'),
             avoid: ['#idm-label-color', '[data-idm-auto="labelColor"]'],
-            body: 'Each color that is on the wall right now has a row: pick a color by hand, and Default puts back the field&rsquo;s own color at a lower level.',
+            body: _tk('Each color that is on the wall right now has a row: pick a color by hand, and {Default} puts back the field&rsquo;s own color at a lower level.'),
             before: openIdm,
             act: function (t) {
                 return t.select('#idm-label-color', '#ffff00').then(function () {
@@ -12333,14 +12469,14 @@
             },
             check: function (mem) {
                 return mem.set === '#ffff00' && !idmField().labelColor
-                    ? 'The Module ID labels went yellow, then back to Default.' : null;
+                    ? _t('The {Module ID} labels went yellow, then back to {Default}.') : null;
             }
         },
         idmHighlight: {
             since: '1.7.0',
-            target: '#idm-hl-readout', ring: ['#idm-hl-readout', '#idm-pad'], place: 'right', title: 'Point with the arrow keys',
+            target: '#idm-hl-readout', ring: ['#idm-hl-readout', '#idm-pad'], place: 'right', title: _tk('Point with the arrow keys'),
             avoid: [function () { return modulePoint(wall2(), MARK_KEYS); }],
-            body: 'The arrow keys move an outline from module to module, in the view and on the wall; hold one to speed along. Tap Space to mark it; hold Space and drag to pan.',
+            body: _tk('The arrow keys move an outline from module to module, in the view and on the wall; hold one to speed along. Tap Space to mark it; hold Space and drag to pan.'),
             before: function () {
                 openIdm();
                 var a = A();
@@ -12368,14 +12504,14 @@
             check: function () {
                 var a = A(), hl = a._idmHl && a._idmHl();
                 if (!hl || hl.key !== MARK_KEYS || !idmMarks(wall2())[MARK_KEYS]) return null;
-                return 'Highlighted and marked: ' + idmText(wall2(), MARK_KEYS) + '.';
+                return _t('Highlighted and marked: {module}.', { module: idmText(wall2(), MARK_KEYS) });
             }
         },
         idmPointer: {
             since: '1.7.0',
-            target: '#idm-pointer', place: 'right', title: 'Your mouse on the wall',
+            target: '#idm-pointer', place: 'right', title: _tk('Your mouse on the wall'),
             avoid: ['#idm-pointer', function () { return modulePoint(wall2(), MARK_COLOR); }],
-            body: 'With Show mouse on wall on, your mouse shows as an arrow on the wall output, so the crew sees where you point. Turn it off to keep the wall clean.',
+            body: _tk('With {Show mouse on wall} on, your mouse shows as an arrow on the wall output, so the crew sees where you point. Turn it off to keep the wall clean.'),
             before: openIdm,
             act: function (t) {
                 var a = A();
@@ -12393,13 +12529,13 @@
             },
             check: function () {
                 var st = A()._idmState();
-                return st.pointerOn && st.pointer ? 'The arrow follows your mouse on the wall output of this canvas.' : null;
+                return st.pointerOn && st.pointer ? _t('The arrow follows your mouse on the wall output of this canvas.') : null;
             }
         },
         idmController: {
             since: '1.7.0',
-            target: '#idm-pad-help', place: 'right', title: 'Walk the wall with a controller',
-            body: 'Pair a PlayStation or Xbox controller with this computer: the D-pad steps one module at a time, A or Cross marks and a PlayStation touchpad glides the highlight. This list of its buttons shows while one is connected.',
+            target: '#idm-pad-help', place: 'right', title: _tk('Walk the wall with a controller'),
+            body: _tk('Pair a PlayStation or Xbox controller with this computer: the D-pad steps one module at a time, A or Cross marks and a PlayStation touchpad glides the highlight. This list of its buttons shows while one is connected.'),
             // No controller in a guide: the list is shown as it shows with one.
             before: function () {
                 openIdm();
@@ -12413,7 +12549,7 @@
             },
             check: function () {
                 var c = $('#idm-pad-help');
-                return c && !c.hidden ? 'B or Circle undoes, Y or Triangle goes to the next screen on this canvas and View or Share to the next canvas; the touchpad speed is set here.' : null;
+                return c && !c.hidden ? _t('B or Circle undoes, Y or Triangle goes to the next screen on this canvas and View or Share to the next canvas; the touchpad speed is set here.') : null;
             },
             after: function () {
                 var a = A();
@@ -12425,9 +12561,9 @@
         fiberPhone: {
             since: '1.8.0',
             target: function () { var b = box(); return b ? '[data-lrd-field="fiber-phone-' + b.id + '"]' : '#hardware-dock-body .hw-dock-fiber-phone'; },
-            place: 'top', title: 'Patch fiber with a phone',
+            place: 'top', title: _tk('Patch fiber with a phone'),
             avoid: ['#hardware-dock-body .hw-dock-fiber-phone', '#idm-phone-modal .modal-content'],
-            body: 'Patch on a phone, here or on the Fiber Plan tab, shows a QR code to scan on the same network. A phone at each end checks off every plug, live on both phones and here, and holding a row marks a strand bad.',
+            body: _tk('{Patch on a phone}, here or on the {Fiber Plan} tab, shows a QR code to scan on the same network. A phone at each end checks off every plug, live on both phones and here, and holding a row marks a strand bad.'),
             before: function () { switchView('data-flow'); closePopover(); closeIdmPhone(); openBoxSheet(); },
             act: function (t) {
                 var b = box();
@@ -12450,7 +12586,9 @@
                 var bl = boxLink();
                 if (!bl || !idmPhoneOpen() || $('#idm-phone-title').textContent !== _t('Patch on a phone')) return null;
                 var url = $('#idm-phone-url'), note = $('#idm-phone-note');
-                if (url && url.textContent) return 'The code opens ' + (bl.cable.name || 'TAC A') + ' on a phone, at ' + url.textContent + '.';
+                if (url && url.textContent) {
+                    return _t('The code opens {cable} on a phone, at {address}.', { cable: bl.cable.name || 'TAC A', address: url.textContent });
+                }
                 return note && !note.hidden && note.textContent ? note.textContent : null;
             },
             after: function () { closeIdmPhone(); closeBoxSheet(); }
@@ -12466,8 +12604,8 @@
         fiberPlanTab: {
             fpStep: true,
             since: '1.8.0',
-            target: '.view-tab[data-mode="fiber-plan"]', place: 'bottom', title: 'The Fiber Plan tab',
-            body: 'Fiber Plan draws the show&rsquo;s LED fiber from the Data tab&rsquo;s hardware: the processors on the left, a bubble for each fiber cable, and the boxes and screens they feed on the right.',
+            target: '.view-tab[data-mode="fiber-plan"]', place: 'bottom', title: _tk('The Fiber Plan tab'),
+            body: _tk('{Fiber Plan} draws the show&rsquo;s LED fiber from the {Data} tab&rsquo;s hardware: the processors on the left, a bubble for each fiber cable, and the boxes and screens they feed on the right.'),
             before: function () { closePopover(); hideMenus(); leaveFiberPlan(); },
             act: function (t) {
                 return t.click('.view-tab[data-mode="fiber-plan"]').then(function () {
@@ -12483,8 +12621,9 @@
                 var m = st.model;
                 var procs = m.procs.filter(function (p) { return !p.backup; }).length;
                 var bare = a._fpUnpatched().length;
-                return procs + ' processors, ' + m.boxes.length + ' breakout boxes and ' + a.getFiberCables().length
-                    + ' cables, drawn live' + (bare ? '; ' + bare + ' box inputs have no fiber yet.' : '.');
+                var v = { n: procs, boxes: m.boxes.length, cables: a.getFiberCables().length, bare: bare };
+                return bare ? _t('{n} processors, {boxes} breakout boxes and {cables} cables, drawn live; {bare} box inputs have no fiber yet.', v)
+                    : _t('{n} processors, {boxes} breakout boxes and {cables} cables, drawn live.', v);
             },
             after: function (next) { if (!next || !next.fpStep) leaveFiberPlan(); }
         },
@@ -12498,9 +12637,9 @@
             fpStep: true,
             since: '1.8.0',
             target: function () { var l = fpBackupLink(); return l ? fpDot(l.out) : '#fp-canvas'; },
-            place: 'right', title: 'Give a link its fiber',
+            place: 'right', title: _tk('Give a link its fiber'),
             avoid: ['#fp-modal-host .fp-modal'],
-            body: 'Drag from an output to the box input it feeds, then pick the fiber: here the backup&rsquo;s OPT 1 goes on TAC A, beside the main link. A red link has its two ends on different strands: click it to see why.',
+            body: _tk('Drag from an output to the box input it feeds, then pick the fiber: here the backup&rsquo;s OPT 1 goes on TAC A, beside the main link. A red link has its two ends on different strands: click it to see why.'),
             before: openFiberPlan,
             act: function (t) {
                 var l = null;
@@ -12527,7 +12666,7 @@
             check: function (mem) {
                 var k = mem.link, c = k ? fpLinkCable(k.boxId, k.key) : null;
                 if (!c || !fpReady()) return null;
-                return k.out + ' feeds ' + k.into + ' on ' + (c.name || 'its fiber') + ' now, the fiber the main link rides.';
+                return _t('{out} feeds {input} on {cable} now, the fiber the main link rides.', { out: k.out, input: k.into, cable: c.name || _t('its fiber') });
             },
             after: function (next) { if (!next || !next.fpStep) leaveFiberPlan(); }
         },
@@ -12536,9 +12675,9 @@
         fiberPlanLocation: {
             fpStep: true,
             since: '1.8.0',
-            target: '[data-fp-tool="add-location"]', place: 'right', title: 'Add a location',
+            target: '[data-fp-tool="add-location"]', place: 'right', title: _tk('Add a location'),
             avoid: ['#fp-modal-host .fp-modal'],
-            body: '+ Add location names a place a fiber run breaks, such as a truss or front of house. It is drawn in the middle of the plan, here as ' + FP_LOCATION + '.',
+            body: _tk('+ {Add location} names a place a fiber run breaks, such as a truss or front of house. It is drawn in the middle of the plan, here as {place}.'),
             before: openFiberPlan,
             act: function (t) {
                 return t.wait(fpReady, 8000).then(function (st) {
@@ -12565,7 +12704,7 @@
             check: function () {
                 var b = fpLocation();
                 if (!b || !fpReady() || !$('#fp-stage [data-fp-mid="' + CSS.escape(b.id) + '"]')) return null;
-                return b.name + ' is a location of the show now, in the middle of the plan. A fiber run dragged across it breaks there.';
+                return _t('{place} is a location of the show now, in the middle of the plan. A fiber run dragged across it breaks there.', { place: b.name });
             },
             after: function (next) { if (!next || !next.fpStep) leaveFiberPlan(); }
         },
@@ -12578,9 +12717,9 @@
             fpStep: true,
             since: '1.8.0',
             target: function () { var b = fpLocation(); return b ? '#fp-stage [data-fp-mid="' + CSS.escape(b.id) + '"]' : '#fp-canvas'; },
-            place: 'right', title: 'Run fiber through a barrel',
+            place: 'right', title: _tk('Run fiber through a barrel'),
             avoid: ['#fp-modal-host .fp-modal'],
-            body: 'Drag from an output across a location and let go on its box. A barrel goes in there, with a fiber to it from the processor and one on from it to the box.',
+            body: _tk('Drag from an output across a location and let go on its box. A barrel goes in there, with a fiber to it from the processor and one on from it to the box.'),
             before: openFiberPlan,
             act: function (t) {
                 var a = A(), loc = fpLocation(), k = null, first = null;
@@ -12632,8 +12771,8 @@
                 var bar = end ? a._fpAllBarrels().filter(function (b) { return b.from === end.cable && b.to && b.beachId === k.beach; })[0] : null;
                 var down = fpLinkCable(k.boxId, k.key), home = end ? a.getFiberCable(end.cable) : null;
                 if (!bar || !down || !home || bar.to !== down.id) return null;
-                return k.from + ' runs on ' + (home.name || 'a new fiber') + ' to ' + FP_LOCATION + ', through a barrel there, and on '
-                    + (down.name || 'a new fiber') + ' to ' + k.into + '.';
+                return _t('{out} runs on {first} to {place}, through a barrel there, and on {second} to {input}.',
+                    { out: k.from, first: home.name || _t('a new fiber'), place: FP_LOCATION, second: down.name || _t('a new fiber'), input: k.into });
             },
             after: function (next) { if (!next || !next.fpStep) leaveFiberPlan(); }
         },
@@ -12645,9 +12784,9 @@
             fpStep: true,
             since: '1.8.0',
             target: function () { var b = fpLocation(); return b ? '#fp-stage [data-fp-mid="' + CSS.escape(b.id) + '"]' : '#fp-canvas'; },
-            place: 'right', title: 'Drag through several fibers',
+            place: 'right', title: _tk('Drag through several fibers'),
             avoid: ['#fp-modal-host .fp-modal'],
-            body: 'With a TAC 4 added, drag from an output over each fiber and location on its way to its box: the whole run is patched at once. Hold still on a strand to pick that one.',
+            body: _tk('With a TAC 4 added, drag from an output over each fiber and location on its way to its box: the whole run is patched at once. Hold still on a strand to pick that one.'),
             before: openFiberPlan,
             act: function (t) {
                 var a = A(), loc = fpLocation(), k = null, had = [];
@@ -12682,7 +12821,7 @@
                         var past = $$('#fp-stage .fp-bubble').map(function (el) { return el.getBoundingClientRect(); })
                             .filter(function (r) { return r.left < to.x; })
                             .reduce(function (x, r) { return Math.max(x, r.right + 14); }, 0);
-                        return way.concat([{ x: past, y: way[2].y }, to]);
+                        return fpRound([fpCenter(fpDot(k.out))].concat(way, [{ x: past, y: way[2].y }, to])).slice(1);
                     });
                 }).then(function () {
                     return t.wait(function () { return fpReady() && fpLinkCable(k.boxId, k.key); }, 8000);
@@ -12697,8 +12836,8 @@
                 var end = a.fiberPlanEnds().filter(function (e) { return e.out === k.out; })[0];
                 var down = fpLinkCable(k.boxId, k.key), up = end ? a.getFiberCable(end.cable) : null;
                 if (!up || up.id !== k.up || !down || down.id !== k.down) return null;
-                return k.from + ' runs on ' + (up.name || 'its fiber') + ', through a barrel at ' + FP_LOCATION + ', and on '
-                    + (down.name || 'its fiber') + ' to ' + k.into + ', in one drag.';
+                return _t('{out} runs on {first}, through a barrel at {place}, and on {second} to {input}, in one drag.',
+                    { out: k.from, first: up.name || _t('its fiber'), place: FP_LOCATION, second: down.name || _t('its fiber'), input: k.into });
             },
             after: function (next) { if (!next || !next.fpStep) leaveFiberPlan(); }
         },
@@ -12709,9 +12848,9 @@
             fpStep: true,
             since: '1.8.0',
             target: function () { var b = fpLocation(); return b ? '#fp-stage [data-fp-barrel-add="' + CSS.escape(b.id) + '"]' : '#fp-canvas'; },
-            place: 'right', title: 'Put one more barrel in',
+            place: 'right', title: _tk('Put one more barrel in'),
             avoid: ['#fp-modal-host .fp-modal'],
-            body: 'Drag a strand&rsquo;s far end onto + barrel in a location and it has a barrel there, ready to drag on to the next fiber. Let go on a barrel instead, it takes the place of the strand on it.',
+            body: _tk('Drag a strand&rsquo;s far end onto {+ barrel} in a location and it has a barrel there, ready to drag on to the next fiber. Let go on a barrel instead, it takes the place of the strand on it.'),
             before: openFiberPlan,
             act: function (t) {
                 var a = A(), loc = fpLocation(), up = null, strand = 0, dot = '';
@@ -12746,7 +12885,8 @@
                 var a = A(), k = mem.barrel, b = k ? a._fpOpenBarrels().filter(function (x) { return x.id === k.id; })[0] : null;
                 var up = b ? a.getFiberCable(b.from) : null;
                 if (!up || !fpReady()) return null;
-                return 'Strand ' + k.strand + ' of ' + (up.name || 'the run') + ' is at a barrel in ' + FP_LOCATION + ' now, with nothing on from it yet.';
+                return _t('Strand {n} of {cable} is at a barrel in {place} now, with nothing on from it yet.',
+                    { n: k.strand, cable: up.name || _t('the run'), place: FP_LOCATION });
             },
             after: function (next) { if (!next || !next.fpStep) leaveFiberPlan(); }
         },
@@ -12758,8 +12898,8 @@
         fiberPlanAuto: {
             fpStep: true,
             since: '1.8.0',
-            target: '#fp-auto-on', place: 'right', title: 'Patch every input at once',
-            body: 'Turn on Auto patch and every output that feeds a box runs to it, on its processor&rsquo;s fiber or a new one. Left on, it patches each box that arrives.',
+            target: '#fp-auto-on', place: 'right', title: _tk('Patch every input at once'),
+            body: _tk('Turn on {Auto patch} and every output that feeds a box runs to it, on its processor&rsquo;s fiber or a new one. Left on, it patches each box that arrives.'),
             before: openFiberPlan,
             act: function (t) {
                 var a = A();
@@ -12789,8 +12929,8 @@
                     if (!c) return null;
                     if (names.indexOf(c.name) < 0) names.push(c.name);
                 }
-                return 'Auto patch put ' + links.length + ' bare inputs on fiber, on ' + names.join(' and ')
-                    + '. It stays on for the boxes that arrive.';
+                return _t('{Auto patch} put {n} bare inputs on fiber, on {cables}. It stays on for the boxes that arrive.',
+                    { n: links.length, cables: andSaid(names) });
             },
             after: function (next) { if (!next || !next.fpStep) leaveFiberPlan(); }
         },
@@ -12801,9 +12941,9 @@
             fpStep: true,
             since: '1.8.0',
             target: function () { var l = fpBackupLink(); return l ? fpDot(l.out) : '#fp-canvas'; },
-            place: 'right', title: 'Change the fiber',
+            place: 'right', title: _tk('Change the fiber'),
             avoid: ['#fp-ctx', '#fp-ctx .menu-submenu-pinned > .menu-submenu', '#fp-modal-host .fp-modal'],
-            body: 'Right-click an output, a processor, a box or a screen\'s heading and pick Change fiber: the list says how many strands each fiber has free. Both ends move, and Auto patch leaves them there.',
+            body: _tk('Right-click an output, a processor, a box or a screen\'s heading and pick {Change fiber}: the list says how many strands each fiber has free. Both ends move, and {Auto patch} leaves them there.'),
             before: openFiberPlan,
             act: function (t) {
                 var a = A(), l = null, to = null;
@@ -12811,7 +12951,7 @@
                     if (!st) throw new Error('the Fiber Plan did not draw');
                     l = fpBackupLink();
                     if (!l || !l.inp.cable) throw new Error('the backup link has no fiber');
-                    t.mem.link = { boxId: box().id, key: l.key, out: l.inp.from.proc.name + ' ' + l.inp.from.out.title, was: l.inp.cable.name || 'its fiber' };
+                    t.mem.link = { boxId: box().id, key: l.key, out: l.inp.from.proc.name + ' ' + l.inp.from.out.title, was: l.inp.cable.name || _t('its fiber') };
                     if (!fpInView([fpDot(l.out)])) throw new Error('the port is not in view');
                     return fpRightClick(t, fpDot(l.out));
                 }).then(function () {
@@ -12839,7 +12979,7 @@
             check: function (mem) {
                 var k = mem.link, c = k ? fpLinkCable(k.boxId, k.key) : null;
                 if (!c || c.id !== k.now || !fpReady()) return null;
-                return k.out + ' went from ' + k.was + ' to ' + (c.name || 'its new fiber') + ', and its box with it.';
+                return _t('{out} went from {before} to {now}, and its box with it.', { out: k.out, before: k.was, now: c.name || _t('its new fiber') });
             },
             after: function (next) { fpCloseMenu(); if (!next || !next.fpStep) leaveFiberPlan(); }
         },
@@ -12848,9 +12988,9 @@
         fiberPlanCat: {
             fpStep: true,
             since: '1.8.0',
-            target: '[data-fp-tool="cat-snake"]', place: 'right', title: 'Make a Cat snake',
+            target: '[data-fp-tool="cat-snake"]', place: 'right', title: _tk('Make a Cat snake'),
             avoid: ['#fp-modal-host .fp-modal'],
-            body: '+ Cat snake adds a Cat6A, Cat6 or Cat5e snake for the XDs. Drag an output to it and one of its channels to an XD input: each link takes one channel.',
+            body: _tk('+ {Cat snake} adds a Cat6A, Cat6 or Cat5e snake for the XDs. Drag an output to it and one of its channels to an XD input: each link takes one channel.'),
             before: openFiberPlan,
             act: function (t) {
                 var a = A(), had = [];
@@ -12874,15 +13014,15 @@
             check: function (mem) {
                 var c = mem.snake ? A().getFiberCable(mem.snake) : null;
                 if (!c || !fpReady()) return null;
-                return c.name + ' is on the plan with ' + c.strands + ' channels free, ready to patch.';
+                return _t('{cable} is on the plan with {n} channels free, ready to patch.', { cable: c.name, n: c.strands });
             },
             after: function (next) { if (!next || !next.fpStep) leaveFiberPlan(); }
         },
         idmPhone: {
             since: '1.7.0',
-            target: '#idm-phone-open', place: 'right', title: 'Walk the wall with a phone',
+            target: '#idm-phone-open', place: 'right', title: _tk('Walk the wall with a phone'),
             avoid: ['#idm-phone-open', '#idm-phone-modal .modal-content'],
-            body: 'Use a phone shows a QR code to scan on the same network. Big buttons move and mark, Menu holds Next screen, the colors and the clears, and Swap list keeps Swap mode and Front or Back behind Options.',
+            body: _tk('{Use a phone} shows a QR code to scan on the same network. Big buttons move and mark, {Menu} holds {Next screen}, the colors and the clears, and {Swap list} keeps {Swap mode} and {Front} or {Back} behind {Options}.'),
             before: function () { openIdm(); closeIdmPhone(); },
             act: function (t) {
                 return t.click('#idm-phone-open').then(function () {
@@ -12898,16 +13038,16 @@
             check: function () {
                 if (!idmPhoneOpen()) return null;
                 var url = $('#idm-phone-url'), note = $('#idm-phone-note');
-                if (url && url.textContent) return 'The phone opens ' + url.textContent + '.';
+                if (url && url.textContent) return _t('The phone opens {address}.', { address: url.textContent });
                 return note && !note.hidden && note.textContent ? note.textContent : null;
             },
             after: closeIdmPhone
         },
         idmList: {
             since: '1.7.0',
-            target: '#idm-list', place: 'right', title: 'The marked modules',
+            target: '#idm-list', place: 'right', title: _tk('The marked modules'),
             avoid: [function () { return idmRows()[0] || null; }],
-            body: 'Every mark is listed by screen and where it is, with its Cabinet ID and Module ID under it. Click one and the highlight moves to that module, in the view and on the wall, and stays there.',
+            body: _tk('Every mark is listed by screen and where it is, with its {Cabinet ID} and {Module ID} under it. Click one and the highlight moves to that module, in the view and on the wall, and stays there.'),
             before: openIdm,
             act: function (t) {
                 var row = idmRows()[0];
@@ -12922,14 +13062,14 @@
                 // (app-idm-locator.js _idmGoToRow)
                 var a = A();
                 if (!(n >= 3 && mem.text) || !a || a._idmListHere() !== mem.here) return null;
-                return n + ' marks. The highlight is on ' + mem.text + ', in the view and on the wall.';
+                return _t('{n} marks. The highlight is on {module}, in the view and on the wall.', { n: n, module: mem.text });
             }
         },
         idmSwap: {
             since: '1.7.0',
-            target: '#idm-list', ring: ['#idm-list', '.idm-side-bar'], place: 'right', title: 'Check off the swaps',
+            target: '#idm-list', ring: ['#idm-list', '.idm-side-bar'], place: 'right', title: _tk('Check off the swaps'),
             avoid: [function () { return idmRows()[0] || null; }, '[data-idm-side="back"]'],
-            body: 'Back names each module from behind the wall: its left and right swap, the Col numbers stay. Check Swapped once a module is replaced: its mark leaves the wall and the row moves down to Swapped.',
+            body: _tk('{Back} names each module from behind the wall: its left and right swap, the Col numbers stay. Check {Swapped} once a module is replaced: its mark leaves the wall and the row moves down to {Swapped}.'),
             before: function () {
                 openIdm();
                 var a = A();
@@ -12970,16 +13110,16 @@
                 if (!l || idmMarks(l)[mem.key] || $('#idm-list .idm-row[data-idm-key="' + mem.key + '"]')) return null;
                 if (!$('#idm-swapped-list .idm-row[data-idm-key="' + mem.key + '"]')) return null;
                 if (idmSide() !== 'front' || !mem.back || idmRows().length !== mem.before - 1) return null;
-                return 'Swapped: ' + idmRows().length + ' marks left to swap. From behind the wall it was ' + mem.back + '.';
+                return _t('{Swapped}: {n} marks left to swap. From behind the wall it was {module}.', { n: idmRows().length, module: mem.back });
             }
         },
         idmUnswap: {
             since: '1.7.0',
             // the row lands back on the open list, and the Swapped list
             // goes once it is empty: the ring holds both
-            target: '#idm-list', ring: ['#idm-list', '#idm-swapped'], place: 'right', title: 'Put a swap back',
+            target: '#idm-list', ring: ['#idm-list', '#idm-swapped'], place: 'right', title: _tk('Put a swap back'),
             avoid: [function () { return idmSwappedRows()[0] || null; }],
-            body: 'Uncheck a row on the Swapped list if that module still needs swapping. Its mark goes back on the wall and the row back on the list above.',
+            body: _tk('Uncheck a row on the {Swapped} list if that module still needs swapping. Its mark goes back on the wall and the row back on the list above.'),
             before: openIdm,
             act: function (t) {
                 var row = idmSwappedRows()[0];
@@ -13000,14 +13140,14 @@
                 var l = screens().find(function (x) { return x.id === mem.layerId; });
                 if (!l || !idmMarks(l)[mem.key] || !$('#idm-list .idm-row[data-idm-key="' + mem.key + '"]')) return null;
                 if ($('#idm-swapped-list .idm-row[data-idm-key="' + mem.key + '"]')) return null;
-                return 'Back on the list and the wall: ' + idmRows().length + ' marks to swap.';
+                return _t('Back on the list and the wall: {n} marks to swap.', { n: idmRows().length });
             }
         },
         idmRowsFrom: {
             since: '1.7.0',
-            target: '#idm-list .idm-rows', place: 'right', title: 'Count rows from the floor',
+            target: '#idm-list .idm-rows', place: 'right', title: _tk('Count rows from the floor'),
             avoid: ['#idm-list .idm-rows', function () { return idmRows()[0] || null; }],
-            body: 'Rows from beside each screen counts its rows from the top, or up from the bottom for a wall stacked on the ground. A screen with a footer starts on Bottom.',
+            body: _tk('{Rows from} beside each screen counts its rows from the top, or up from the bottom for a wall stacked on the ground. A screen with a footer starts on {Bottom}.'),
             before: openIdm,
             act: function (t) {
                 var row = idmRows()[0];
@@ -13026,14 +13166,15 @@
             check: function (mem) {
                 if (!mem.to || idmRowsOn(mem.layerId) !== mem.to) return null;
                 var text = $('#idm-list .idm-row[data-idm-key="' + mem.key + '"][data-idm-layer="' + mem.layerId + '"] .idm-row-text');
-                return 'Rows counted from the ' + mem.to + ': ' + mem.before + ' now reads ' + (text ? text.textContent : '') + '.';
+                var v = { before: mem.before, now: text ? text.textContent : '' };
+                return mem.to === 'bottom' ? _t('Rows counted from the bottom: {before} now reads {now}.', v) : _t('Rows counted from the top: {before} now reads {now}.', v);
             }
         },
         idmSwapMode: {
             since: '1.7.0',
-            target: '.idm-swapmode-bar', ring: ['.idm-swapmode-bar', '#idm-list'], place: 'right', title: 'Swap mode',
+            target: '.idm-swapmode-bar', ring: ['.idm-swapmode-bar', '#idm-list'], place: 'right', title: _tk('Swap mode'),
             avoid: ['#idm-swap-mode'],
-            body: 'Turn on Swap mode and the wall goes black but for the modules still to swap, lit in one color; check one Swapped and it goes dark. It stays on until you turn it off, and a tag at the top of the panel says so.',
+            body: _tk('Turn on {Swap mode} and the wall goes black but for the modules still to swap, lit in one color; check one {Swapped} and it goes dark. It stays on until you turn it off, and a tag at the top of the panel says so.'),
             before: openIdm,
             act: function (t) {
                 return t.click('#idm-swap-mode').then(function () {
@@ -13044,15 +13185,15 @@
                 var tag = $('#idm-swap-tag');
                 if (!idmSwap().on || !tag || tag.hidden) return null;
                 var n = idmRows().length;
-                return 'Swap mode is on: ' + n + (n === 1 ? ' module' : ' modules') + ' still to swap, lit on a black wall.';
+                return _tn('{Swap mode} is on: {n} module still to swap, lit on a black wall.', '{Swap mode} is on: {n} modules still to swap, lit on a black wall.', n);
             }
         },
         idmSwapColors: {
             since: '1.7.0',
             target: '.idm-swap-swatches', ring: ['.idm-swapmode-bar', '.idm-swap-swatches'], place: 'right',
-            title: 'Each color, or the whole wall',
+            title: _tk('Each color, or the whole wall'),
             avoid: ['[data-idm-swap-color="#ff0000"]', '#idm-swap-whole'],
-            body: 'White, Red, Green and Blue, or the swatch, pick the color Swap mode and Whole wall light in. Whole wall lights every module in it, with Swap mode on or off, to check a new module against the ones around it.',
+            body: _tk('{White}, {Red}, {Green} and {Blue}, or the swatch, pick the color {Swap mode} and {Whole wall} light in. {Whole wall} lights every module in it, with {Swap mode} on or off, to check a new module against the ones around it.'),
             before: openIdm,
             act: function (t) {
                 return t.click('[data-idm-swap-color="#ff0000"]').then(function () {
@@ -13069,14 +13210,14 @@
                 var sw = idmSwap(), whole = $('#idm-swap-whole');
                 if (!sw.on || sw.color !== '#ff0000' || !sw.whole) return null;
                 if (!whole || whole.getAttribute('aria-pressed') !== 'true') return null;
-                return 'Whole wall lights every module in red with nothing else on the wall. Mark and the arrows wait until you turn it off.';
+                return _t('{Whole wall} lights every module in red with nothing else on the wall. {Mark @@ verb} and the arrows wait until you turn it off.');
             }
         },
         idmSwapModeOff: {
             since: '1.7.0',
-            target: '#idm-swap-mode', ring: ['#idm-swap-mode', '#idm-swap-whole', '#idm-swap-tag'], place: 'right', title: 'Turn Swap mode off',
+            target: '#idm-swap-mode', ring: ['#idm-swap-mode', '#idm-swap-whole', '#idm-swap-tag'], place: 'right', title: _tk('Turn Swap mode off'),
             avoid: ['#idm-swap-mode', '#idm-swap-whole'],
-            body: 'Click Whole wall and Swap mode again when the swaps are done: the field, the marks and the highlight come back, and the tag goes. Clear list under the swap list empties it for the next job.',
+            body: _tk('Click {Whole wall} and {Swap mode} again when the swaps are done: the field, the marks and the highlight come back, and the tag goes. {Clear list} under the swap list empties it for the next job.'),
             before: openIdm,
             // Whole wall first, then Swap mode: each only while it is on,
             // so a second run never turns one back on (owner, 2026-12-02:
@@ -13095,14 +13236,14 @@
             check: function () {
                 var tag = $('#idm-swap-tag');
                 if (idmSwap().on || idmSwap().whole || !tag || !tag.hidden) return null;
-                return 'Swap mode and Whole wall are off: the wall shows the field and the marks again.';
+                return _t('{Swap mode} and {Whole wall} are off: the wall shows the field and the marks again.');
             }
         },
         notesChecklist: {
             since: '1.7.0',
-            target: '#notes-panel', place: 'left', title: 'A checklist in the Notes',
+            target: '#notes-panel', place: 'left', title: _tk('A checklist in the Notes'),
             avoid: ['#notes-checklist-add'],
-            body: 'Under the notes, + Add item starts a to-do and its box checks it off. The list saves with the show.',
+            body: _tk('Under the notes, {+ Add item} starts a to-do and its box checks it off. The list saves with the show.'),
             // The panel folds again, so the steps after it find the Screens
             // list the height they know.
             after: function () { setNotesCollapsed(true); },
@@ -13130,12 +13271,12 @@
                 var it = checklist().find(function (i) { return i.id === mem.id; });
                 var title = $('#notes-checklist .notes-checklist-title');
                 return it && it.done && it.text === 'Walk the wall'
-                    ? (title ? title.textContent : 'Checklist') + ': Walk the wall is checked off.' : null;
+                    ? _t('{list}: Walk the wall is checked off.', { list: title ? title.textContent : _t('Checklist') }) : null;
             }
         },
         outroQuick: {
-            title: 'You&rsquo;re all set', center: true,
-            body: 'Done puts your own project back. Help &rsaquo; Guides opens this guide again and one for each part of the app, starting with the Pixel Map guide below.',
+            title: _tk('You&rsquo;re all set'), center: true,
+            body: _tk('{Done} puts your own project back. {Help} &rsaquo; {Guides} opens this guide again and one for each part of the app, starting with the {Pixel Map} guide below.'),
             before: function () { hideMenus(); closeExport(); closePrefs(); }
         }
     };
@@ -13143,25 +13284,26 @@
     // told as the way back. The act is shared; the check asks for the
     // whole unit, since the clear left nothing to build on.
     STEPS.dropProcessorAgain = Object.assign({}, STEPS.dropProcessor, {
-        title: 'Put it all back',
-        body: 'Drag the processor onto the wall again and every port lands from the first free socket. A cleared processor is one drag from whole.',
+        title: _tk('Put it all back'),
+        body: _tk('Drag the processor onto the wall again and every port lands from the first free socket. A cleared processor is one drag from whole.'),
         check: function (mem) {
             var ps = wallPins();
             if (ps.length <= mem.before || ps.length !== portsNeeded()) return null;
             var socks = ps.map(function (p) { return Number(p.port); }).sort(function (a, b) { return a - b; });
-            return 'All ' + ps.length + ' ports are back on sockets ' + socks[0] + ' to ' + socks[socks.length - 1]
-                + (flagOk() ? '; the flag is green.' : '.');
+            var v = { n: ps.length, first: socks[0], last: socks[socks.length - 1] };
+                return flagOk() ? _t('All {n} ports are back on sockets {first} to {last}; the flag is green.', v)
+                    : _t('All {n} ports are back on sockets {first} to {last}.', v);
         }
     });
     STEPS.dropMultiAgain = Object.assign({}, STEPS.dropMulti, {
-        title: 'Land it again',
-        body: 'Drag multi 1 over the screen once more and its circuits fill from the first. A cleared multi is one drag from whole.',
+        title: _tk('Land it again'),
+        body: _tk('Drag multi 1 over the screen once more and its circuits fill from the first. A cleared multi is one drag from whole.'),
         check: function (mem) {
             var n = mem.landed ? mem.landed() : 0;
             var d = distro();
             var size = A().socaBoxSize ? A().socaBoxSize(wall()) : 6;
             if (!n || n < Math.min(size, A().screenCircuits(wall()).length)) return null;
-            return (d.name || 'SL') + ' multi 1 holds ' + n + ' of ' + size + ' circuits again.';
+            return _t('{distro} multi 1 holds {n} of {size} circuits again.', { distro: d.name || 'SL', n: n, size: size });
         }
     });
 
@@ -13242,27 +13384,27 @@
         { name: 'pixelMap', title: 'Pixel Map', prep: [],
           own: BUILD.pixelWall.concat(['turnLabels', 'turnXY'], BUILD.pixelScreens, BUILD.pixelGroups, ['showLookLabels', 'showLookTurn', 'moveLabels', 'lineUpLabels', 'canvasSizes', 'matchScreens', 'turnLayer', 'helpMenu', 'language', 'assistant', 'checkUpdates',
                                                                               'logViewer', 'logSearch', 'logLine']),
-          intro: 'This guide builds a wall on a scratch show: its cabinets, blanking and colors, Show Look, a second screen, beaches and groups. Your own project is put back when you leave.' },
+          intro: _tk('This guide builds a wall on a scratch show: its cabinets, blanking and colors, {Show Look}, a second screen, beaches and groups. Your own project is put back when you leave.') },
         { name: 'data', title: 'Data', prep: BUILD.pixelWall,
           own: BUILD.data.concat(DATA_PRACTICE),
-          intro: 'On a demo show with one wall, this guide wires its data: processors, redundancy, ports, snakes, a breakout box, fiber and the data cables. Your own project is put back when you leave.' },
+          intro: _tk('On a demo show with one wall, this guide wires its data: processors, redundancy, ports, snakes, a breakout box, fiber and the data cables. Your own project is put back when you leave.') },
         { name: 'power', title: 'Power', prep: BUILD.pixelWall.concat(BUILD.data),
           own: BUILD.power.concat(POWER_PRACTICE),
-          intro: 'On a demo show with its data wired, this guide powers the wall: distros, multis, jumpers, cable stock, custom circuits, balance, a service and two kinds of power. Your own project is put back when you leave.' },
+          intro: _tk('On a demo show with its data wired, this guide powers the wall: distros, multis, jumpers, cable stock, custom circuits, balance, a service and two kinds of power. Your own project is put back when you leave.') },
         { name: 'headerFooter', title: 'Header/Footer and Curves', prep: BUILD.pixelWall.concat(BUILD.data, BUILD.power),
           own: BUILD.headerFooter.concat(HEADER_PRACTICE),
-          intro: 'On a demo show with a wired wall, this guide lays its header and footer bars, then curves the wall and bends a corner. Your own project is put back when you leave.' },
+          intro: _tk('On a demo show with a wired wall, this guide lays its header and footer bars, then curves the wall and bends a corner. Your own project is put back when you leave.') },
         { name: 'threeD', title: '3D and Output', prep: BUILD.pixelWall.concat(BUILD.data, BUILD.power, BUILD.headerFooter, BUILD.pixelScreens),
           own: BUILD.threeD.slice(0, BUILD.threeD.indexOf('outputOpen'))
               .concat(THREED_ONLY, BUILD.threeD.slice(BUILD.threeD.indexOf('outputOpen'))),
-          intro: 'On a demo show with two screens, this guide stands them on a stage in 3D and sends a canvas full screen to a second display. Your own project is put back when you leave.' },
+          intro: _tk('On a demo show with two screens, this guide stands them on a stage in {3D} and sends a canvas full screen to a second display. Your own project is put back when you leave.') },
         { name: 'idm', title: 'IDM', prep: BUILD.pixelWall.concat(BUILD.data, BUILD.power, BUILD.headerFooter, BUILD.pixelScreens, BUILD.threeD),
           own: BUILD.idm,
-          intro: 'On a demo show with two screens, this guide marks bad modules with the IDM Locator, points at them on the wall and keeps a checklist in the Notes. Your own project is put back when you leave.' },
+          intro: _tk('On a demo show with two screens, this guide marks bad modules with the {IDM Locator}, points at them on the wall and keeps a checklist in the {Notes}. Your own project is put back when you leave.') },
         { name: 'binder', title: 'Binder and Exports',
           prep: BUILD.pixelWall.concat(BUILD.data, BUILD.power, BUILD.headerFooter, BUILD.pixelScreens, BUILD.threeD, BUILD.idm, BUILD.pixelGroups),
           own: BUILD.binder.concat(BINDER_PRACTICE),
-          intro: 'On a finished demo show, this guide exports the binder and its sheets, then the other exports and Preferences, and ends on a Cat snake page. Your own project is put back when you leave.' }
+          intro: _tk('On a finished demo show, this guide exports the binder and its sheets, then the other exports and {Preferences}, and ends on a {Cat snake} page. Your own project is put back when you leave.') }
     ];
     var GUIDES = GUIDE_DEFS.map(function (g) { return g.name; });
     var TOURS = {
@@ -13278,13 +13420,14 @@
         var key = g.name.charAt(0).toUpperCase() + g.name.slice(1);
         var next = GUIDE_DEFS[i + 1];
         STEPS['intro' + key] = {
-            title: 'The ' + g.title + ' guide', center: true, body: g.intro,
+            title: 'The ' + g.title + ' guide', says: _tk('The {guide} guide'), guide: g.title, center: true, body: g.intro,
             before: function () { hideMenus(); closeExport(); closePrefs(); switchView('pixel-map'); }
         };
         STEPS['outro' + key] = {
-            title: 'That&rsquo;s the ' + g.title + ' guide', center: true,
-            body: 'Done puts your own project back. '
-                + (next ? 'Next in Help &rsaquo; Guides: ' + next.title + '.' : 'Every guide is under Help &rsaquo; Guides.'),
+            title: 'That&rsquo;s the ' + g.title + ' guide', says: _tk('That’s the {guide} guide'), guide: g.title, center: true,
+            body: next ? _tk('{Done} puts your own project back. Next in {Help} &rsaquo; {Guides}: {next}.')
+                : _tk('{Done} puts your own project back. Every guide is under {Help} &rsaquo; {Guides}.'),
+            next: next ? next.title : null,
             before: function () { hideMenus(); closeExport(); closePrefs(); }
         };
         TOURS[g.name] = {

@@ -14,6 +14,8 @@
 //   _tError(data, 'Could not save')           a server's error, for display
 //   _tErrors(data, 'warnings')                a list of a server's texts
 //   _tKeys('Ctrl+Shift+Z')                    a printed key
+//   lrdI18n.names(_t('Press {Fit}.'))         a sentence that names the app's
+//                                             own buttons, each as it reads
 //
 // THE ENGLISH TEXT IS THE KEY (src/i18n.py): in English each gives back the
 // very text it was given, and a text a language lacks shows in English.
@@ -38,6 +40,9 @@
     'use strict';
     const PRETEND = 'qps';
     const PLURAL_SEP = ' || ', CONTEXT_SEP = ' @@ ';
+    // (a key without the meaning at its end; the one of a name inside a
+    // sentence, {New @@ a language}, stays)
+    const textOf = (key) => key.replace(/ @@ [^{}]*$/, '');
     const settings = root.LRD_LANG || { lang: 'en', offered: [] };
     const page = settings.lang || 'en';
 
@@ -65,7 +70,7 @@
     }
 
     // i18n.py pretend(), the same.
-    const MARK = /\{[A-Za-z_][^{}]*\}|<\/?(?:\d+|b|strong|i|em|kbd|code|br|sub|sup|small|span|a|u)\s*\/?>/g;
+    const MARK = /\{[^{}]+\}|<\/?(?:\d+|b|strong|i|em|kbd|code|br|sub|sup|small|span|a|u)\s*\/?>/g;
     const FROM = 'aeiouAEOUnc', TO = 'áéíöüÅÉØÜñç';
     const accent = (s) => s.replace(/[aeiouAEOUnc]/g, c => TO[FROM.indexOf(c)]);
     function pretend(text) {
@@ -115,7 +120,7 @@
             const words = loaded.get(page);
             const whole = (words === pretending ? [...words.known] : [...words.texts.keys()])
                 .filter(k => !k.includes(PLURAL_SEP));
-            template = new Map(whole.map(k => [k, { text: k.split(CONTEXT_SEP)[0] }])
+            template = new Map(whole.map(k => [k, { text: textOf(k) }])
                 .map(([k, hit]) => [words === pretending ? pretend(hit.text) : words.texts.get(k), hit]));
         }
         return template.get(text);
@@ -175,6 +180,27 @@
     }
 
     const _tk = (text) => text;
+
+    // THE APP'S OWN WORDS IN A SENTENCE (the guides, What's New): {Auto},
+    // {+ Box}, {Top @@ view}, a name in braces that no value has filled. Each
+    // is said as its button, tab or menu says it. A button's "+ " and an
+    // item's "…" or ":" may be left out: {Show Logs} is 'Show Logs…'.
+    const NAMES = /\{([^{}]+?)(?: @@ ([^{}]+))?\}/g;
+    const AROUND = [['', ''], ['+ ', ''], ['', '…'], ['+ ', '…'], ['', ':']];
+    function name(whole, word, context) {
+        if (now.code === 'en') return word;
+        const has = (key) => (now === pretending ? !pretending.known || pretending.known.has(key) : now.texts.has(key));
+        const at = context ? null : AROUND.find(([before, after]) => has(before + word + after));
+        if (context || !at) return context ? _tc(word, context) : look(word, word);
+        if (now === pretending) return pretend(word);
+        const s = look(at[0] + word + at[1], word);
+        return (at[0] ? s.replace(/^[+＋]\s*/, '') : s).replace(at[1] ? /\s*(?:…|\.\.\.|[:：])$/ : /$^/, '');
+    }
+    function names(text) {
+        if (!text || !text.includes('{')) return text;
+        const out = text.replace(NAMES, name);
+        return keep(out, toEnglish(text, 1).replace(NAMES, '$1'), null);
+    }
 
     // Names in a sentence, each as it is.
     const lists = new Map();
@@ -339,7 +365,7 @@
     }
 
     root.lrdI18n = {
-        add, within, english, toEnglish, ready, choose,
+        add, within, english, toEnglish, ready, choose, names,
         page: () => page,                       // the page's language
         lang: () => now.code,                   // the one in force, for a cache's key
         offered: () => settings.offered || [],

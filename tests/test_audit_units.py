@@ -115,7 +115,7 @@ def test_the_snake_home_run_tip_does_not_say_feet():
     path = os.path.join(os.path.dirname(__file__), '..', 'src', 'static', 'js',
                         'quickstart.js')
     src = open(path, encoding='utf-8').read()
-    m = re.search(r"place: 'top', title: 'The snake&rsquo;s home run',\s*body: '([^']*)'", src)
+    m = re.search(r"place: 'top', title: _tk\('The snake&rsquo;s home run'\),\s*body: _tk\('([^']*)'\)", src)
     assert m, 'the snake home run step is gone'
     assert 'feet' not in m.group(1), m.group(1)
 

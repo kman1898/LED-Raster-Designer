@@ -93,11 +93,11 @@ def test_the_guide_points_at_the_usable_amps():
     src = _read(JS, 'quickstart.js')
     step = src[src.index('panelWatts: {'):src.index('panelInput: {')]
     assert "'#power-amperage-usable'" in step
-    assert 'Beside Amperage you see the amps you can use' in step
+    assert 'Beside {Amperage} you see the amps you can use' in step
     assert "$('#power-amperage-usable')" in step
     share = src[src.index('splitters: {'):src.index('takeOver: {')]
-    assert "' A usable on a '" in share and "' A breaker.'" in share
-    assert "' A circuit.'" not in share
+    assert '{usable} A usable on a {breaker} A breaker.' in share
+    assert ' A circuit.' not in share
 
 
 # ── wording outside the guards ────────────────────────────────────────────
