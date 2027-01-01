@@ -1580,9 +1580,13 @@ class _Binder {
     }
 
     _setBinderPreference(key, value) {
-        const prefs = { ...(typeof this.getPreferences === 'function' ? this.getPreferences() : {}) };
-        if (prefs[key] === value) return false;
-        prefs[key] = value;
+        return this._setBinderPreferences({ [key]: value });
+    }
+
+    _setBinderPreferences(set) {
+        const was = (typeof this.getPreferences === 'function' ? this.getPreferences() : null) || {};
+        if (Object.keys(set).every(k => was[k] === set[k])) return false;
+        const prefs = { ...was, ...set };
         this._serverPreferences = prefs;
         try { localStorage.setItem('appPreferences', JSON.stringify(prefs)); } catch (_) {}
         return fetch('/api/preferences', {
