@@ -121,7 +121,7 @@ function listen(app, said, trying) {
     return () => own.forEach((desc, name) => { if (desc) Object.defineProperty(app, name, desc); else delete app[name]; });
 }
 
-const heard = () => ({ errors: [], notes: [], locked: [], repack: [] });
+const heard = (trying = false) => ({ errors: [], notes: [], locked: [], repack: [], trying });
 
 // Ends a change that did not happen, in the app's own words where it gave any.
 function stop(ctx, said, otherwise) {
@@ -169,7 +169,7 @@ function holdApp(app) {
 // the app's is thrown.
 export function trial(ctx, work, look) {
     const app = ctx.app, project = app.project, view = window.canvasRenderer;
-    const said = heard();
+    const said = heard(true);
     const back = [holdApp(app), app._holdPowerRecords(),
         hold(project, k => ['layers', 'distros', 'pullSheetEdits'].includes(k)),
         ...project.layers.map(l => hold(l, k => k.startsWith('power') || k === 'panels' || k === 'imageData'))];
