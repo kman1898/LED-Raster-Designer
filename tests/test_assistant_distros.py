@@ -2,9 +2,13 @@
 (assistant_areas/distros.py, assistant-distros.js), each called for real."""
 import json
 
+import pytest
+
 import assistant_power_rig as power
 import assistant_rig as rig
 from assistant_power_rig import _guard, a, page  # noqa: F401 (the fixtures)
+
+pytest.importorskip("playwright.sync_api", reason="playwright not installed")
 
 
 def record(page, did):
