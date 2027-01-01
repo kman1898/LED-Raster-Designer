@@ -203,6 +203,9 @@ async function take(line) {
 }
 
 process.stdout.on('error', () => process.exit(0));
+// Ends once every answer is out. On macOS and Linux a long one is still
+// being written when say() returns, and exit() would cut it off.
+const leave = () => process.stdout.write('', () => process.exit(0));
 let waiting = 0;
 let ended = false;
 readline.createInterface({ input: process.stdin, crlfDelay: Infinity })
@@ -211,12 +214,12 @@ readline.createInterface({ input: process.stdin, crlfDelay: Infinity })
         waiting += 1;
         take(line).catch(e => process.stderr.write(`${e && e.stack}\n`)).finally(() => {
             waiting -= 1;
-            if (ended && !waiting) process.exit(0);
+            if (ended && !waiting) leave();
         });
     })
     .on('close', () => {
         // the client is gone; what is under way has a moment to finish
         ended = true;
-        if (!waiting) process.exit(0);
+        if (!waiting) leave();
         setTimeout(() => process.exit(0), 5000).unref();
     });

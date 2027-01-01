@@ -248,6 +248,20 @@ def test_turned_on_and_off_and_a_new_key_while_it_runs(script, live):
     assert 'missing' in s.ask(*call)['result']['content'][0]['text']
 
 
+@needs_node
+def test_a_long_answer_is_whole_when_the_client_has_stopped_asking(script, live):
+    """The input ends while the longest answer is on its way: all of it
+    comes, and the script then ends by itself. (On macOS and Linux a pipe
+    takes 64 KB at a time; Windows writes it all before it goes on.)"""
+    s = script()
+    s.write({'jsonrpc': '2.0', 'id': 1, 'method': 'tools/list', 'params': {'_meta': META}})
+    s.p.stdin.close()
+    got = s.read()
+    assert len(json.dumps(got)) > 65536, 'no longer than one write of a pipe: this proves nothing'
+    assert got['result']['tools'] == assistant_tools.listed()
+    assert s.p.wait(10) == 0
+
+
 def _settings(tmp_path, **changed):
     """A settings file like the app's own, with something else in it."""
     with open(assistant_link.file_path(), encoding='utf-8') as fh:
