@@ -72,5 +72,5 @@ TOOLS = [
         'The paper size of every binder, and whether its pages have a frame and a title block. These are the person\'s '
         'preferences, kept for every show, so Undo does not take them back.',
         sheet=one_of('The paper size.', 'letter', 'tabloid', 'archc', 'archd', 'a4', 'a3'),
-        frame_and_title_block=yes_no('A frame round every page, with the title block.')),
+        frame=yes_no('A frame round every page, with the title block.')),
 ]

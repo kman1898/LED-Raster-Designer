@@ -2448,7 +2448,7 @@ export class LEDRasterApp {
         return dropped;
     }
 
-    createNewProject() {
+    createNewProject({ pick = true } = {}) {
         if (this._refuseWhileGuideElsewhere('new')) return;
         this.resetApplicationState();
         // Another page's replace taken in after this request went: the
@@ -2456,7 +2456,7 @@ export class LEDRasterApp {
         // already (_onProjectReplaced). This answer is let go.
         let replacesAtSend = null;
         let show = null;
-        this._layerSavesSettled().then(() => {
+        return this._layerSavesSettled().then(() => {
             replacesAtSend = this._foreignReplaces || 0;
             return fetch(`/api/project/new?${this._replaceQuery('new')}`, { method: 'POST' });
         })
@@ -2544,7 +2544,7 @@ export class LEDRasterApp {
 
                 // File > New asks for the panel of the first screen, the
                 // same as a launch (app-presets.js maybeOpenStartupPicker).
-                if (typeof this.maybeOpenStartupPicker === 'function') this.maybeOpenStartupPicker('new');
+                if (pick && typeof this.maybeOpenStartupPicker === 'function') this.maybeOpenStartupPicker('new');
             });
     }
 

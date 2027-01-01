@@ -43,6 +43,7 @@ import { sendClientLog } from './helpers.js';
 const BUSY_MS = 8000;            // the person is given this long to finish
 const TYPING_MS = 3000;          // a key this recent is somebody typing
 const SETTLE_MS = 45000;
+const FROM_START_PAGE = ['list_recent_shows', 'open_recent_show', 'start_new_show'];
 const ASK_MS = 60000;            // assistant_tools.py ASK_S
 const MOST_ITEMS = 100;          // of what changed, in one answer
 // One load of the page: a call it was working on when it was reloaded is
@@ -281,7 +282,7 @@ class _Assistant {
     }
 
     async _assistantRun(call) {
-        const no = this._assistantClosed();
+        const no = this._assistantClosed(call.tool);
         if (no) throw new Refused(no);
         if (call.steps || call.kind === 'change') return this._assistantChange(call);
         const handler = await this._assistantHandler(call);
@@ -296,12 +297,13 @@ class _Assistant {
         return isAsync(handler) ? handler(args, ctx) : english(() => handler(args, ctx));
     }
 
-    // Why nothing can be asked of this page now, or ''.
-    _assistantClosed() {
+    // Why nothing can be asked of this page now, or ''. The start page is in
+    // the way of every tool but those that put a show in its place.
+    _assistantClosed(tool) {
         const start = document.getElementById('start-page-modal');
         if (SERVER_LINK.gone || !this.project || !this._initialLoadComplete) return 'LED Raster Designer is still opening. Try again in a moment.';
-        if (start && start.style.display !== 'none') {
-            return 'LED Raster Designer is on its start page. Ask the person to open a show or start a new one, then try again.';
+        if (start && start.style.display !== 'none' && !FROM_START_PAGE.includes(tool)) {
+            return 'LED Raster Designer is on its start page. Open a show first: open_recent_show or start_new_show, or ask the person to.';
         }
         if (this._guideRunningElsewhere() || this._guideHoldsWindow()) {
             return 'A guide is running in LED Raster Designer, and it holds the show. Ask the person to finish or close it, then try again.';
@@ -331,7 +333,7 @@ class _Assistant {
             await new Promise(r => setTimeout(r, 100));
         }
         if (call.dropped) throw new Refused('The request was given up on.');
-        const no = this._assistantClosed();
+        const no = this._assistantClosed(call.tool);
         if (no) throw new Refused(no);
         // A value typed and left in its field is the person's own change: it
         // lands, as its own step, before the assistant's.
@@ -596,13 +598,18 @@ class _Assistant {
 
     // ---- the person's yes -----------------------------------------------------
 
+    // The person has a question to answer: the call may take that much longer.
+    _assistantWaits(call) {
+        this.socket.emit('assistant_waiting', { id: call.id, seconds: ASK_MS / 1000 });
+    }
+
     // Asks in the app, and throws where the answer is no or none came.
     // "Allow until I quit" answers its kind for this run of the app.
     async _assistantAsk(call, asks) {
         const allowed = call.allowed || [];
         const left = asks.filter(a => !allowed.includes(a.kind));
         if (!left.length) return;
-        this.socket.emit('assistant_waiting', { id: call.id, seconds: ASK_MS / 1000 });
+        this._assistantWaits(call);
         const title = document.title;
         document.title = _t('Waiting for your answer');
         let answer;

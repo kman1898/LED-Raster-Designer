@@ -273,7 +273,7 @@ def test_pages_are_combined_and_split(page, a, show):
 def test_the_paper_size_is_a_preference(page, a, show):
     was = a.call('get_binder')['paper']
     try:
-        assert a.call('set_binder_paper', sheet='a3', frame_and_title_block=False) == {'sheet': 'a3', 'frame_and_title_block': False}
+        assert a.call('set_binder_paper', sheet='a3', frame=False) == {'sheet': 'a3', 'frame': False}
         assert page.evaluate("() => window.app.getPreferences().binderSheet") == 'a3'
         assert rig.steps(page) == []
     finally:

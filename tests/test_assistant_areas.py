@@ -206,7 +206,8 @@ def test_pictures(page, a, wall):
     assert _picture(data).tobytes() != _picture(one).resize((512, 384)).tobytes()
     page.click('[data-mode="fiber-plan"]')
     try:
-        assert 'Nothing stands on the Fiber Plan' in a.refused('get_picture')
+        plan = a.result('get_picture', {'width': 600})
+        assert plan['structuredContent']['view'] == 'fiber-plan' and _picture(plan).width <= 600
     finally:
         page.click('[data-mode="pixel-map"]')
     assert rig.steps(page) == []

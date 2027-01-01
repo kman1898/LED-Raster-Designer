@@ -29,7 +29,85 @@ async function step(ctx, args, way) {
     return { [way === 'undo' ? 'undone' : 'redone']: done };
 }
 
+const LATE = 'The person did not answer within a minute, so nothing was done. Ask them, then try again.';
+
+// The open show is about to make room for another: the person allows it, and
+// is offered a save of what is not saved.
+async function makeRoom(ctx, what, question) {
+    const app = ctx.app;
+    await ctx.ask(what, question);
+    if (app.projectHasUnsavedChanges()) {
+        app._assistantWaits(ctx.call);
+        const answer = await app._askAboutChanges(what, { timeout: 60000, timeoutValue: 'late' });
+        if (answer === 'late') ctx.refuse(LATE);
+        if (answer === 'cancel') ctx.refuse('The person wants to stay with the open show. Nothing was done.');
+        if (answer === 'save') await saveFirst(ctx);
+    }
+    // (an answer that came after the call was given up on)
+    if (ctx.call.dropped) ctx.refuse('That took too long, so nothing was done. Try again.');
+    await ctx.settled();
+}
+
+// Over the show's own file, or where the person says in the Save window.
+async function saveFirst(ctx) {
+    const { path } = await (await fetch('/api/assistant/show-file')).json();
+    let why = '';
+    if (path) {
+        const said = await (await fetch('/api/assistant/show-file', {
+            method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ path }) })).json();
+        if (said.ok) return;
+        why = ` ${said.error || ''}`;
+    } else {
+        ctx.app._assistantWaits(ctx.call);
+        ctx.app._assistantWaits(ctx.call);
+        const saved = await ctx.app.saveProjectToFile();
+        if (saved && saved.saved) return;
+    }
+    ctx.refuse(`The open show was not saved, so it stays open.${why}`);
+}
+
+// Recent Files as its menu lists them.
+const recent = (app) => {
+    const list = app.getRecentFiles();
+    const names = app.recentFileLabels(list);
+    return list.map((file, i) => ({ id: app.recentFileKey(file), name: names[i], file }));
+};
+
+const opened = (app) => ({ name: app.project.name || '', screens: app.project.layers.filter(l => (l.type || 'screen') === 'screen').length });
+
 export const tools = {
+    list_recent_shows(args, ctx) {
+        return ctx.page(recent(ctx.app), args, 'shows', s => ({
+            id: s.id, name: s.name, screens: s.file.screenCount,
+            last_used: new Date(s.file.timestamp || s.file.savedAt || 0).toISOString(),
+            ...(s.file.path ? { file: s.file.path } : { a_copy_kept_in_the_app: true }) }));
+    },
+
+    async open_recent_show(args, ctx) {
+        const app = ctx.app;
+        const show = ctx.find(recent(app), args.show, 'show in Recent Files');
+        if (show.file.path) {
+            const read = await app.nativeReadFile(show.file.path);
+            if (read.missing) ctx.refuse(`${show.name} is not at ${show.file.path} any more: it was moved, renamed or deleted. Ask the person where it is.`);
+            if (!read.ok) ctx.refuse(`${show.name} could not be read: ${lrdI18n.toEnglish(String(read.error))}`);
+        }
+        await makeRoom(ctx, 'open', _t('Open {name} in place of this show?', { name: show.name }));
+        if (!(await app.openRecentFile(show.file))) ctx.refuse(`${show.name} did not open. The app says why on screen.`);
+        await ctx.settled();
+        return { opened: true, ...opened(app) };
+    },
+
+    async start_new_show(args, ctx) {
+        const app = ctx.app;
+        await makeRoom(ctx, 'new', _t('Start a new show in place of this one?'));
+        const before = app.project;
+        await app.startNewProject({ pick: false });
+        if (app.project === before) ctx.refuse('The new show was not started.');
+        app.closeStartPage();
+        await ctx.settled();
+        return { started: true, ...opened(app) };
+    },
+
     async get_show(args, ctx) {
         const app = ctx.app;
         const p = app.project;

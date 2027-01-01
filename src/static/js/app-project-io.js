@@ -433,6 +433,16 @@ class _ProjectIo {
     // The question itself, also asked when it is the server that says the
     // show has changes (quitApp, updater.js install).
     async _askToSave(what) {
+        const answer = await this._askAboutChanges(what);
+        if (answer === 'discard') return true;
+        if (answer !== 'save') return false;
+        const saved = await this.saveProjectToFile();
+        return !!(saved && saved.saved);
+    }
+
+    // ...answering 'save', 'discard' or 'cancel'. `more`: what appAsk takes
+    // too (a time to answer in: an assistant's own question).
+    async _askAboutChanges(what, more = {}) {
         const name = (this.project && this.project.name) || '';
         const question = what === 'new' ? (name
             ? _t("Save the changes to {name} before starting a new project? If you don't save, your changes are lost.", { name })
@@ -458,13 +468,10 @@ class _ProjectIo {
                 { label: _t("Don't Save"), value: 'discard' },
                 { label: _t('Cancel'), value: 'cancel' },
             ],
-            cancel: 'cancel',
+            cancel: 'cancel', ...more,
         });
         sendClientLog('unsaved_changes_answered', { what: what || null, answer });
-        if (answer === 'discard') return true;
-        if (answer !== 'save') return false;
-        const saved = await this.saveProjectToFile();
-        return !!(saved && saved.saved);
+        return answer;
     }
 
     // File > Quit (the host's pages only: app.index renders the item by
@@ -522,11 +529,18 @@ class _ProjectIo {
     async requestNewProject() {
         if (typeof this._refuseWhileGuideElsewhere === 'function' && this._refuseWhileGuideElsewhere('new')) return false;
         if (!(await this.confirmUnsavedChanges('new'))) return false;
+        this.startNewProject();
+        return true;
+    }
+
+    // The new project itself, nothing left to ask. `pick` false: no panel
+    // picker for its first screen (an assistant sets that one up). Resolves
+    // once it stands.
+    startNewProject({ pick = true } = {}) {
         // A new project answers the launch's question on every page
         // (app-start-page.js _settleLaunch).
         if (typeof this._settleLaunch === 'function') this._settleLaunch('new_project');
-        this.createNewProject();
-        return true;
+        return this.createNewProject({ pick });
     }
 
     // File > Open. On the host the OS Open dialog picks the file and the

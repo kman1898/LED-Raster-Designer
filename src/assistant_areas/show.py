@@ -1,5 +1,5 @@
 """An assistant's tools for the show itself (assistant-show.js)."""
-from assistant_schema import DRY_RUN, fields, integer, text
+from assistant_schema import CURSOR, DRY_RUN, LIMIT, REF, fields, integer, text
 from assistant_tools import CHANGE, CHANGED, Tool, act, read
 
 TOOLS = [
@@ -7,6 +7,16 @@ TOOLS = [
          'The show open in the app: its name and file, whether it has unsaved changes, its canvases, screen groups, '
          'processors and distros by name, how many screens it has, its cable length unit, and the tab and screens '
          'the person has picked. Start here.'),
+    read('list_recent_shows', 'List the recent shows',
+         'The shows in the app\'s Recent Files, the latest first. open_recent_show opens one.', limit=LIMIT, cursor=CURSOR),
+    act('open_recent_show', 'Open a recent show',
+        'Open a show from Recent Files in place of the one that is open. The person is asked in the app first, and is '
+        'offered a save of changes that are not saved. Any other show file is opened by the person, with File, Open.',
+        'show', destructive=True, seconds=120.0,
+        show={**REF, 'description': 'The show, by its name or its id from list_recent_shows.'}),
+    act('start_new_show', 'Start a new show',
+        'Start an empty show with one screen in place of the one that is open. The person is asked in the app first, and '
+        'is offered a save of changes that are not saved.', destructive=True, seconds=120.0),
     act('save_show', 'Save the show',
         'Save the show over the file it was opened from or last saved to. The person is asked in the app first, and has '
         'a minute to answer. A show that has no file yet is saved by the person, once, with File, Save.'),

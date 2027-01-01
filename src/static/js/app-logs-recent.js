@@ -1047,7 +1047,11 @@ class _LogsRecent {
         if (idx < 0 || idx >= recent.length) return false;
         // Unsaved work is asked about first, as File > Open and New do.
         if (!(await this.confirmUnsavedChanges('open'))) return false;
-        const file = recent[idx];
+        return this.openRecentFile(recent[idx]);
+    }
+
+    // ...with nothing left to ask.
+    async openRecentFile(file) {
         if (file && file.path) {
             sendClientLog('recent_file_open', { path: file.path });
             return this.openProjectFromPath(file.path, { source: 'recent' });

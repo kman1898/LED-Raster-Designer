@@ -35,7 +35,7 @@ function settings(app) {
         view: info.view, screen_order: back(ORDERS, info.screenOrder),
         group_sheets: groupSheets(app).map(({ name, side, prints }) => ({ group: name, side, prints })),
         title_block: { venue: info.venue, dates: info.dates, designer: info.designer, project_manager: info.projectManager, drafter: info.drafter },
-        paper: { sheet: app.getBinderSheet(), frame_and_title_block: app.getBinderTitleBlock() },
+        paper: { sheet: app.getBinderSheet(), frame: app.getBinderTitleBlock() },
         revision: app.getPullSheetSettings().rev,
         revisions: info.revisions.map(r => ({ no: r.no, revision: r.rev, date: r.date, by: r.by, note: r.description })),
     };
@@ -273,11 +273,11 @@ export const tools = {
 
     async set_binder_paper(args, ctx) {
         const app = ctx.app;
-        if (args.sheet === undefined && args.frame_and_title_block === undefined) ctx.refuse('Say what to change: sheet or frame_and_title_block.');
+        if (args.sheet === undefined && args.frame === undefined) ctx.refuse('Say what to change: sheet or frame.');
         if (args.sheet !== undefined) await app.setBinderSheet(args.sheet);
-        if (args.frame_and_title_block !== undefined) await app.setBinderTitleBlock(args.frame_and_title_block);
+        if (args.frame !== undefined) await app.setBinderTitleBlock(args.frame);
         app.syncBinderControls();
         redraw(app);
-        return { sheet: app.getBinderSheet(), frame_and_title_block: app.getBinderTitleBlock() };
+        return { sheet: app.getBinderSheet(), frame: app.getBinderTitleBlock() };
     },
 };
