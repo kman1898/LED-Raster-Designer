@@ -219,6 +219,23 @@ make next, so it never changes a show you already have.
 - A show from any earlier version opens and is brought up to date.
 - The app checks for new releases and offers them from **Help**.
 
+### An assistant that works on the show with you
+
+An assistant on the same computer, such as Claude, can read and change the
+show you have open: "set every patch cable at the processors to 5 feet", "rename these
+screens left to right", "what has no length yet on the pull sheet?"
+
+1. **Help > Connect an assistant**, and turn it on. It is off until you do.
+2. In Claude's desktop app: press **Save connector file**, then open the file
+   and install it. Save it again after you update LED Raster Designer.
+3. In another program that speaks MCP (the Model Context Protocol): give it
+   the address and the key from the same window.
+
+You see each change as it happens, and each one is a single undo. Locked
+screens stay as they are unless you ask for one to be unlocked. The app asks
+you before an assistant saves over your file. Only programs on your own
+computer that have the key can connect.
+
 ---
 
 ## Questions

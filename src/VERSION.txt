@@ -37,6 +37,16 @@ LANGUAGES
   its paperwork before you hand it out. The guides and What's New are
   still in English.
 
+AN ASSISTANT
+
+- NEW: An assistant on your computer can read and change the show you have
+  open. Ask it to set every patch cable at the processors to 5 feet, rename
+  a row of screens or read back the pull sheet, and watch it happen. Turn
+  it on in Help > Connect an assistant, and save the connector file there
+  or copy the address for any program that speaks MCP. Each change is one
+  undo, locked screens stay locked, and the app asks you before your file
+  is saved over.
+
 FIBER
 
 - NEW: The Fiber Plan tab draws the show's LED fiber: each processor at

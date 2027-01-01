@@ -247,6 +247,7 @@ def test_bad_arguments_name_the_field(page, a, show):
 # without one here fails the test below: every one of them must refuse.
 ON_A_LOCKED_SCREEN = {
     'update_screens': {'screens': ['Roof'], 'set': {'columns': 7}},
+    'set_cable_lengths': {'screens': ['Roof'], 'kinds': ['power_circuit', 'data', 'power_multi'], 'length': '77'},
 }
 # It is the one way a lock may change; its own tests are below.
 LOCKS = {'set_screens_locked', 'run_batch'}
