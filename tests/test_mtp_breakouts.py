@@ -416,7 +416,7 @@ def test_the_phone_page_says_the_breakout_and_patch_cable(client):
     (card,) = [c for c in cards if c['id'] == mtp['id']]
     (row,) = card['rows']
     assert row['extension'] == "Through the MTP breakout, 10' LC duplex patch cable"
-    assert row['processorExtension'] == 'Through the MTP breakout, ST patch cable'
+    assert row['processorExtension'] == 'MTP breakout to ST'
 
 
 # ── in the browser: the Fiber Plan, the tray, the pull list ─────────────
@@ -468,6 +468,17 @@ def _mtp_page(page, e2e_server):
     ids['trunk'] = page.evaluate(TRUNK_JS, ids)
     page.wait_for_function("(id) => (window.app.getFiberCable(id) || {}).breakouts", arg=ids['trunk'])
     return ids
+
+
+def _patch_lengths(page, cable, ft=10):
+    """Every patch cable of an MTP given a length, at both ends: one with
+    none is not pulled (tests/test_mtp_patch_blank.py)."""
+    page.evaluate("""async ([c, ft]) => { const a = window.app;
+        for (const e of a.fiberMtpEnds(c)) for (const l of e.links) {
+            if (l.signal) await a._processorRequest(`/api/fiber-signals/${l.signal.id}`, 'PUT', {patches: {[l.side]: ft}}, 'Set Patch Cable Length');
+            else await a.setMtpPatchLength(l.box, l.key, e.end, ft);
+        } }""", [cable, ft])
+    _quiet(page)
 
 
 def _places(page):
@@ -522,6 +533,12 @@ def test_the_pull_list_counts_one_breakout_per_end_and_the_patch_cables(page, e2
     count = lambda t: sum(r['qty'] for r in totals if r['type'] == t)
     # TRUNK's two ends and RUN A's box end
     assert count('MTP breakout · MTP to LC duplex') == 3, [r for r in totals if 'MTP' in r['type']]
+    # no patch cable has a length yet, so none is pulled
+    assert count('Patch cable · LC duplex') == 0, [r for r in totals if 'atch' in r['type']]
+    _patch_lengths(page, ids['trunk'])
+    _patch_lengths(page, ids['runA'])
+    totals = page.evaluate("""() => { window.app._circuitTailCache = null;
+        return JSON.parse(JSON.stringify(window.app.buildPullList().totals)); }""")
     # TRUNK's patch cable at the processor and at the box, RUN A's at the box
     assert count('Patch cable · LC duplex') == 3, [r for r in totals if 'atch' in r['type']]
     # the selected fiber's panel says the same for its own
@@ -530,7 +547,7 @@ def test_the_pull_list_counts_one_breakout_per_end_and_the_patch_cables(page, e2
     note = page.inner_text('#fp-inspector .fp-note')
     assert '1 × MTP breakout · MTP to LC duplex · processor end' in note
     assert '1 × MTP breakout · MTP to LC duplex · box end' in note
-    assert '2 × Patch cable · LC duplex · no length' in note
+    assert "2 × Patch cable · LC duplex · 10'" in note
     assert page.errors == []
 
 
@@ -559,6 +576,8 @@ def test_a_quad_and_a_signal_are_counted_as_the_cables_are(page, e2e_server):
                          ids['trunk'])
     # SX B stands at Video World: the signal's start joins its breakout
     assert ends == [['processor', 'opticalCON QUAD', 3, 2], ['box', 'LC duplex', 2, 2], ['box', 'LC duplex', 1, 1]], ends
+    _patch_lengths(page, ids['trunk'])
+    _patch_lengths(page, ids['runA'])
     totals = page.evaluate("""() => { window.app._circuitTailCache = null;
         return JSON.parse(JSON.stringify(window.app.buildPullList().totals)); }""")
     count = lambda t: sum(r['qty'] for r in totals if r['type'] == t)
@@ -574,8 +593,8 @@ def test_a_quad_and_a_signal_are_counted_as_the_cables_are(page, e2e_server):
     page.evaluate("(c) => window.app._fpSelect('cable', c)", ids['trunk'])
     page.wait_for_selector('#fp-inspector .fp-note')
     note = page.inner_text('#fp-inspector .fp-note')
-    assert '2 × Patch cable · opticalCON QUAD · no length' in note, note
-    assert '3 × Patch cable · LC duplex · no length' in note, note
+    assert "2 × Patch cable · opticalCON QUAD · 10'" in note, note
+    assert "3 × Patch cable · LC duplex · 10'" in note, note
     assert page.errors == []
 
 

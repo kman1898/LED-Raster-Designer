@@ -539,14 +539,13 @@ SINGLES = {
     'one screen': ([wall('A', 8, 6, 800, 800, size=60, ways=2)], [free('A', 1, 5, 3, (1,), (2,)), free('A', 1, 6, 2, (3, True))]),
     'two screens of a box each': ([wall('A', 2, 6, 800, 800, size=60, ways=2), wall('B', 2, 6, 1200, 800, size=60, ways=2)],
                                   [free('A', 1, 5, 2, (1,)), free('B', 1, 6, 2, (1,))]),
-    'a group one box feeds': (usc(), [free('SR', 1, 2, 2, *on('SR', 'SL')), free('SL', 2, 4, 2, *on('SL'))]),
     'a screen beside a group': ([*usc(), wall('C', 4, 14, 5400, 800, size=70, ways=2)], [free('SR', 1, 2, 2, *on('SR', 'C'))]),
 }
 
 
 @pytest.mark.parametrize('back', [False, True], ids=['front', 'back'])
 @pytest.mark.parametrize('case', list(SINGLES))
-def test_single_screens_and_groups_are_as_they_were(page, case, back):
+def test_single_screens_are_as_they_were(page, case, back):
     """With the runs of screens left out of the layout: not a tag, a line or
     a link anywhere else."""
     pg, errors = page

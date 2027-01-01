@@ -931,11 +931,9 @@ class _PullList {
     // its length (the longest of the links it carries), one, where it
     // plugs in - "XD A (X1)", "XD A (X1, X2)" for one QUAD cable to both,
     // the processor at the processor end, a signal by its name - and the
-    // MTP it comes off in Notes ("MTP A processor end", "no length" where
-    // none is typed). Rows merge by type and length.
+    // MTP it comes off in Notes ("MTP A processor end"). Rows merge by type
+    // and length. One with no length is never a row (_pullMtpPatchRow).
     _pullFiberMtpPatchCells(e, g) {
-        const ft = g.ft;
-        const has = Number.isFinite(ft) && ft > 0;
         const boxes = new Map();
         const who = [];
         for (const l of g.items) {
@@ -948,10 +946,18 @@ class _PullList {
         for (const [t, ports] of boxes) who.push(`${t} (${ports.join(', ')})`);
         const mtp = { name: e.cable.name || this.fiberCableTypeText(e.cable) };
         return [this.pullType(() => this.fiberExtensionType({ kind: 'patch', mtp: e.end, cable: e.cable }, e.cable)),
-                has ? this.pullLengthText(ft) : '', 1,
+                this.pullLengthText(g.ft), 1,
                 [...new Set(who.filter(Boolean))].join(', '),
-                [e.end === 'processor' ? _t('{name} processor end', mtp) : _t('{name} box end', mtp),
-                 has ? '' : _t('no length')].filter(Boolean).join(' · ')];
+                e.end === 'processor' ? _t('{name} processor end', mtp) : _t('{name} box end', mtp)];
+    }
+
+    // What an MTP end's patch cable adds: { cells } where it has a length,
+    // else { left: its type } - the breakout plugs straight into the port
+    // and there is no cable to pull (owner, 2026-12-31, as a blank power or
+    // data cable), counted for the export's warning (pullLengthWarning).
+    _pullMtpPatchRow(e, g) {
+        if (this.fiberPatchHasLength(g)) return { cells: this._pullFiberMtpPatchCells(e, g) };
+        return { left: this.pullType(() => this.fiberExtensionType({ kind: 'patch', mtp: e.end, cable: e.cable }, e.cable)) };
     }
 
     // Each MTP end (fiberMtpEnds) by the box links it serves: Map "box:key"
@@ -974,13 +980,14 @@ class _PullList {
 
     // The rows a link brings for its MTP ends: each breakout it plugs into
     // and the patch cable it rides there, each said once however many
-    // links share it - [{ key, cells }]. An MTP's patch cable at the box is
-    // said here, never as the link's extension row.
+    // links share it - [{ key, cells }], a patch cable with no length
+    // { key, left }. An MTP's patch cable at the box is said here, never as
+    // the link's extension row.
     _pullMtpCellsFor(l, ends) {
         const out = [];
         for (const { e, g, i } of (ends && l && l.box ? ends.get(`${l.box.id}:${l.key}`) : null) || []) {
             out.push({ key: `mtp:${e.key}`, cells: this._pullFiberMtpBreakoutCells(e) });
-            out.push({ key: `mtpg:${e.key}:${i}`, cells: this._pullFiberMtpPatchCells(e, g) });
+            out.push({ key: `mtpg:${e.key}:${i}`, ...this._pullMtpPatchRow(e, g) });
         }
         return out;
     }
@@ -1599,6 +1606,8 @@ class _PullList {
         // The data ports left off for want of a typed length, as the walk
         // skips them (_pullScreenList).
         const noLength = [];
+        // The MTP patch cables left off the same way, [{ type, at, layer }].
+        const noPatch = [];
         // Each CABLE as the walk says its row, one entry a cable (`_cables`
         // below): what the cable labels are printed from (pullCables).
         const cables = [];
@@ -1682,7 +1691,7 @@ class _PullList {
             for (const layer of base.layers) {
                 const scr = this._pullScreenList(layer, {
                     settings, distroById, boxesSeen, directSeen, breakoutsSeen, twofersSeen, snakesSeen, fiberSeen, hw, saidOnce, mtpEnds,
-                    distroFirstLayer, boxFirstLayer, procFirstLayer, rid, boxLabels, boxOverflows, noLength, cabled, snakeMains,
+                    distroFirstLayer, boxFirstLayer, procFirstLayer, rid, boxLabels, boxOverflows, noLength, noPatch, cabled, snakeMains,
                 });
                 byScreen[layer.id] = scr;
                 // Every row goes where the device that produced it sits;
@@ -1852,9 +1861,10 @@ class _PullList {
                         place({ type, length, qty, label, notes, side: 'data' });
                     }
                     // an MTP's breakouts and its patch cable at the processor
-                    for (const { key: mk, cells } of this._pullMtpCellsFor(l, mtpEnds)) {
+                    for (const { key: mk, cells, left } of this._pullMtpCellsFor(l, mtpEnds)) {
                         if (fiberSeen.has(mk)) continue;
                         fiberSeen.add(mk);
+                        if (left) { noPatch.push({ type: left, at: this.pullLocationOf(box), layer: null }); continue; }
                         const [type, length, qty, label, notes] = cells;
                         place({ type, length, qty, label, notes, side: 'data' });
                     }
@@ -1922,7 +1932,11 @@ class _PullList {
             };
             for (const e of this.fiberMtpEnds()) {
                 say(`mtp:${e.key}`, this._pullFiberMtpBreakoutCells(e), e);
-                e.patches.forEach((g, i) => say(`mtpg:${e.key}:${i}`, this._pullFiberMtpPatchCells(e, g), e));
+                e.patches.forEach((g, i) => {
+                    const key = `mtpg:${e.key}:${i}`, { cells, left } = this._pullMtpPatchRow(e, g);
+                    if (cells) say(key, cells, e);
+                    else if (!fiberSeen.has(key)) { fiberSeen.add(key); noPatch.push({ type: left, at: where(e), layer: null }); }
+                });
             }
         }
         const boxesOn = new Map();            // String(distroId) -> boxes in use
@@ -2063,11 +2077,12 @@ class _PullList {
         Object.defineProperty(out, '_shares', { value: shares });
         // ...nor the ports left off, each with the position its row would
         // have been on (pullPortsNoLength).
-        noLength.forEach(p => {
+        [...noLength, ...noPatch].forEach(p => {
             const at = String(p.at || '').trim().toLowerCase();
-            p.pos = at ? byName.get(at) || `loc:${at}` : ownKey.get(p.layer.id);
+            p.pos = at ? byName.get(at) || `loc:${at}` : p.layer ? ownKey.get(p.layer.id) : null;
         });
         Object.defineProperty(out, '_noLength', { value: noLength });
+        Object.defineProperty(out, '_noPatch', { value: noPatch });
         // (a snake is a backup cable where only returns ride it)
         cables.forEach(c => { if (c.snake && c.kind === 'snake') c.backup = !snakeMains.has(c.snake); });
         Object.defineProperty(out, '_cables', { value: cables });
@@ -2551,7 +2566,12 @@ class _PullList {
                     }
                     // an MTP's breakouts (owner, 2026-12-24) and its patch
                     // cable at the processor, each said once
-                    for (const { key: mk, cells } of this._pullMtpCellsFor(l, ctx.mtpEnds)) {
+                    for (const { key: mk, cells, left } of this._pullMtpCellsFor(l, ctx.mtpEnds)) {
+                        if (left) {
+                            if (!fiberSeen.has(mk) && ctx.noPatch) ctx.noPatch.push({ type: left, at, layer });
+                            fiberSeen.add(mk);
+                            continue;
+                        }
                         if (fiberSeen.has(mk)) { tagOnce(mk); continue; }
                         fiberSeen.add(mk);
                         const mr = row(...cells, at);
@@ -3381,6 +3401,8 @@ class _PullList {
         // The ports this sheet leaves off, unlisted (pullPortsNoLength).
         const missing = { value: this._pullNoLengthOf(list, edits) };
         Object.defineProperty(out, '_noLength', missing);
+        const patches = { value: this._pullNoPatchOf(list, edits) };
+        Object.defineProperty(out, '_noPatch', patches);
         // the totals are by type and length, whatever split a row carries -
         // and by snake, as the engine's are (_pullMergeRows)
         const totalKey = (r) => `${r && r.type != null ? r.type : ''}|${r && r.length != null ? r.length : ''}`
@@ -3430,7 +3452,7 @@ class _PullList {
             }
             out.positions.push({ ...pos, rows: this._pullSortRows(rows) });
         }
-        if (!any) return Object.defineProperty({ ...list, positions: out.positions }, '_noLength', missing);
+        if (!any) return Object.defineProperties({ ...list, positions: out.positions }, { _noLength: missing, _noPatch: patches });
         const kept = out.totals.filter(t => !touched.has(totalKey(t)));
         const rebuilt = new Map();
         for (const pos of out.positions) {
@@ -3588,6 +3610,14 @@ class _PullList {
         });
     }
 
+    // The MTP patch cables left off, less those whose row was hidden on the
+    // sheet while it was listed (one whose position is not known: on any).
+    _pullNoPatchOf(list, edits) {
+        const hidden = (pe, type) => !!pe && pe.rows.some(r => r && r.removed && r.key === `${type}|`);
+        return ((list && list._noPatch) || []).filter(p => !(p.pos ? hidden(edits.positions[p.pos], p.type)
+            : Object.values(edits.positions).some(pe => hidden(pe, p.type))));
+    }
+
     // What buildPullSheet() left off: [{ label, layer, type, ... }], in the
     // order the sheet runs its positions.
     pullPortsNoLength(sheet = this.buildPullSheet()) {
@@ -3600,15 +3630,19 @@ class _PullList {
     }
 
     // The warning both windows show by their Export button: { count, text,
-    // all, cut }, or null with nothing missing. The ports read as the sheet
+    // all, cut, patches }, or null with nothing missing: the data ports,
+    // then how many MTP patch cables (`patches`). The ports read as the sheet
     // labels them, folded as its rows fold; a list too long for a row's
     // label is cut to its first ones and how many more ports; `all` names
     // every one, for the hover. Where two ports share a label (two unnamed cards
     // both have a port 1) each says its screen first.
-    pullLengthWarning(sheet) {
+    pullLengthWarning(sheet = this.buildPullSheet()) {
         const ports = this.pullPortsNoLength(sheet);
         const count = ports.length;
-        if (!count) return null;
+        const patches = ((sheet && sheet._noPatch) || []).length;
+        const said = patches ? _tn('{n} MTP patch cable has no length. It is left off the pull sheet.',
+                                   '{n} MTP patch cables have no length. They are left off the pull sheet.', patches) : '';
+        if (!count) return patches ? { count, patches, text: said, all: '', cut: false } : null;
         const alike = new Set(ports.map(p => p.label)).size < count;
         const fold = (list) => {
             if (!alike) return this._pullCompressNames(list.map(p => p.label), true);
@@ -3629,7 +3663,7 @@ class _PullList {
         }
         const text = _tn('{n} data port has no cable length: {names}. It is left off the pull sheet.',
                          '{n} data ports have no cable length: {names}. They are left off the pull sheet.', count, { names });
-        return { count, text, all, cut: names !== all };
+        return { count, patches, text: [text, said].filter(Boolean).join(' '), all, cut: names !== all };
     }
 
     // The line in the Export window's Pull Sheet section and the one beside
@@ -4031,7 +4065,7 @@ class _PullList {
         const noLength = this.pullLengthWarning(built);
         if (noLength) {
             sendClientLog('export_pull_sheet_no_length', {
-                ports: noLength.count, names: noLength.all,
+                ports: noLength.count, names: noLength.all, patches: noLength.patches,
             }, { area: 'export', level: 'warn', msg: lrdI18n.english(() => this.pullLengthWarning(built).text) });
         }
         const response = await fetch('/api/export/pull-sheet', {

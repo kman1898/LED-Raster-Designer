@@ -142,6 +142,9 @@ class _MenuBar {
             const action = target.dataset.action;
             if (!action) return;
             hideMenus();
+            // Edit > Copy, Paste and Duplicate are the fibers' on the Fiber
+            // Plan; the screens' own menu names its screen (app-fiber-plan.js)
+            if (!target.closest('#context-menu') && this._fpEdit(action)) return;
             this.handleMenuAction(action);
         };
         document.querySelectorAll('.menu-dropdown').forEach(menu => {

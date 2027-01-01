@@ -298,14 +298,14 @@ def test_a_bidi_box_keeps_its_one_strand_and_an_mtp_reads_its_legs(page):
     box = pg.evaluate("(id) => window.app._bBoxTitle(window.app._dockFindCvt(id).cvt)", ids['cvt4k'])
     assert cells == [
         ['OPT 1', 'TAC C (TAC 12 · Single mode)', '1', 'OPT 1 on CVT10-S A', '1'],
-        ['OPT 2', 'MTP A (MTP 12 Type A · Single mode)', '1 Blue · Rack A · Patch cable · no length · MTP breakout to LC duplex', f'OPT1 on {box}',
-         'Rack A · 1 Blue · ext Patch cable · no length · MTP breakout to LC duplex · Single mode'],
-        ['OPT 3', 'MTP A', '3 Green · 4 Brown · Patch cable · no length · MTP breakout to LC duplex', f'OPT2 on {box}', '4 Brown · 3 Green · ext Patch cable · no length · MTP breakout to LC duplex · Single mode'],
+        ['OPT 2', 'MTP A (MTP 12 Type A · Single mode)', '1 Blue · Rack A · MTP breakout to LC duplex', f'OPT1 on {box}',
+         'Rack A · 1 Blue · MTP breakout to LC duplex · Single mode'],
+        ['OPT 3', 'MTP A', '3 Green · 4 Brown · MTP breakout to LC duplex', f'OPT2 on {box}', '4 Brown · 3 Green · MTP breakout to LC duplex · Single mode'],
         ['OPT 4', 'not used', '', '', ''],
     ], cells
     # every leg carries its swatch, and no "crosses inside" follows them
     far = rows[1]['parts']['4']
-    assert [bool(p.get('swatch')) for p in far] == [True, True, False, False, False], far
+    assert [bool(p.get('swatch')) for p in far] == [True, True, False, False], far
     assert ids['errors'] == []
 
 
@@ -330,8 +330,8 @@ def test_strand_names_come_through_the_one_namer(page):
     names = out['names']
     assert names == ['Blue unit · 1 Blue', 'Rack A', 'Blue unit · 3 Green', 'Blue unit · 4 Brown'], names
     # (an MTP's strands, then its MTP breakout and patch cable)
-    assert out['rows'][1][2].startswith(f'{names[0]} · {names[1]} · Patch cable'), out['rows']
-    assert out['rows'][2][4].startswith(f'{names[3]} · {names[2]} · ext Patch cable'), out['rows']
+    assert out['rows'][1][2].startswith(f'{names[0]} · {names[1]} · MTP breakout'), out['rows']
+    assert out['rows'][2][4].startswith(f'{names[3]} · {names[2]} · MTP breakout'), out['rows']
     assert [out['rows'][0][2], out['rows'][0][4]] == ['1', '1'], out['rows']
 
 
@@ -430,7 +430,7 @@ def test_the_painted_table_is_titled_headed_and_never_cut(page):
                          for i, c in enumerate(row['cells']) if c)
     assert "Cat6 1 150' (Cat6 runs 100 ft max at 10G)" in cells
     assert [c for c in cells if c.startswith('Rack A 1 Blue')] == [
-        'Rack A 1 Blue ext Patch cable · no length MTP breakout to LC duplex Single mode'], sorted(cells)
+        'Rack A 1 Blue MTP breakout to LC duplex Single mode'], sorted(cells)
     for cell in sorted(cells):
         assert size.get(cell) == 24, (cell, size.get(cell))
     # nothing of the table is cut anywhere it is painted

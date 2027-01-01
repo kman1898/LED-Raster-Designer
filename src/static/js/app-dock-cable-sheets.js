@@ -1828,9 +1828,9 @@ class _DockCableSheets {
         ft.dataset.lrdField = `fiber-mtp-ft-${base}`;
         const len = this.parseCableLength(patch.ft);
         ft.value = len !== null ? String(len) : '';
-        ft.title = end === 'box'
+        ft.title = `${end === 'box'
             ? _t("The patch cable's length from the MTP breakout to {link}, in {unit}.", { link: l.title, unit: this.cableUnitWord() })
-            : _t("The patch cable's length from the MTP breakout to the processor output, in {unit}.", { unit: this.cableUnitWord() });
+            : _t("The patch cable's length from the MTP breakout to the processor output, in {unit}.", { unit: this.cableUnitWord() })} ${_t('Blank = plugs straight in, no cable.')}`;
         ft.addEventListener('change', () => {
             const typed = ft.value.trim();
             if (!typed) { this.setMtpPatchLength(box, l.key, end, ''); return; }

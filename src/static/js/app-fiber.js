@@ -653,6 +653,13 @@ class _Fiber {
         return out;
     }
 
+    // Whether an MTP end's patch cable is one to pull: a length typed. Left
+    // blank, the breakout plugs straight into the port (owner, 2026-12-31).
+    fiberPatchHasLength(patch) {
+        const ft = this.parseCableLength(patch && patch.ft);
+        return Number.isFinite(ft) && ft > 0;
+    }
+
     // One patch cable as fiberExtensionText reads it: "Patch cable ·
     // opticalCON QUAD · 10'".
     fiberMtpPatchText(e, g) {
@@ -727,8 +734,10 @@ class _Fiber {
     }
 
     // The whole of it in one line, the length or "no length" last: "Fan-out ·
-    // MTP / MPO to LC duplex · 10'".
+    // MTP / MPO to LC duplex · 10'". An MTP's end with no patch cable length
+    // is its breakout alone: "MTP breakout to LC duplex".
     fiberExtensionText(ext, cable) {
+        if (ext && ext.mtp && !this.fiberPatchHasLength(ext)) return this.fiberExtensionPathText(ext, cable);
         const ft = this.parseCableLength(ext && ext.ft);
         return `${this.fiberExtensionType(ext, cable)} · `
             + (Number.isFinite(ft) && ft > 0 ? this.pullLengthText(ft) : _t('no length'));

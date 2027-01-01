@@ -2891,6 +2891,10 @@ Object.assign(CanvasRenderer.prototype, {
     //     (_boxPowerRuns). The boxes of all of them share the one row. A
     //     screen it feeds that stands apart, higher or lower has a line of
     //     its own along the same edge.
+    //   * A group's members standing so are one wall to its boxes, whichever
+    //     of them each box feeds: every box on the group is in the one row,
+    //     over the columns it feeds. A member that stands apart, higher or
+    //     lower has the boxes that feed it over itself.
     //   * A chain longer than its edge folds back on itself, a row further
     //     out, and stays one block.
     //   * Where nothing fits that way (cabinets far smaller than the
@@ -2910,7 +2914,8 @@ Object.assign(CanvasRenderer.prototype, {
     //
     // `boxPowerOff`: a binder wiring sheet draws each box as a block of its
     // own. `boxPowerOnly` (a Set of layer ids): a member's own sheet draws
-    // that member's boxes and no peer's. `boxTagGap` (null, a number, or
+    // that member's boxes and no peer's, one on a free circuit on the sheet
+    // of the member its data comes in on. `boxTagGap` (null, a number, or
     // { top, bottom, left, right }, in the wall's own units): the room to
     // leave between a wall and the tags outside it, where a sheet draws
     // something of its own there (the column ruler); the tags' own small
@@ -2926,23 +2931,24 @@ Object.assign(CanvasRenderer.prototype, {
                 || !app.project || !app.project.boxPower) return;
         const here = new Map((layers || []).filter(l => l && l.visible !== false && (l.type || 'screen') === 'screen')
             .map(l => [String(l.id), l]));
+        const frames = new Map();
+        const frameOf = (l) => {
+            if (!frames.has(l)) frames.set(l, this._boxPageFrame(l));
+            return frames.get(l);
+        };
         const items = [];
         for (const p of app.boxPowerPlacements()) {
             // Drawn with the screen its cabinet is on - on a grouped wall
             // that can be a member other than the one carrying the circuit.
             const a = p.layer ? app.boxPowerAnchor(p) : null;
             const id = p.layer ? (a && a.panel ? a.layerId : null) : app.boxPowerHomeLayerId(p.head.box);
-            const layer = id == null ? null : here.get(String(id));
+            const home = id == null ? null : here.get(String(id));
+            const layer = home && !p.layer && this.boxPowerOnly ? this._boxPowerStandsOn(p.head.box, home, here, frameOf) : home;
             if (!layer || (this.boxPowerOnly && !this.boxPowerOnly.has(layer.id))) continue;
             items.push({ p, layer, panel: a ? a.panel : null });
         }
         if (!items.length) return;
 
-        const frames = new Map();
-        const frameOf = (l) => {
-            if (!frames.has(l)) frames.set(l, this._boxPageFrame(l));
-            return frames.get(l);
-        };
         const walls = [...here.values()].map(l => frameOf(l).wall);
         const avoid = this._boxPowerAvoid([...here.values()], inFrame);
 
@@ -3013,7 +3019,7 @@ Object.assign(CanvasRenderer.prototype, {
             };
             it.pills = it.forms.one;
             if (it.free) {
-                it.feeds = this._boxPowerFeeds(p.head.box, layer, here, frameOf);
+                it.feeds = this._boxPowerGroupFeeds(p.head.box, layer, here, frameOf);
                 continue;
             }
             it.anchor = f.at(it.panel.x + it.panel.width / 2, it.panel.y + it.panel.height / 2);
@@ -3045,9 +3051,12 @@ Object.assign(CanvasRenderer.prototype, {
 
         this._boxPowerRuns(items.filter(it => it.free), here, frameOf, seen);
         // the wall `it` is laid out along on `edge`: its screen's, or the
-        // run of screens its box feeds there; and what of it the box feeds
+        // run of screens its box feeds there; and what of it the box feeds.
+        // The screen it stands on: its own, or on a group the member its
+        // box feeds.
         const wallOn = (it, edge) => (it.run && it.run[edge] ? it.run[edge].wall : it.f.wall);
         const feedsOn = (it, edge) => (it.run && it.run[edge] ? it.run[edge].feeds : it.feeds);
+        const screenOf = (it) => (it.run ? it.run.on : it.layer);
         const idOf = (it) => String(it.p.head.box.id);
         const byId = (a, b) => idOf(a).localeCompare(idOf(b), undefined, { numeric: true });
         this._boxPowerOnPanels(items.filter(it => it.onPanel).sort(byId), frameOf, avoid);
@@ -3226,8 +3235,7 @@ Object.assign(CanvasRenderer.prototype, {
             });
         // a row holds the boxes of one wall: those of several screens share
         // it along an edge that runs over them all
-        const oneWall = (list, e) => list.every(it => it.layer === list[0].layer
-            || (it.run && it.run[e] && list[0].run[e] && it.run[e].wall === list[0].run[e].wall));
+        const oneWall = (list, e) => list.every(it => wallOn(it, e) === wallOn(list[0], e));
         const rowOf = (list) => {
             const wired = list.filter(it => it.feeds.length), size = Math.max(...list.map(it => it.size));
             // one row of them on one edge: the top unless another is a
@@ -3235,7 +3243,9 @@ Object.assign(CanvasRenderer.prototype, {
             const on = EDGES.filter(e => oneWall(list, e)).map(e => {
                 const w = wallOn(list[0], e);
                 return [this._boxPowerRow(wired, e, { seen, w, size, feedsOn, bars: barsOn(e, w, [], false),
-                                                     gap: Math.max(...list.map(it => gapOf(it, e))) }),
+                                                     gap: Math.max(...list.map(it => gapOf(it, e))),
+                                                     partOf: list[0].layer.group_id && list[0].run ? screenOf : null,
+                                                     wallOf: (l) => frameOf(l).wall }),
                         EDGES.indexOf(e) * size * 4];
             }).filter(x => x[0]);
             return on.length ? on.reduce((a, b) => (b[0].out + b[1] < a[0].out + a[1] - 1e-6 ? b : a))[0] : null;
@@ -3288,10 +3298,10 @@ Object.assign(CanvasRenderer.prototype, {
             for (const list of free.values()) {
                 list.forEach(it => { it.anchor = null; it.span = null; });
                 const row = rowOf(list);
-                const each = [...new Set(list.map(it => it.layer))];
+                const each = [...new Set(list.map(screenOf))];
                 // where one row cannot hold a run's boxes, screen by screen
                 if (row || each.length < 2) placeFree(list, row);
-                else each.forEach(l => { const own = list.filter(it => it.layer === l); placeFree(own, rowOf(own)); });
+                else each.forEach(l => { const own = list.filter(it => screenOf(it) === l); placeFree(own, rowOf(own)); });
             }
             return new Map(units.map(it => [it, it.came]));
         };
@@ -3351,7 +3361,8 @@ Object.assign(CanvasRenderer.prototype, {
     // screen, each as { into (the page rect of the cabinet its run enters
     // by), step (the way the run leaves that cabinet on the page, 'x', 'y'
     // or null for a run of one), all (the page rect of every cabinet of the
-    // run) }. A run over a group's members counts on the ones drawn here.
+    // run), over (the screen each of those is on) }. A run over a group's
+    // members counts on the ones drawn here.
     _boxPowerFeeds(box, layer, here, frameOf) {
         const app = window.app;
         const ports = app.boxPowerDataPorts(box).filter(o => String(o.layerId) === String(layer.id));
@@ -3360,7 +3371,7 @@ Object.assign(CanvasRenderer.prototype, {
         const add = (n, l, panel) => {
             if (!panel || panel.hidden || !l || !here.has(String(l.id))) return;
             if (!runs.has(n)) runs.set(n, []);
-            runs.get(n).push(frameOf(l).rect(panel));
+            runs.get(n).push([frameOf(l).rect(panel), here.get(String(l.id))]);
         };
         if (typeof app.isCustomFlow === 'function' && app.isCustomFlow(layer) && layer.customPortPaths) {
             for (const o of ports) {
@@ -3377,10 +3388,25 @@ Object.assign(CanvasRenderer.prototype, {
             const run = (runs.get(o.port) || []).slice();
             if (o.back) run.reverse();
             if (!run.length) return null;
-            const [a, b] = run;
-            return { wall, into: a, all: run, step: !b ? null
+            const [a, b] = run.map(x => x[0]);
+            return { wall, into: a, all: run.map(x => x[0]), over: run.map(x => x[1]), step: !b ? null
                 : Math.abs((b.x + b.w / 2) - (a.x + a.w / 2)) > Math.abs((b.y + b.h / 2) - (a.y + a.h / 2)) ? 'x' : 'y' };
         }).filter(Boolean);
+    },
+
+    // Where a box sends data on its screen (_boxPowerFeeds), and on a group
+    // whichever member its ports name: `layer` first, then the group's
+    // other members drawn here.
+    _boxPowerGroupFeeds(box, layer, here, frameOf) {
+        const peers = this._groupDrawnMembers(layer).filter(m => m !== layer && here.has(String(m.id)));
+        return [layer, ...peers].flatMap(l => this._boxPowerFeeds(box, l, here, frameOf));
+    },
+
+    // The screen a box on a free circuit stands on: its own, or on a group
+    // the member its first run comes in on.
+    _boxPowerStandsOn(box, layer, here, frameOf) {
+        const [first] = this._boxPowerGroupFeeds(box, layer, here, frameOf);
+        return first ? first.over[0] : layer;
     },
 
     // What of `edge` the line of a box with these `feeds` runs over, [from,
@@ -3403,29 +3429,59 @@ Object.assign(CanvasRenderer.prototype, {
     // 2026-12-16: four screens side by side off one box are one wall to it).
     // On each edge, the screens of one canvas a box or its chain feeds, none
     // in a group, that touch end to end with that edge on one line, where
-    // one box feeds more than one of them. Sets, on the boxes of such a
-    // screen, `it.run`: { key (the boxes that share a row have the same), and
+    // one box feeds more than one of them. A group's drawn members that
+    // stand so are one run whatever feeds them, and one that does not is a
+    // run by itself, so no box added to the group moves another's wall; not
+    // on a member's own sheet, which is of that member alone.
+    // Sets, on the boxes of such a screen, `it.run`: { key (the boxes that
+    // share a row have the same), on (the screen the box stands on: its own,
+    // on a group the member its first run enters by, the lead screen being
+    // all its ports name where the group's data is routed as one), and
     // for each edge { wall (the run's, a page rect, `of` its screens'), feeds (what the box
     // feeds without a gap from its own screen on) } }; and on every box
     // that feeds more than its own screen `it.apart`, { edge: [[feeds of a
-    // screen its line does not reach]] }. Neither on any other box.
+    // screen its line does not reach]] } (on a group, of the same run).
+    // Neither on any other box.
     _boxPowerRuns(list, here, frameOf, seen) {
         const app = window.app;
         const alone = (l) => l && this._groupDrawnMembers(l).length === 0 && !l.group_id;
         const canvasOf = (l) => String(this._effectiveLayerCanvasId(l) || '');
+        const membersOf = (l) => (this.boxPowerOnly ? [l]
+            : this._groupDrawnMembers(l).map(m => here.get(String(m.id))).filter(Boolean));
         const fed = new Set();
         const wide = [];
+        const feeds = new Map();
+        const feedsOf = (box, l) => {
+            const k = `${box.id}:${l.id}`;
+            if (!feeds.has(k)) feeds.set(k, this._boxPowerFeeds(box, l, here, frameOf));
+            return feeds.get(k);
+        };
         for (const it of list) {
             it.run = it.apart = null;
-            if (!alone(it.layer)) continue;
+            const box = it.p.head.box;
+            if (!alone(it.layer)) {
+                const members = membersOf(it.layer);
+                if (!members.length) continue;
+                members.forEach(l => fed.add(l));
+                // each run by the member it enters on, and as far as it is
+                // on these
+                const own = it.feeds.filter(f => members.includes(f.over[0])).map(f => ({ ...f,
+                    all: f.all.filter((r, i) => members.includes(f.over[i])), over: f.over.filter(l => members.includes(l)) }));
+                it.feeds = own;
+                it.head = new Set(own.flatMap(f => f.over));
+                wide.push([it, it.head, own.length ? own[0].over[0] : it.layer,
+                           (l) => own.filter(f => f.over[0] === l).map(f => ({ ...f, wall: frameOf(l).wall }))]);
+                continue;
+            }
             const on = (e) => new Set(app.boxPowerDataPorts(e.box).map(o => here.get(String(o.layerId)))
                 .filter(l => alone(l) && canvasOf(l) === canvasOf(it.layer)));
             it.head = on(it.p.head);
             const all = new Set(it.p.chain.flatMap(e => [...on(e)]));
             all.forEach(l => fed.add(l));
-            wide.push([it, all]);
+            wide.push([it, all, it.layer, (l) => (l === it.layer ? it.feeds : feedsOf(box, l))]);
         }
-        if (!wide.some(([, all]) => all.size > 1)) return;
+        const groupOf = (l) => (alone(l) ? '' : String(l.group_id));
+        if (!wide.some(([it, all]) => all.size > 1 || groupOf(it.layer))) return;
         const H = (e) => e === 'top' || e === 'bottom';
         const runs = {};
         for (const e of ['top', 'bottom', 'left', 'right']) {
@@ -3434,10 +3490,12 @@ Object.assign(CanvasRenderer.prototype, {
             const left = [...fed].map(l => { const w = frameOf(l).wall; return { l, w, a1: H(e) ? w.x : w.y, a2: H(e) ? w.x + w.w : w.y + w.h }; })
                 .sort((a, b) => a.a1 - b.a1);
             while (left.length) {
-                const run = [left.shift()];
-                for (let k; (k = left.findIndex(s => canvasOf(s.l) === canvasOf(run[0].l) && Math.abs(level(s.w) - level(run[0].w)) < 1
+                const run = [left.shift()], group = groupOf(run[0].l);
+                for (let k; (k = left.findIndex(s => canvasOf(s.l) === canvasOf(run[0].l) && groupOf(s.l) === group
+                    && Math.abs(level(s.w) - level(run[0].w)) < 1
                     && Math.abs(s.a1 - run[run.length - 1].a2) < 1)) >= 0;) run.push(...left.splice(k, 1));
-                if (run.length < 2 || !wide.some(([, all]) => run.filter(s => all.has(s.l)).length > 1)) continue;
+                if (group && run.length < 2) { runs[e].set(run[0].l, { wall: run[0].w, layers: [run[0].l] }); continue; }
+                if (!group && (run.length < 2 || !wide.some(([, all]) => run.filter(s => all.has(s.l)).length > 1))) continue;
                 const w = { ...run[0].w, of: run.map(s => s.w) }, a1 = run[0].a1, a2 = run[run.length - 1].a2;
                 // (no deeper than its shallowest screen)
                 const deep = Math.min(...run.map(s => (H(e) ? s.w.h : s.w.w)));
@@ -3456,27 +3514,23 @@ Object.assign(CanvasRenderer.prototype, {
                 }
             }
         }
-        const feeds = new Map();
-        for (const [it, all] of wide) {
-            const of = (l) => {
-                if (l === it.layer) return it.feeds;
-                const k = `${it.p.head.box.id}:${l.id}`;
-                if (!feeds.has(k)) feeds.set(k, this._boxPowerFeeds(it.p.head.box, l, here, frameOf));
-                return feeds.get(k);
-            };
-            if (Object.values(runs).some(r => r.has(it.layer))) it.run = { key: keys.get(it.layer) };
+        for (const [it, , from, of] of wide) {
+            if (Object.values(runs).some(r => r.has(from))) it.run = { key: keys.get(from), on: from };
             if (it.head.size > 1) it.apart = {};
             for (const e of Object.keys(runs)) {
-                const r = runs[e].get(it.layer);
-                const mine = new Set([it.layer]);
+                const r = runs[e].get(from);
+                const mine = new Set([from]);
                 if (r) {
-                    const at = r.layers.indexOf(it.layer);
+                    const at = r.layers.indexOf(from);
                     for (const way of [-1, 1]) {
                         for (let i = at + way; r.layers[i] && it.head.has(r.layers[i]); i += way) mine.add(r.layers[i]);
                     }
                     it.run[e] = { wall: r.wall, feeds: r.layers.filter(l => mine.has(l)).flatMap(of) };
                 }
-                if (it.apart) it.apart[e] = [...it.head].filter(l => !mine.has(l)).map(of).filter(f => f.length);
+                if (it.apart) {
+                    it.apart[e] = [...it.head].filter(l => !mine.has(l) && (!groupOf(l) || r.layers.includes(l)))
+                        .map(of).filter(f => f.length);
+                }
             }
         }
     },
@@ -3507,8 +3561,9 @@ Object.assign(CanvasRenderer.prototype, {
     // out), up (its line's place), span }] }. Where one row cannot hold
     // them, the fewest go to a second row, their lines down between the
     // tags of the first; null where that does not fit either, or a wall is
-    // in the way.
-    _boxPowerRow(list, edge, { seen, w, size, feedsOn, gap, bars }) {
+    // in the way. `partOf`, on a group: the member each stands on, of the
+    // wall `wallOf` says.
+    _boxPowerRow(list, edge, { seen, w, size, feedsOn, gap, bars, partOf, wallOf }) {
         if (!list.length) return null;
         const H = edge === 'top' || edge === 'bottom';
         // (over the wall with its rim)
@@ -3528,12 +3583,15 @@ Object.assign(CanvasRenderer.prototype, {
         const right = (no, t, L) => { for (let b, k = 0; k < 200 && (b = hit(no, t, L)); k++) t = b[1]; return t; };
         const left = (no, t, L) => { for (let b, k = 0; k < 200 && (b = hit(no, t, L)); k++) t = b[0] - L; return t; };
         // `seq` in order along the edge, each { L, lo, hi, want, no }: where
-        // each starts, as near its `want` as the others let it, or null
-        const pack = (seq) => {
+        // each starts, as near its `want` as the others let it, or null.
+        // `apart`: the room between two lines to the second row, where it is
+        // more than the tags keep.
+        const pack = (seq, apart = pad) => {
+            const room = (a, b) => (a && b && a.line && b.line ? apart : pad);
             const last = [];
             let next = Infinity;
             for (let i = seq.length - 1; i >= 0; i--) {
-                const s = seq[i], t = left(s.no, Math.min(s.hi, next - pad - s.L), s.L);
+                const s = seq[i], t = left(s.no, Math.min(s.hi, next - room(s, seq[i + 1]) - s.L), s.L);
                 if (t < s.lo - 1e-6) return null;
                 last[i] = t;
                 next = t;
@@ -3541,7 +3599,7 @@ Object.assign(CanvasRenderer.prototype, {
             const at = [];
             let prev = -Infinity, cost = 0;
             for (let i = 0; i < seq.length; i++) {
-                const s = seq[i], min = right(s.no, Math.max(s.lo, prev + pad), s.L);
+                const s = seq[i], min = right(s.no, Math.max(s.lo, prev + room(seq[i - 1], s)), s.L);
                 if (min > last[i] + 1e-6) return null;
                 let t = Math.min(Math.max(s.want, min), last[i]);
                 if (hit(s.no, t, s.L)) {
@@ -3577,16 +3635,16 @@ Object.assign(CanvasRenderer.prototype, {
         const low = (o, deep) => barsAt(o, deep);
         const clear = this._boxTagClearOn(list[0], edge);
         const between = bars.filter(s => s.o1 < gap).map(s => [s.a1, s.a2]);
-        const tryWith = (up) => {
+        const tryWith = (up, apart) => {
             const row1 = blocks.filter(b => !up.has(b)), row2 = blocks.filter(b => up.has(b));
             const deep1 = Math.max(0, ...row1.map(b => b.deep));
             const no1 = low(gap, Math.max(deep1, 1));
             let best = null;
             for (const dirs of ways(row1)) {
                 const got = pack(blocks.map(b => (up.has(b)
-                    ? { L: post, lo: Math.max(b.a1, from + inset(b)) - post / 2, hi: Math.min(b.a2, from + len - inset(b)) - post / 2, want: (b.a1 + b.a2) / 2 - post / 2,
+                    ? { line: true, L: post, lo: Math.max(b.a1, from + inset(b)) - post / 2, hi: Math.min(b.a2, from + len - inset(b)) - post / 2, want: (b.a1 + b.a2) / 2 - post / 2,
                         no: [...no1, ...clear.map(([x, z]) => [x + post / 2, z - post / 2]).filter(([x, z]) => z > x)] }
-                    : reach(b, dirs.get(b), b.a1, b.a2, no1))));
+                    : reach(b, dirs.get(b), b.a1, b.a2, no1))), apart);
                 if (!got || (best && got.cost >= best.cost - 1e-6)) continue;
                 const places = blocks.map((b, i) => ({ b, t: got.at[i], dir: dirs.get(b), o: gap })).filter(x => !up.has(x.b));
                 let cost = got.cost, out = gap + deep1;
@@ -3644,6 +3702,15 @@ Object.assign(CanvasRenderer.prototype, {
             };
             pick(0, []);
             if (best) return best;
+        }
+        // (too many of them to try every way: the ones that go a row out
+        // where each member's boxes keep to their own member, all at once)
+        const parts = partOf ? [...new Set(list.map(partOf))] : [];
+        if (parts.length > 1) {
+            const rows = parts.map(p => this._boxPowerRow(list.filter(it => partOf(it) === p), edge, { seen, w: wallOf(p), size, feedsOn, gap, bars }));
+            const out = rows.every(Boolean) ? rows.flatMap(r => r.places.filter(x => x.o > gap).map(x => x.it)) : [];
+            // (two lines side by side with room for a tag over each)
+            if (out.length) return tryWith(new Set(blocks.filter(b => out.includes(b.it))), size + pad - post);
         }
         return null;
     },

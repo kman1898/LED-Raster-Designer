@@ -77,6 +77,17 @@ FIBER
   what is on the plan. What you drag lines up with what is near it; hold
   Alt (Option on a Mac) to place it freely. Thanks to kcikcreative33 for
   this one.
+- NEW: Duplicate a fiber on the Fiber Plan: click it and use Duplicate on
+  the Edit menu or its key, or right-click it. Pick several to copy them
+  all. The copy is the same cable with the next name, right under the
+  first, with nothing patched to it. Copy and Paste work on fibers there
+  too. None of these keys, nor the arrow keys, change a screen from this
+  tab, even one still selected on another tab.
+- NEW: On the Fiber Plan, a Duplex link let go on a strand takes that
+  strand's own pair: 1 and 2, 3 and 4, and on up the fiber. A strand let
+  go on a barrel's row brings its pair onto both rows too. Where the
+  other strand of the pair is bad or in use, it goes on the free one
+  beside it. The strands a drag will take light up before you let go.
 - NEW: Change a fiber's type, say a TAC 6 to an MTP 24. Pick it from Type
   beside the fiber's name, length and strands, on the Fiber Plan or in
   the Data tab's hardware tray, or right-click the fiber on the Fiber Plan
@@ -91,7 +102,9 @@ FIBER
   patched. Pick ST, opticalCON DUO or opticalCON QUAD for either end and
   give the patch cables their lengths on the fiber's panel or in the Data
   tab's hardware tray. One opticalCON QUAD patch cable carries two links
-  to the same box or processor. The Fiber Plan draws them, and the binder
+  to the same box or processor. One with no length is left off the pull
+  sheet and the binder: the breakout plugs straight in. The export window
+  says how many were left off. The Fiber Plan draws them, and the binder
   and the pull list count them. A show saved before gets them as it
   opens, and says how many.
 
@@ -220,6 +233,10 @@ HEADER/FOOTER
 
 PATCHING
 
+- FIX: With a custom screen picked, the arrow keys draw its data port only
+  on the Data tab and its circuit only on the Power tab, and never on a
+  hidden screen. On Pixel Map, Cabinet ID, Show Look and Header/Footer
+  they added cabinets to the data port, and nothing there showed it.
 - FIX: On the Data tab, a fiber whose strands read in numbers shows no
   color beside them.
 - NEW: Patch fiber from a phone. Patch on a phone, on a breakout box's
@@ -291,6 +308,11 @@ POWER
 
 - FIX: A breakout that feeds screens set to different Amperages counts each
   circuit at its own screen's. Its load bar used the lowest for all six.
+- FIX: On a grouped wall, breakout box tags stay in one row over the wall,
+  each over the columns its box feeds, on whichever screen of the group
+  those are. Putting a second box on a circuit of its own could send every
+  tag to the side of the wall. In the binder, a sheet of one screen of the
+  group shows the boxes that feed that screen.
 - NEW: A screen's Brightness now lowers the power the app plans with. Set
   it in the screen's power settings, say 60%, and its amps, the totals,
   the distro loads and the binder go down with it. Each circuit fits more
@@ -504,6 +526,8 @@ SAVING
 - FIX: A change made just as the page got its connection to the app back
   stays on the page. Now and then a new screen vanished from the page,
   though the app had stored it, until you reloaded.
+- FIX: A hardware or cable edit made right after an undo can be undone
+  too. On a busy computer, undoing it could change nothing.
 
 v1.7.7 - December 20, 2026
 ----------------------------

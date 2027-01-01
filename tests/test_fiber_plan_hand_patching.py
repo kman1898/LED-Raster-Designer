@@ -435,7 +435,8 @@ def test_a_strand_let_go_on_a_barrel_swaps_the_strand(page, show, closed):
     page.evaluate("(k) => { window.app._fp.expanded.add(k); window.app._fpRender(); }", f"cab:{ids['home']}")
     n, before = len(_plan(page)['barrels']), _steps(page)
     if closed:
-        # strand 1 has SX A's pair on it: strand 8 takes the place of 1
+        # strand 1 has SX A's pair on it: strand 8 brings 7, and they take
+        # the place of 1 and 2 (owner, 2026-12-31: a pair stays a pair)
         target = page.evaluate("""() => { const b = document.querySelector('[data-fp-kind="barrel"][data-fp-id="bar1"]').getBoundingClientRect(); return [b.x + b.width / 2, b.y + b.height / 4]; }""")
     else:
         target = _center(page, '[data-fp-kind="barrel"][data-fp-id="bar9"]')
@@ -444,7 +445,7 @@ def test_a_strand_let_go_on_a_barrel_swaps_the_strand(page, show, closed):
     bars = {b['id']: b for b in _plan(page)['barrels']}
     assert len(bars) == n, 'the same barrel, not one more'
     if closed:
-        assert bars['bar1']['fromStrands'] == [8, 2] and bars['bar1']['to'] == ids['runA']
+        assert bars['bar1']['fromStrands'] == [7, 8] and bars['bar1']['to'] == ids['runA']
     else:
         assert bars['bar9']['fromStrands'] == [8]
 
@@ -898,10 +899,11 @@ def test_a_strand_let_go_on_a_barrel_swaps_it_and_on_plus_barrel_adds_one(page, 
     _drag(page, _dot(page, f"cab:{ids['home']}:r:7"), tuple(target))
     _patched(page, before)
     bars = {b['id']: b for b in _plan(page)['barrels']}
-    assert len(bars) == n and bars['bar1']['fromStrands'] == [8, 2], 'the same barrel, the strand swapped'
+    assert len(bars) == n and bars['bar1']['fromStrands'] == [7, 8], 'the same barrel, the pair swapped'
     before = _steps(page)
     plus = page.evaluate("""() => { const b = document.querySelector('[data-fp-barrel-add]').getBoundingClientRect(); return [b.x + b.width / 2, b.y + b.height / 2]; }""")
-    _drag(page, _dot(page, f"cab:{ids['home']}:r:6"), tuple(plus))
+    # (strand 5: 7 went to the barrel with 8)
+    _drag(page, _dot(page, f"cab:{ids['home']}:r:4"), tuple(plus))
     _patched(page, before)
     assert len(_plan(page)['barrels']) == n + 1, 'a new barrel at that location'
 

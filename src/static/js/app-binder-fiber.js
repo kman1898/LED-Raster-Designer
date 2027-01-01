@@ -118,7 +118,7 @@ const BAD_ROW = '#f3d6d6';
 const PAIR_ROW = '#f4f4f4';
 // What the runs plug into at the breakout box (_bfdExtIs): the column's
 // head, and the note under the drawing.
-const EXT_HEAD = { patch: _tk('patch cable'), extension: _tk('extension'), fanout: _tk('fan-out') };
+const EXT_HEAD = { patch: _tk('patch cable'), breakout: _tk('MTP breakout'), extension: _tk('extension'), fanout: _tk('fan-out') };
 const EXT_NOTE = {
     patch: _tk('Dashed: the patch cable at the breakout box.'),
     extension: _tk('Dashed: the extension at the breakout box.'),
@@ -533,7 +533,9 @@ class _BinderFiber {
             unit: { key: `${p.proc.id}:${r.backup ? 'b' : 'p'}`, name: r.unit, model: p.model, notes: this._bfdUnitNotes(p, r.backup) },
             output: `${output.slice(0, 1).toUpperCase()}${output.slice(1)}`,
             near: this._bfdPlug(r, 'p'), far: this._bfdPlug(r, 'b'),
-            ext: ext ? { text: has ? this.pullLengthText(ft) : _t('no length'), warn: !has, mtp: !!ext.mtp,
+            // (an MTP's end with no patch cable length: its breakout alone,
+            // plugged straight into the box)
+            ext: ext && ext.mtp && !has ? { text: _t('MTP breakout'), warn: false, mtp: true, bare: true, kind: '' } : ext ? { text: has ? this.pullLengthText(ft) : _t('no length'), warn: !has, mtp: !!ext.mtp,
                          kind: ext.kind === 'fanout' ? '' : this.fiberExtensionWord(ext) } : null,
             input: r.link.title, boxName: this._bBoxTitle(r.link.box), boxNote: this._bfBoxNote(r.link.box),
             legs: r.link.copper ? [] : this._bfLinkLegs(r.link), proc: p.proc, off: !!r.off,
@@ -630,8 +632,10 @@ class _BinderFiber {
 
     // Which kind of thing those runs plug into there, a key of EXT_HEAD.
     _bfdExtIs(exts) {
-        if (exts.length && exts.every(e => e.mtp)) return 'patch';
-        return !exts.length ? '' : exts.some(e => e.kind) ? 'extension' : 'fanout';
+        const cables = exts.filter(e => !e.bare);
+        if (!cables.length) return exts.length ? 'breakout' : '';
+        if (exts.every(e => e.mtp)) return 'patch';
+        return cables.some(e => e.kind) ? 'extension' : 'fanout';
     }
 
     // The columns' places across `width`: what the sheet has past their
@@ -977,9 +981,13 @@ class _BinderFiber {
     // link (a signal on one strand says its own way on its strand map).
     _bfdNote(rows, extHead) {
         const strands = (r) => ((r.r.link.cable && (r.r.link.link || {}).strands) || []).length;
-        return [extHead ? _t(EXT_NOTE[this._bfdExtIs(rows.map(r => r.ext).filter(Boolean))]) : '',
-                rows.some(r => (r.r.link.cable && r.r.link.cable.kind === 'mtp') || this.fiberLinkProcessorPatch(r.r.link))
-                    ? _t('An MTP plugs into an MTP breakout at each end, and a patch cable runs on to each port.') : '',
+        const note = EXT_NOTE[this._bfdExtIs(rows.map(r => r.ext).filter(Boolean))];
+        const atProc = (r) => this.fiberLinkProcessorPatch(r.r.link);
+        const patched = rows.some(r => (r.ext && r.ext.mtp && !r.ext.bare) || this.fiberPatchHasLength(atProc(r)));
+        return [extHead && note ? _t(note) : '',
+                rows.some(r => (r.r.link.cable && r.r.link.cable.kind === 'mtp') || atProc(r))
+                    ? (patched ? _t('An MTP plugs into an MTP breakout at each end, and a patch cable runs on to each port.')
+                        : _t('An MTP plugs into an MTP breakout at each end.')) : '',
                 rows.some(r => strands(r) > 1 && r.r.link.cable.kind === 'tac') ? _t('A TAC pair flips between its ends.') : '',
                 rows.some(r => strands(r) === 1 && !r.signal) ? _t('A link on one strand is BiDi: it sends and receives on it.') : '']
             .filter(Boolean).join(' ');
@@ -1067,7 +1075,7 @@ class _BinderFiber {
             else this._bfdTab(book, ia, ib, yc, row.input);
             this._bfdPlugDraw(book, na, nb, yc, r.h, row.near);
             this._bfdPlugDraw(book, fa, fb, yc, r.h, row.far);
-            line([[fb, yc], [ia, yc]], F_PEN.ext, row.ext ? F_DASH : []);
+            line([[fb, yc], [ia, yc]], F_PEN.ext, row.ext && !row.ext.bare ? F_DASH : []);
             if (!row.ext) continue;
             this._bwSolid(ctx, fb + 8, yc, 8, INK);
             const xc = (fb + 8 + ia) / 2;
@@ -1903,6 +1911,7 @@ class _BinderFiber {
                            for: e.end === 'box' ? _t('{name} box end: {boxes}', { name: name(e.cable), boxes: boxes.join(', ') })
                                : _t('{name} processor end', { name: name(e.cable) }) });
             for (const g of e.patches) {
+                if (!this.fiberPatchHasLength(g)) continue;     // (no cable there: _pullMtpPatchRow)
                 const [type, length] = this._pullFiberMtpPatchCells(e, g);
                 const text = [this.pullTypeText(type), length].filter(Boolean).join(' · ');
                 if (!exts.has(text)) exts.set(text, { type: text, qty: 0, by: new Map() });

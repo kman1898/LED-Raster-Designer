@@ -11553,8 +11553,8 @@ class _Binder {
         if (!links.some(l => l.cable && !this._bfIsSnake(l.cable))) return null;
         return this._bwBoxInputs(box).flatMap(({ head, sub, strands }, i) => {
             const said = (this._bFiberExtensionParts(links[i])[0] || {}).said || '';
-            // (only English takes a small letter here)
-            const ext = (lrdI18n.lang() === 'en' ? said.charAt(0).toLowerCase() + said.slice(1) : said).replace(/ · /g, ', ');
+            // (only English takes a small letter here, and "MTP" none)
+            const ext = (lrdI18n.lang() === 'en' && !/^[A-Z]{2}/.test(said) ? said.charAt(0).toLowerCase() + said.slice(1) : said).replace(/ · /g, ', ');
             const lit = sub ? strands : [];
             const first = { ...(i ? {} : { name }), ...(box.linkPortsDocumented ? { input: { text: head, weight: 700 } } : {}),
                             cable: { text: sub || strands.map(p => p.text).join(' ') }, one: lit[0], two: lit[1],
@@ -13565,9 +13565,12 @@ class _Binder {
         // (`said`: without its "ext", under a head that says so)
         const said = `${this.fiberExtensionWord(ext)} `
             + (Number.isFinite(ft) && ft > 0 ? this.pullLengthText(ft) : `· ${_t('no length')}`);
-        const out = [{ text: `${_tc('ext', 'extension')} ${said}`, said, brk: true }];
         const path = this.fiberExtensionPathText(ext, l.cable);
-        if (path) out.push({ text: path, brk: true });
+        // (an MTP's end with no patch cable length: the breakout alone)
+        const bare = ext.mtp && !this.fiberPatchHasLength(ext);
+        const out = bare ? [{ text: path, said: path, brk: true }]
+            : [{ text: `${_tc('ext', 'extension')} ${said}`, said, brk: true }];
+        if (path && !bare) out.push({ text: path, brk: true });
         const mode = this.fiberModeWord(this.fiberCableMode(l.cable));
         if (mode) out.push({ text: mode, brk: true, mode: true });
         return out;
@@ -13576,13 +13579,15 @@ class _Binder {
     // A run's MTP end AT THE PROCESSOR (owner, 2026-12-24): its patch
     // cable and the breakout it comes off, a line each, the way the box
     // end's extension reads ("Patch cable 10'", "MTP breakout to LC
-    // duplex"). [] for a run that does not start on an MTP.
+    // duplex"), or the breakout alone where no length is typed: there is no
+    // patch cable then (owner, 2026-12-31). [] for a run that does not start
+    // on an MTP.
     _bMtpProcessorParts(l) {
         const patch = l && !l.copper && typeof this.fiberLinkProcessorPatch === 'function' ? this.fiberLinkProcessorPatch(l) : null;
         if (!patch) return [];
-        const ft = this.parseCableLength(patch.ft);
-        return [{ text: `${_t('Patch cable')} ${Number.isFinite(ft) && ft > 0 ? this.pullLengthText(ft) : `· ${_t('no length')}`}`, brk: true },
-                { text: this.fiberExtensionPathText(patch, patch.cable), brk: true }];
+        const breakout = { text: this.fiberExtensionPathText(patch, patch.cable), brk: true };
+        if (!this.fiberPatchHasLength(patch)) return [breakout];
+        return [{ text: `${_t('Patch cable')} ${this.pullLengthText(this.parseCableLength(patch.ft))}`, brk: true }, breakout];
     }
 
     // A link's strands in the order they plug in AT THE BOX

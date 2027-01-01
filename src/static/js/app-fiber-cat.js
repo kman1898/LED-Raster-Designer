@@ -244,12 +244,17 @@ class _FiberCat {
         return [`labels:${to}`, words];
     }
 
+    // The cables selected, Cat snakes too, in the show's order.
+    _fpPickedCables() {
+        const st = this._fpState();
+        const ids = new Set([...st.multi].filter(k => k.startsWith('cab:')).map(k => k.slice(4)));
+        if (st.selected && st.selected.kind === 'cable') ids.add(st.selected.id);
+        return this.getFiberCables().filter(c => ids.has(c.id)).map(c => c.id);
+    }
+
     // The fibers selected, no Cat snake among them.
     _fpPickedFibers() {
-        const st = this._fpState();
-        const ids = [...st.multi].filter(k => k.startsWith('cab:')).map(k => k.slice(4));
-        if (st.selected && st.selected.kind === 'cable' && !ids.includes(st.selected.id)) ids.push(st.selected.id);
-        return ids.filter(id => { const c = this.getFiberCable(id); return c && !this._fpIsSnake(c); });
+        return this._fpPickedCables().filter(id => !this._fpIsSnake(this.getFiberCable(id)));
     }
 
     // These fibers' strands read in colors or in numbers: the Data tab's
@@ -406,7 +411,7 @@ class _FiberCat {
         const c = this.getFiberCable(target.cable);
         const del = [`del:${target.cable}`, c.name ? _t('Delete {name}', { name: c.name }) : _t('Delete the Cat snake')];
         const used = this._fpUsedStrands(this._fpState().model, c);
-        if (target.kind === 'cable') return [...(used.size ? [['fiber', _t('Unpatch Cat snake')]] : []), del];
+        if (target.kind === 'cable') return [this._fpDuplicateItem(target.cable), ...(used.size ? [['fiber', _t('Unpatch Cat snake')]] : []), del];
         return [...(target.strands.some(s => used.has(s)) ? [['run', _t('Unpatch this channel')]] : []), del];
     }
 
@@ -543,9 +548,7 @@ class _FiberCat {
                 if (!made) return;
                 const st = this._fpState();
                 st.selected = { kind: 'cable', id: made.id };
-                const xd = (st.model ? st.model.boxes : []).some(b => b.box.copperLinks);
-                this._toast(xd ? _t('{name} added. Drag from one of its channels to an XD input, or from an output to it.', { name: made.name })
-                    : _t('{name} added. It runs to an XD, and this show has none yet.', { name: made.name }), false, 5000);
+                this._toast(this._fpAddedText(made), false, 5000);
             });
         }, true);
         this._fpWireCat(modal, null, 'new-cat-snake');

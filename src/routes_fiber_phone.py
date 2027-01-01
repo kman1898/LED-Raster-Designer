@@ -145,15 +145,16 @@ def cable_words(cable, mode, lang):
 
 def mtp_patch_text(patch, cable, end, unit, lang=i18n.SOURCE):
     """What an MTP's end plugs into on the way to the port (owner,
-    2026-12-24): "Through the MTP breakout, 10' LC duplex patch cable",
-    the length left out where none is typed. One check covers it: the
+    2026-12-24): "Through the MTP breakout, 10' LC duplex patch cable", or
+    "MTP breakout to LC duplex" where no length is typed: it plugs straight
+    in, with no patch cable (owner, 2026-12-31). One check covers it: the
     patch cable is what goes into the port, and the MTP into its breakout
     is one plug for the whole cable, no strand's own."""
     length = length_text((patch or {}).get('ft'), unit)
     conn = catalog.mtp_breakout_to(cable, end)
     if length:
         return i18n.t('Through the MTP breakout, {length} {connector} patch cable', lang, length=length, connector=conn)
-    return i18n.t('Through the MTP breakout, {connector} patch cable', lang, connector=conn)
+    return i18n.t('MTP breakout to {connector}', lang, connector=conn)
 
 
 def extension_text(link, cable, unit, lang=i18n.SOURCE):

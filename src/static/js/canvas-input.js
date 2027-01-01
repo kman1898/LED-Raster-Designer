@@ -2339,6 +2339,10 @@ Object.assign(CanvasRenderer.prototype, {
             return;
         }
 
+        // The arrows draw the picked screen's custom path, on the Data and
+        // Power tabs alone (app-custom-runs.js). On the Fiber Plan no key
+        // works on a screen: Duplicate, Copy and Paste are the fibers' there
+        // (app-fiber-plan.js _fpEdit).
         if (!isTyping && !arrowsOwned && window.app && window.app.handleCustomArrowKey(e)) {
             e.preventDefault();
             return;
@@ -2491,20 +2495,20 @@ Object.assign(CanvasRenderer.prototype, {
         // Cmd/Ctrl+C - Copy (only if NOT typing in a text field)
         if (ctl('copy') && !isTyping) {
             e.preventDefault();
-            if (window.app) window.app.copyLayer();
+            if (window.app && !window.app._fpEdit('copy', e.repeat)) window.app.copyLayer();
         }
         
         // Cmd/Ctrl+V - Paste (only if NOT typing in a text field)
         if (ctl('paste') && !isTyping) {
             e.preventDefault();
-            if (window.app) window.app.pasteLayer();
+            if (window.app && !window.app._fpEdit('paste', e.repeat)) window.app.pasteLayer();
         }
         
         // Cmd/Ctrl+J - Duplicate (standard)
         if (ctl('duplicate') && !isTyping) {
             e.preventDefault();
             // every selected screen, not just the current one
-            if (window.app && window.app.currentLayer) {
+            if (window.app && !window.app._fpEdit('duplicate', e.repeat) && window.app.currentLayer) {
                 window.app.duplicateSelection();
             }
         }
