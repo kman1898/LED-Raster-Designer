@@ -260,6 +260,7 @@ ON_A_LOCKED_SCREEN = {
     'update_ports': {'updates': [{'on': 'Deck', 'port': 1, 'name': 'X'}]},
     'set_screen_data': {'screens': ['Roof'], 'set': {'bit_depth': 10}},
     'draw_ports': {'drawings': [{'screen': 'Roof', 'custom': True, 'ports': [{'port': 1, 'cabinets': ['R1C1']}]}]},
+    'redraw_ports_as_one': {'redraws': [{'screen': 'Roof', 'ports': [1, 2]}]},
     'clear_drawn_ports': {'screens': ['Roof'], 'to': 'empty', 'ports': [1]},
     'make_snakes': {'snakes': [{'ports': [{'on': 'Deck', 'ports': [1]}]}]},
     'update_snakes': {'updates': [{'snake': 'A', 'name': 'X'}]},

@@ -106,6 +106,22 @@ function checkSet(ctx, list, set) {
     });
 }
 
+// What a screen to mirror `source` has other than it, where the app would
+// ask to match them: refused unless the call said so.
+function mirrorDiffers(ctx, layer, source, set) {
+    const app = ctx.app;
+    const no = app._mirrorDropRefusal(layer, source);
+    if (no) ctx.refuse(no);
+    const taken = ['processor_type', 'bit_depth', 'frame_rate', 'low_latency', 'pattern', 'mapping', 'port_order'].filter(k => set[k] !== undefined);
+    if (taken.length) ctx.refuse(`A mirror takes ${taken.join(', ')} from the screen it copies. Leave ${taken.length === 1 ? 'it' : 'them'} out.`);
+    const differs = app._mirrorSettingDifferences(source, layer);
+    if (differs.length && !set.match) {
+        ctx.refuse(`${layer.name} cannot mirror ${source.name} while their settings differ: ${differs.join('; ')}. `
+            + `Tell the person; match: true gives ${layer.name} the settings of ${source.name} first.`);
+    }
+    return differs;
+}
+
 // "SL 2 R1C1-R1C8" as cabinets of the owner's wall: [{ layer, panel }].
 function cabinetsOf(ctx, owner, entries) {
     const app = ctx.app;
@@ -128,6 +144,22 @@ function cabinetsOf(ctx, owner, entries) {
     return out;
 }
 
+// The cabinets clicked one by one on the port that is open, up to the first
+// the app does not take; it says why.
+const addSteps = (app, hits, drawn) => hits.every((h, i) => {
+    const on = live(app, h.layer.id);
+    app.addPanelToCustomPath(on.panels.find(x => x.row === h.panel.row && x.col === h.panel.col), on, { more: i < hits.length - 1 });
+    return drawn() === i + 1;
+});
+// What the screen needs now, and the cabinets left with no port.
+function sayDrawn(app, job) {
+    const layer = live(app, job.id);
+    job.item.ports_needed = app.getLayerPortsRequired(layer);
+    const fed = new Set(app._dockBuildDataMap().keys());
+    const dark = layer.panels.filter(x => !app.isPanelDataDark(x) && !fed.has(x)).length;
+    if (dark) job.item.cabinets_with_no_port = dark;
+}
+
 const numbersOf = (l) => Object.keys(l.customPortPaths || {}).map(Number).filter(n => (l.customPortPaths[n] || []).length);
 
 export const tools = {
@@ -139,10 +171,12 @@ export const tools = {
         const { set } = args;
         if (!Object.keys(set).length) ctx.refuse('set is empty. Say what to change.');
         if (set.mirror_of !== undefined && list.length !== 1) ctx.refuse('mirror_of is for one screen at a time.');
+        if (set.match && !set.mirror_of) ctx.refuse('match goes with mirror_of.');
         checkSet(ctx, list, set);
         const groups = set.group_as_one === undefined ? [] : [...new Set(list.map(l => app.getGroupOfLayer(l) || ctx.refuse(`${l.name} is in no group, so group_as_one does not fit it.`)))];
         const source = set.mirror_of === undefined ? undefined : set.mirror_of === null ? null : ctx.screen(set.mirror_of);
         const keys = Object.keys(SETTINGS).filter(k => set[k] !== undefined);
+        const differs = source && app.mirrorSourceOf(list[0]) !== source ? mirrorDiffers(ctx, list[0], source, set) : [];
         const items = [];
         list.forEach(l => {
             const from_to = {};
@@ -151,6 +185,7 @@ export const tools = {
             if (groups.length && (g.routeDataAsOne !== false) !== set.group_as_one) from_to.group_as_one = [!set.group_as_one, set.group_as_one];
             const now = app.mirrorSourceOf(l);
             if (source !== undefined && (now || null) !== source) from_to.mirror_of = [now ? now.name : null, source ? source.name : null];
+            if (differs.length && from_to.mirror_of) from_to.matched = [differs, `the settings of ${source.name}`];
             if (Object.keys(from_to).length) items.push({ ...ctx.ref(l), from_to });
         });
         const needed = (l) => app.getLayerPortsRequired(l);
@@ -177,7 +212,8 @@ export const tools = {
                     await ctx.settled();
                 }
                 if (source !== undefined && items.length && items[0].from_to.mirror_of) {
-                    await app.setLayerMirror(live(app, items[0].id), source ? source.id : null);
+                    const l = live(app, items[0].id);
+                    await (differs.length ? app._mirrorMatchTo(l, live(app, source.id)) : app.setLayerMirror(l, source ? source.id : null));
                     await ctx.settled();
                 }
                 items.forEach(i => { i.ports_needed = needed(live(app, i.id)); if (before.get(i.id) !== i.ports_needed) i.ports_needed_before = before.get(i.id); });
@@ -234,23 +270,63 @@ export const tools = {
                         layer = live(app, j.id);
                         if (j.custom) layer.customPortIndex = p.n;
                         else app._openClearedRun(layer, 'data', p.n, null);
-                        // (up to the first the app does not take; it says why)
                         const drawn = () => (live(app, j.id).customPortPaths[p.n] || []).length;
-                        p.hits.every((h, i) => {
-                            const on = live(app, h.layer.id);
-                            app.addPanelToCustomPath(on.panels.find(x => x.row === h.panel.row && x.col === h.panel.col), on, { more: i < p.hits.length - 1 });
-                            return drawn() === i + 1;
-                        });
+                        addSteps(app, p.hits, drawn);
                         await ctx.settled();
                         if (drawn() !== p.hits.length) ctx.refuse(`Port ${p.n} of ${j.item.name} took ${drawn()} of ${p.hits.length} cabinets. Nothing was changed.`);
                     }
                     if (!j.custom) app.endOverrideEdit();
                     await ctx.settled();
-                    layer = live(app, j.id);
-                    j.item.ports_needed = app.getLayerPortsRequired(layer);
-                    const fed = new Set(app._dockBuildDataMap().keys());
-                    const dark = layer.panels.filter(x => !app.isPanelDataDark(x) && !fed.has(x)).length;
-                    if (dark) j.item.cabinets_with_no_port = dark;
+                    sayDrawn(app, j);
+                }
+            },
+        };
+    },
+
+    redraw_ports_as_one(args, ctx) {
+        const app = ctx.app;
+        if (app._mergeRedrawLive()) ctx.refuse('The person is drawing several ports as one in the app. Wait until they are done.');
+        const jobs = args.redraws.map(r => {
+            const layer = ctx.screen(r.screen);
+            const nums = [...new Set(r.ports)].sort((a, b) => a - b);
+            const runs = nums.map(n => steps(app, layer, n));
+            const freed = app._mergePickedCabinets(layer, nums);
+            const held = [...new Set([layer, ...freed.map(h => h.layer)])].filter(l => app._layerLocked(l));
+            if (held.length) ctx.refuseLocked(held);
+            const mirror = app.mirrorSourceOf(layer) && app._mirrorErrorText(layer);
+            if (mirror) ctx.refuse(lrdI18n.toEnglish(mirror));
+            if (nums.length < 2) ctx.refuse(`${layer.name}: send two or more different ports.`);
+            const none = nums.find((n, i) => !runs[i].length);
+            if (none) ctx.refuse(`${layer.name} has no port ${none} with cabinets on it.`);
+            const full = app._mergeCapacityRefusal(layer, nums, freed);
+            if (full) ctx.refuse(lrdI18n.toEnglish(full));
+            const hits = r.cabinets ? cabinetsOf(ctx, layer, r.cabinets) : runs.flat();
+            return { id: layer.id, nums, hits, item: { ...ctx.ref(layer), from_to: { ports: [nums, nums[0]] }, cabinets: hits.length } };
+        });
+        if (new Set(jobs.map(j => j.id)).size !== jobs.length) ctx.refuse('A screen is in this call twice. Its ports are numbered anew after each: send one call for each.');
+        return {
+            label: jobs.length === 1 ? `Redraw ports of ${jobs[0].item.name} as one` : `Redraw ports of ${jobs.length} screens as one`,
+            items: jobs.map(j => j.item), refused: [],
+            async apply() {
+                try {
+                    for (const j of jobs) {
+                        app._assistantSelect({ ids: [j.id], current: j.id });
+                        app.customSelection.clear();
+                        const first = j.nums[0];
+                        const begun = app.beginMergeRedraw(live(app, j.id), j.nums);
+                        await ctx.settled();
+                        if (!begun || !(app._mergeRedrawLive() || {}).ready) ctx.refuse(`The ports of ${j.item.name} were not freed. Nothing was changed.`);
+                        const drawn = () => (live(app, j.id).customPortPaths[first] || []).length;
+                        addSteps(app, j.hits, drawn);
+                        await ctx.settled();
+                        if (drawn() !== j.hits.length) ctx.refuse(`Port ${first} of ${j.item.name} took ${drawn()} of ${j.hits.length} cabinets. Nothing was changed.`);
+                        // (it is kept by itself with the last of their cabinets)
+                        if (app._mergeRedrawLive()) app.finishMergeRedraw();
+                        await ctx.settled();
+                        sayDrawn(app, j);
+                    }
+                } finally {
+                    app._mergeRedraw = null;
                 }
             },
         };
